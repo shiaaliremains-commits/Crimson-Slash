@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#E8E1D7" id="themeColorMeta">
-  <meta name="description" content="Minimalist interactive fracture and kintsugi art studio featuring stylized 2D mannequin silhouettes, merged cracks, pooled particles, and reverse closing animations.">
+  <meta name="theme-color" content="#E4CBB0" id="themeColorMeta">
+  <meta name="description" content="Interactive tactile crimson slash experience with seamless wound fusion, coalescing fluid droplets, reverse sealing animation, and layered audio.">
   <title>Crimson Slash</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./styles.css">
@@ -15,15 +15,15 @@
   <div class="app-shell">
     <header class="top-bar">
       <div class="brand">
-        <span class="hanko-seal" aria-hidden="true">紋</span>
+        <span class="hanko-seal" aria-hidden="true">斬</span>
         <div class="brand-text">
           <h1 class="brand-title">Crimson Slash</h1>
-          <span class="brand-sub" id="brandSub">Slab · Fracture</span>
+          <span class="brand-sub" id="brandSub">Warm Beige · Katana</span>
         </div>
       </div>
 
       <div class="top-actions">
-        <button type="button" class="icon-btn" id="undoBtn" aria-label="Undo last crack" title="Undo" disabled>
+        <button type="button" class="icon-btn" id="undoBtn" aria-label="Undo last cut" title="Undo" disabled>
           <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 14L4 9l5-5"></path>
             <path d="M20 20v-6a5 5 0 0 0-5-5H4"></path>
@@ -54,7 +54,7 @@
           </svg>
         </button>
 
-        <button type="button" class="icon-btn icon-btn--pause" id="pauseBtn" aria-label="Pause simulation" aria-pressed="false" title="Pause">
+        <button type="button" class="icon-btn icon-btn--pause" id="pauseBtn" aria-label="Pause physics" aria-pressed="false" title="Pause">
           <span class="status-dot" aria-hidden="true"></span>
           <svg class="icon-svg icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <rect x="6.5" y="5" width="3.8" height="14" rx="1.4"></rect>
@@ -69,23 +69,23 @@
 
     <main class="stage">
       <div class="canvas-frame" id="canvasFrame">
-        <canvas id="slashCanvas" aria-label="Interactive surface crack canvas"></canvas>
+        <canvas id="slashCanvas" aria-label="Interactive realistic slash canvas"></canvas>
         <div class="canvas-vignette" aria-hidden="true"></div>
-        <div class="canvas-seal" id="canvasSeal" aria-hidden="true">紋痕</div>
+        <div class="canvas-seal" aria-hidden="true">朱痕</div>
         <div class="paused-pill" id="pausedPill" aria-live="polite">
           <span class="paused-dot"></span>
-          <span>Paused</span>
+          <span>Frozen</span>
         </div>
         <div class="complete-badge" id="completeBadge" aria-live="polite">
           <span class="complete-jp">静寂</span>
           <span class="complete-label">Total Darkness</span>
         </div>
-        <p class="canvas-hint" id="canvasHint">Tap or swipe to etch cracks</p>
+        <p class="canvas-hint" id="canvasHint">Tap or swipe to carve</p>
       </div>
 
       <section class="stats-row" aria-label="Canvas statistics">
         <div class="stat-card">
-          <span class="stat-label">Cracks</span>
+          <span class="stat-label">Slash Count</span>
           <span class="stat-value" id="slashCount">0</span>
         </div>
 
@@ -107,13 +107,11 @@
             <path d="M12 19h7"></path>
             <path d="M5 12l2.5 2.5"></path>
           </svg>
-          <span>Clean Surface</span>
+          <span>Clear Slashes</span>
         </button>
 
         <div class="micro-actions">
-          <button type="button" class="btn-micro" id="quickShapeBtn" title="Cycle shape">Slab</button>
-          <span class="micro-sep" aria-hidden="true">·</span>
-          <button type="button" class="btn-micro" id="quickInlayBtn" title="Cycle crack style">Crimson Lacquer</button>
+          <button type="button" class="btn-micro" id="quickBladeBtn" title="Cycle blade type">Katana</button>
           <span class="micro-sep" aria-hidden="true">·</span>
           <button type="button" class="btn-micro btn-micro--reset" id="resetBtn">Reset</button>
         </div>
@@ -129,7 +127,7 @@
     <div class="sheet-header">
       <div>
         <h2 class="sheet-title" id="sheetTitle">Studio Controls</h2>
-        <p class="sheet-sub">Silhouettes, textures, inlays &amp; pooled physics</p>
+        <p class="sheet-sub">Surface color, blade &amp; fluid physics</p>
       </div>
       <button type="button" class="icon-btn icon-btn--sm" id="closeSheetBtn" aria-label="Close controls">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -141,77 +139,48 @@
 
     <div class="sheet-body">
       <div class="control-block">
-        <span class="control-label">Shape / Silhouette</span>
-        <div class="custom-select" id="shapeSelect" data-value="slab">
-          <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
-            <span class="cs-trigger-main">
-              <span class="cs-jp">板</span>
-              <span class="cs-label">Slab — Original full surface</span>
-            </span>
-            <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </button>
-          <div class="custom-select-menu" role="listbox">
-            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="slab" data-jp="板" data-label="Slab — Original full surface">
-              <span class="cs-opt-left"><span class="cs-jp">板</span><span><strong>Slab</strong><small>Original edge-to-edge textured panel</small></span></span>
-              <span class="cs-check" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="hand" data-jp="手" data-label="Hand — Mannequin silhouette">
-              <span class="cs-opt-left"><span class="cs-jp">手</span><span><strong>Hand</strong><small>Flat 2D stylized articulated hand</small></span></span>
-              <span class="cs-check" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="leg" data-jp="脚" data-label="Leg — Mannequin silhouette">
-              <span class="cs-opt-left"><span class="cs-jp">脚</span><span><strong>Leg</strong><small>Flat 2D stylized sculpted leg</small></span></span>
-              <span class="cs-check" aria-hidden="true">✓</span>
-            </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="body" data-jp="人" data-label="Full Body — Mannequin silhouette">
-              <span class="cs-opt-left"><span class="cs-jp">人</span><span><strong>Full Body</strong><small>Flat 2D full ceramic artist mannequin</small></span></span>
-              <span class="cs-check" aria-hidden="true">✓</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="control-block">
         <span class="control-label">Surface Color</span>
-        <div class="custom-select" id="surfaceColorSelect" data-value="stone">
+        <div class="custom-select" id="skinColorSelect" data-value="beige">
           <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="cs-trigger-main">
-              <span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F2ECE4,#D9D0C5 68%,#BDB2A5)"></span>
-              <span class="cs-label">Warm Stone — Neutral plaster</span>
+              <span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F6E2CC,#DFBC9A 65%,#C49B78)"></span>
+              <span class="cs-label">Warm Beige — Natural</span>
             </span>
             <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
           <div class="custom-select-menu" role="listbox">
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="alabaster" data-swatch="radial-gradient(circle at 32% 30%,#FFFFFF,#ECEAE5 68%,#D2CEC7)" data-label="Alabaster — Pure matte white">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#FFFFFF,#ECEAE5 68%,#D2CEC7)"></span><span><strong>Alabaster</strong><small>Crisp white gallery plaster</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="ivory" data-swatch="radial-gradient(circle at 32% 30%,#FFF8EE,#F0DFC9 65%,#D8C1A8)" data-label="Ivory — Fair cream">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#FFF8EE,#F0DFC9 65%,#D8C1A8)"></span><span><strong>Ivory Cream</strong><small>Soft light parchment-ivory tone</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="stone" data-swatch="radial-gradient(circle at 32% 30%,#F2ECE4,#D9D0C5 68%,#BDB2A5)" data-label="Warm Stone — Neutral plaster">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F2ECE4,#D9D0C5 68%,#BDB2A5)"></span><span><strong>Warm Stone</strong><small>Minimalist Japanese limestone tone</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="porcelain" data-swatch="radial-gradient(circle at 32% 30%,#FBF0EA,#EAD7CE 65%,#D2B8AD)" data-label="Porcelain — Pale rose-beige">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#FBF0EA,#EAD7CE 65%,#D2B8AD)"></span><span><strong>Porcelain</strong><small>Delicate muted warm rose undertone</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="birch" data-swatch="radial-gradient(circle at 32% 30%,#E9DCC8,#D2BE9F 68%,#B49C7A)" data-label="Birch Wood — Pale studio wood">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#E9DCC8,#D2BE9F 68%,#B49C7A)"></span><span><strong>Birch Wood</strong><small>Classic light wooden figure finish</small></span></span>
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="beige" data-swatch="radial-gradient(circle at 32% 30%,#F6E2CC,#DFBC9A 65%,#C49B78)" data-label="Warm Beige — Natural">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F6E2CC,#DFBC9A 65%,#C49B78)"></span><span><strong>Warm Beige</strong><small>Classic natural warm sand tone</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="celadon" data-swatch="radial-gradient(circle at 32% 30%,#DCE5DD,#BAC8BC 68%,#93A496)" data-label="Celadon Sage — Glazed ceramic">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#DCE5DD,#BAC8BC 68%,#93A496)"></span><span><strong>Celadon Sage</strong><small>Muted green-gray pottery glaze</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="honey" data-swatch="radial-gradient(circle at 32% 30%,#E5BE94,#C8986A 65%,#9F7249)" data-label="Honey Tan — Golden">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#E5BE94,#C8986A 65%,#9F7249)"></span><span><strong>Honey Tan</strong><small>Rich sunlit golden leather tone</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="slate" data-swatch="radial-gradient(circle at 32% 30%,#8D9499,#636A70 68%,#42484E)" data-label="Cool Slate — Sculpted gray">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#8D9499,#636A70 68%,#42484E)"></span><span><strong>Cool Slate</strong><small>Balanced matte architectural gray</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="caramel" data-swatch="radial-gradient(circle at 32% 30%,#C9966E,#A47049 65%,#7A4F30)" data-label="Caramel — Warm bronze">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#C9966E,#A47049 65%,#7A4F30)"></span><span><strong>Caramel Bronze</strong><small>Deep burnished warm hide shade</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="charcoal" data-swatch="radial-gradient(circle at 32% 30%,#4A4746,#2E2B2B 68%,#181616)" data-label="Charcoal — Deep basalt">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#4A4746,#2E2B2B 68%,#181616)"></span><span><strong>Charcoal Basalt</strong><small>High-contrast dark ceramic surface</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="espresso" data-swatch="radial-gradient(circle at 32% 30%,#865F48,#61402D 65%,#3F281C)" data-label="Espresso — Deep umber">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#865F48,#61402D 65%,#3F281C)"></span><span><strong>Espresso Umber</strong><small>Rich dark roasted hide tone</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="obsidian" data-swatch="radial-gradient(circle at 32% 30%,#2A2628,#171416 68%,#0A0809)" data-label="Obsidian — Velvet night">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#2A2628,#171416 68%,#0A0809)"></span><span><strong>Obsidian Night</strong><small>Matte black stone canvas</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="slate" data-swatch="radial-gradient(circle at 32% 30%,#524A49,#332D2C 65%,#1C1817)" data-label="Ash Slate — Dark charcoal">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#524A49,#332D2C 65%,#1C1817)"></span><span><strong>Ash Slate</strong><small>Matte stone gray with high contrast</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="obsidian" data-swatch="radial-gradient(circle at 32% 30%,#342B2C,#1C1617 65%,#0B0809)" data-label="Obsidian — Deep night">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#342B2C,#1C1617 65%,#0B0809)"></span><span><strong>Obsidian Night</strong><small>Velvet black for glowing crimson cuts</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -220,31 +189,31 @@
 
       <div class="control-block">
         <span class="control-label">Surface Texture</span>
-        <div class="custom-select" id="textureSelect" data-value="plaster">
+        <div class="custom-select" id="surfaceSelect" data-value="vellum">
           <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="cs-trigger-main">
-              <span class="cs-jp">石</span>
-              <span class="cs-label">Fine Plaster — Micro relief</span>
+              <span class="cs-jp">肌</span>
+              <span class="cs-label">Fine Grain — Relief pores</span>
             </span>
             <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
           <div class="custom-select-menu" role="listbox">
-            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="plaster" data-jp="石" data-label="Fine Plaster — Micro relief">
-              <span class="cs-opt-left"><span class="cs-jp">石</span><span><strong>Fine Plaster</strong><small>Crisp matte mineral grain &amp; soft light</small></span></span>
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="vellum" data-jp="肌" data-label="Fine Grain — Relief pores">
+              <span class="cs-opt-left"><span class="cs-jp">肌</span><span><strong>Fine Grain</strong><small>Bump-relief pores &amp; soft micro creases</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="ceramic" data-jp="陶" data-label="Glazed Ceramic — Smooth">
-              <span class="cs-opt-left"><span class="cs-jp">陶</span><span><strong>Glazed Ceramic</strong><small>Silky pottery sheen with faint speckles</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="leather" data-jp="革" data-label="Pebbled Hide — Deep texture">
+              <span class="cs-opt-left"><span class="cs-jp">革</span><span><strong>Pebbled Hide</strong><small>Rich tanned saddle hide grain</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="washi" data-jp="紙" data-label="Washi — Handmade fibers">
-              <span class="cs-opt-left"><span class="cs-jp">紙</span><span><strong>Washi Paper</strong><small>Mulberry fibers &amp; organic grain</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="washi" data-jp="紙" data-label="Washi — Mulberry fibers">
+              <span class="cs-opt-left"><span class="cs-jp">紙</span><span><strong>Washi Paper</strong><small>Handmade Japanese silk-fiber sheet</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="wood" data-jp="木" data-label="Brushed Wood — Fine grain">
-              <span class="cs-opt-left"><span class="cs-jp">木</span><span><strong>Brushed Wood</strong><small>Subtle directional mannequin wood grain</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="stone" data-jp="石" data-label="Matte Stone — Mineral">
+              <span class="cs-opt-left"><span class="cs-jp">石</span><span><strong>Matte Stone</strong><small>Dense mineral speckles &amp; veins</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -252,32 +221,32 @@
       </div>
 
       <div class="control-block">
-        <span class="control-label">Crack Style</span>
-        <div class="custom-select" id="styleSelect" data-value="fracture">
+        <span class="control-label">Blade Type</span>
+        <div class="custom-select" id="styleSelect" data-value="katana">
           <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="cs-trigger-main">
-              <span class="cs-jp">裂</span>
-              <span class="cs-label">Fracture — Sharp fissure</span>
+              <span class="cs-jp">刀</span>
+              <span class="cs-label">Katana — Curved razor cut</span>
             </span>
             <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
           <div class="custom-select-menu" role="listbox">
-            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="fracture" data-jp="裂" data-label="Fracture — Sharp fissure">
-              <span class="cs-opt-left"><span class="cs-jp">裂</span><span><strong>Fracture</strong><small>Clean tapered crack with merged junctions</small></span></span>
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="katana" data-jp="刀" data-label="Katana — Curved razor cut">
+              <span class="cs-opt-left"><span class="cs-jp">刀</span><span><strong>Katana</strong><small>Balanced parted cut with steel ring</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="hairline" data-jp="繊" data-label="Hairline — Porcelain crack">
-              <span class="cs-opt-left"><span class="cs-jp">繊</span><span><strong>Hairline</strong><small>Delicate fine crazing ceramic line</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="scalpel" data-jp="針" data-label="Scalpel — Thin surgical">
+              <span class="cs-opt-left"><span class="cs-jp">針</span><span><strong>Scalpel</strong><small>Sharp thin incision with fine beads</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="chisel" data-jp="刻" data-label="Chisel — Wide carved groove">
-              <span class="cs-opt-left"><span class="cs-jp">刻</span><span><strong>Chisel</strong><small>Broad deep sculptural notch with chips</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="cleave" data-jp="斬" data-label="Heavy Cleave — Wide gash">
+              <span class="cs-opt-left"><span class="cs-jp">斬</span><span><strong>Heavy Cleave</strong><small>Wide deep furrow with impact recoil</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="triple" data-jp="三" data-label="Triple — Parallel stress lines">
-              <span class="cs-opt-left"><span class="cs-jp">三</span><span><strong>Triple</strong><small>Three parallel fracture strokes at once</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="claw" data-jp="爪" data-label="Claw — Triple rake marks">
+              <span class="cs-opt-left"><span class="cs-jp">爪</span><span><strong>Claw</strong><small>Three parallel tearing cuts at once</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -285,36 +254,36 @@
       </div>
 
       <div class="control-block">
-        <span class="control-label">Crack Inlay Color</span>
-        <div class="custom-select" id="inlaySelect" data-value="crimson">
+        <span class="control-label">Blood / Crimson Color</span>
+        <div class="custom-select" id="toneSelect" data-value="arterial">
           <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="cs-trigger-main">
-              <span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#D83B46,#8C1019 60%,#360508)"></span>
-              <span class="cs-label">Crimson Lacquer — Classic</span>
+              <span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F24B58,#960B15 58%,#3B0307)"></span>
+              <span class="cs-label">Arterial — Vivid crimson</span>
             </span>
             <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
           <div class="custom-select-menu" role="listbox">
-            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="crimson" data-swatch="radial-gradient(circle at 32% 30%,#D83B46,#8C1019 60%,#360508)" data-label="Crimson Lacquer — Classic">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#D83B46,#8C1019 60%,#360508)"></span><span><strong>Crimson Lacquer</strong><small>Deep vermilion-red urushi inlay</small></span></span>
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="arterial" data-swatch="radial-gradient(circle at 32% 30%,#F24B58,#960B15 58%,#3B0307)" data-label="Arterial — Vivid crimson">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F24B58,#960B15 58%,#3B0307)"></span><span><strong>Arterial Crimson</strong><small>Glossy red drying to oxblood</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="gold" data-swatch="radial-gradient(circle at 32% 30%,#F6DA88,#BA8A2E 60%,#5C4010)" data-label="Gold Kintsugi — Luminous seam">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F6DA88,#BA8A2E 60%,#5C4010)"></span><span><strong>Gold Kintsugi</strong><small>Warm metallic gold pottery repair</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="venous" data-swatch="radial-gradient(circle at 32% 30%,#B62030,#680610 60%,#210205)" data-label="Venous — Dark burgundy">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#B62030,#680610 60%,#210205)"></span><span><strong>Venous Burgundy</strong><small>Rich dark wine red with deep core</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="cobalt" data-swatch="radial-gradient(circle at 32% 30%,#5C8FE8,#214A96 60%,#0D1E42)" data-label="Cobalt Glaze — Indigo blue">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#5C8FE8,#214A96 60%,#0D1E42)"></span><span><strong>Cobalt Glaze</strong><small>Traditional porcelain indigo seam</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="clot" data-swatch="radial-gradient(circle at 32% 30%,#7A141C,#3D060B 62%,#160204)" data-label="Clot Dark — Heavy oxblood">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#7A141C,#3D060B 62%,#160204)"></span><span><strong>Clot Dark</strong><small>Almost-black thick dried crimson</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="copper" data-swatch="radial-gradient(circle at 32% 30%,#E0936A,#944F2E 60%,#3E1E10)" data-label="Copper Bronze — Aged metal">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#E0936A,#944F2E 60%,#3E1E10)"></span><span><strong>Copper Bronze</strong><small>Warm hammered bronze patina</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="ember" data-swatch="radial-gradient(circle at 32% 30%,#F26344,#AD1B0E 60%,#420805)" data-label="Vermilion — Lacquer red">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#F26344,#AD1B0E 60%,#420805)"></span><span><strong>Vermilion Lacquer</strong><small>Traditional Japanese cinnabar</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="ink" data-swatch="radial-gradient(circle at 32% 30%,#565250,#242120 60%,#0A0909)" data-label="Charcoal Ink — Deep sumi">
-              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#565250,#242120 60%,#0A0909)"></span><span><strong>Charcoal Ink</strong><small>Monochrome obsidian fracture line</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="sumi" data-swatch="radial-gradient(circle at 32% 30%,#5E5452,#221C1B 62%,#090707)" data-label="Sumi Ink — Obsidian black">
+              <span class="cs-opt-left"><span class="cs-swatch" style="background:radial-gradient(circle at 32% 30%,#5E5452,#221C1B 62%,#090707)"></span><span><strong>Sumi Ink</strong><small>Glossy charcoal calligraphy ink</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -323,15 +292,28 @@
 
       <div class="control-block">
         <div class="control-head">
-          <span class="control-label">Crack Width</span>
+          <span class="control-label">Blood Flow</span>
+          <span class="control-readout" id="flowReadout">Real</span>
+        </div>
+        <div class="segmented" id="flowPresets" role="group" aria-label="Blood flow level">
+          <button type="button" class="seg-btn" data-flow="none">None</button>
+          <button type="button" class="seg-btn" data-flow="subtle">Subtle</button>
+          <button type="button" class="seg-btn is-active" data-flow="real">Real</button>
+          <button type="button" class="seg-btn" data-flow="heavy">Heavy</button>
+        </div>
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">Cut Depth &amp; Width</span>
           <span class="control-readout" id="depthReadout">1.00×</span>
         </div>
-        <input type="range" class="ink-slider" id="depthSlider" min="0.55" max="1.85" step="0.05" value="1" aria-label="Crack width">
+        <input type="range" class="ink-slider" id="depthSlider" min="0.55" max="1.9" step="0.05" value="1" aria-label="Cut depth and width">
       </div>
 
       <div class="control-block">
         <div class="control-head">
-          <span class="control-label">Animation Speed</span>
+          <span class="control-label">Speed</span>
           <span class="control-readout" id="speedReadout">1.00×</span>
         </div>
         <div class="segmented" id="speedPresets" role="group" aria-label="Speed presets">
@@ -349,27 +331,27 @@
           <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="cs-trigger-main">
               <span class="cs-jp">陰</span>
-              <span class="cs-label">Standard — ~90 cracks</span>
+              <span class="cs-label">Standard — ~90 cuts</span>
             </span>
             <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
           <div class="custom-select-menu" role="listbox">
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="50" data-jp="濃" data-label="Deep — ~50 cracks">
-              <span class="cs-opt-left"><span class="cs-jp">濃</span><span><strong>Deep</strong><small>Fast darkening fade</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="50" data-jp="濃" data-label="Deep — ~50 cuts">
+              <span class="cs-opt-left"><span class="cs-jp">濃</span><span><strong>Deep</strong><small>Fast descent into night lacquer</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="90" data-jp="陰" data-label="Standard — ~90 cracks">
-              <span class="cs-opt-left"><span class="cs-jp">陰</span><span><strong>Standard</strong><small>Balanced atmosphere shift</small></span></span>
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="90" data-jp="陰" data-label="Standard — ~90 cuts">
+              <span class="cs-opt-left"><span class="cs-jp">陰</span><span><strong>Standard</strong><small>Balanced atmospheric darkening</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
-            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="160" data-jp="淡" data-label="Gradual — ~160 cracks">
-              <span class="cs-opt-left"><span class="cs-jp">淡</span><span><strong>Gradual</strong><small>Slow contemplative shift</small></span></span>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="160" data-jp="淡" data-label="Gradual — ~160 cuts">
+              <span class="cs-opt-left"><span class="cs-jp">淡</span><span><strong>Gradual</strong><small>Slow fade across long sessions</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
             <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="0" data-jp="明" data-label="Keep Light — Stay crisp">
-              <span class="cs-opt-left"><span class="cs-jp">明</span><span><strong>Keep Light</strong><small>Keep surface tone unchanged</small></span></span>
+              <span class="cs-opt-left"><span class="cs-jp">明</span><span><strong>Keep Light</strong><small>No background darkening</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
           </div>
@@ -377,34 +359,48 @@
       </div>
 
       <div class="control-block">
-        <div class="control-head">
-          <span class="control-label">Volume</span>
-          <span class="control-readout" id="volReadout">78%</span>
+        <span class="control-label">Sound Profile</span>
+        <div class="custom-select" id="audioProfileSelect" data-value="realistic">
+          <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="cs-trigger-main">
+              <span class="cs-jp">音</span>
+              <span class="cs-label">Realistic — Layered foley</span>
+            </span>
+            <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="custom-select-menu" role="listbox">
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="realistic" data-jp="音" data-label="Realistic — Layered foley">
+              <span class="cs-opt-left"><span class="cs-jp">音</span><span><strong>Realistic</strong><small>Steel ring, tear, thump &amp; drips</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="wet" data-jp="滴" data-label="Wet &amp; Tactile — Drips">
+              <span class="cs-opt-left"><span class="cs-jp">滴</span><span><strong>Wet &amp; Tactile</strong><small>Emphasized tear &amp; liquid droplets</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="blade" data-jp="閃" data-label="Blade Only — Steel">
+              <span class="cs-opt-left"><span class="cs-jp">閃</span><span><strong>Blade Only</strong><small>Sharp air cut and metallic ring</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="zen" data-jp="静" data-label="Soft Zen — Whisper">
+              <span class="cs-opt-left"><span class="cs-jp">静</span><span><strong>Soft Zen</strong><small>Quiet brush whisper &amp; bells</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
         </div>
-        <input type="range" class="ink-slider" id="volSlider" min="0.1" max="1" step="0.02" value="0.78" aria-label="Sound volume">
+        <div class="control-head" style="margin-top:0.35rem">
+          <span class="control-label" style="font-weight:500">Volume</span>
+          <span class="control-readout" id="volReadout">82%</span>
+        </div>
+        <input type="range" class="ink-slider" id="volSlider" min="0.1" max="1" step="0.02" value="0.82" aria-label="Sound volume">
       </div>
 
       <div class="toggle-list">
-        <button type="button" class="toggle-row" id="jointsToggle" role="switch" aria-checked="true">
-          <span class="toggle-copy">
-            <strong>Mannequin Joint Guides</strong>
-            <small>Subtle hinge circles on Hand / Leg / Body</small>
-          </span>
-          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
-        </button>
-
-        <button type="button" class="toggle-row" id="particlesToggle" role="switch" aria-checked="true">
-          <span class="toggle-copy">
-            <strong>Dust &amp; Chip Particles</strong>
-            <small>Pooled shards with natural scatter &amp; drag</small>
-          </span>
-          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
-        </button>
-
         <button type="button" class="toggle-row" id="soundSheetToggle" role="switch" aria-checked="true">
           <span class="toggle-copy">
             <strong>Sound Effects</strong>
-            <small>Ceramic crack, chime &amp; seal audio</small>
+            <small>Realistic layered audio &amp; seal close</small>
           </span>
           <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
         </button>
@@ -412,14 +408,30 @@
         <button type="button" class="toggle-row" id="hapticToggle" role="switch" aria-checked="true">
           <span class="toggle-copy">
             <strong>Haptic Feedback</strong>
-            <small>Subtle tactile pulse on touch &amp; clean</small>
+            <small>Crisp pulse on carve &amp; crossings</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="sprayToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Velocity Spray</strong>
+            <small>Directional mist flung off fast swipes</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="autoSlashToggle" role="switch" aria-checked="false">
+          <span class="toggle-copy">
+            <strong>Auto-Slash (Optional)</strong>
+            <small>Off by default — touch controls everything</small>
           </span>
           <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
         </button>
       </div>
 
       <div class="sheet-footer">
-        <span class="lifetime-stat">Lifetime marks: <strong id="lifetimeCount">0</strong></span>
+        <span class="lifetime-stat">Lifetime cuts: <strong id="lifetimeCount">0</strong></span>
         <div class="sheet-footer-btns">
           <button type="button" class="btn-save" id="saveImgBtn">Save PNG</button>
           <button type="button" class="btn-reset-full" id="sheetResetBtn">Reset All</button>
