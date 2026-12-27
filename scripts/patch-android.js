@@ -133,21 +133,21 @@ if (fs.existsSync(appMain)) {
   const corePoly = buildSlashPoly([196, 768], [476, 438], [835, 228], 26, 28, 0.32);
   const subPoly = buildSlashPoly([286, 804], [546, 515], [788, 344], 13, 24, 0.40);
   const mvg = [
-    'fill #CFC0A4',
+    'fill rgb(207,192,164)',
     'circle 512,512 512,112',
-    'fill #F3EBDD',
+    'fill rgb(243,235,221)',
     'circle 512,512 512,120',
-    'fill #8C0F18',
+    'fill rgb(140,15,24)',
     'polygon ' + mainPoly,
-    'fill #46050A',
+    'fill rgb(70,5,10)',
     'polygon ' + corePoly,
-    'fill #A81822',
+    'fill rgb(168,24,34)',
     'polygon ' + subPoly,
-    'fill #8C0F18',
+    'fill rgb(140,15,24)',
     'circle 774,314 787,314',
-    'fill #52070D',
+    'fill rgb(82,7,13)',
     'circle 736,368 743,368',
-    'fill #7D0C15',
+    'fill rgb(125,12,21)',
     'circle 254,650 263,650'
   ].join('\n');
   fs.writeFileSync(path.join(androidDir, 'default-icon.mvg'), mvg, 'utf8');

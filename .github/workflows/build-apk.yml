@@ -34,7 +34,8 @@ jobs:
           SRC_ICON="resources/icon.png"
           GEN_TMP="/tmp/crimson-default-icon.png"
           if [ ! -f "$SRC_ICON" ]; then
-            "$IM_CMD" -size 1024x1024 xc:'#EFE6D5' -draw @android/default-icon.mvg "$GEN_TMP"
+            MVG_DATA=$(cat android/default-icon.mvg)
+            "$IM_CMD" -size 1024x1024 xc:'#EFE6D5' -draw "$MVG_DATA" "$GEN_TMP"
             SRC_ICON="$GEN_TMP"
           fi
           rm -f android/default-icon.mvg
