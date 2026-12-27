@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - run: npm install
+      - run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          node scripts/patch-android.js
+      - name: Generate Android Launcher Icons
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+          IM_CMD=$(command -v magick || command -v convert)
+          SRC_ICON="resources/icon.png"
+          GEN_TMP="/tmp/crimson-default-icon.png"
+          if [ ! -f "$SRC_ICON" ]; then
+            "$IM_CMD" -size 1024x1024 xc:'#EFE6D5' -draw @android/default-icon.mvg "$GEN_TMP"
+            SRC_ICON="$GEN_TMP"
+          fi
+          rm -f android/default-icon.mvg
+          for SPEC in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
+            DENS=$(echo "$SPEC" | cut -d: -f1)
+            SZ=$(echo "$SPEC" | cut -d: -f2)
+            FG=$(echo "$SPEC" | cut -d: -f3)
+            INNER=$(( FG * 68 / 100 ))
+            OUT_DIR="android/app/src/main/res/mipmap-${DENS}"
+            mkdir -p "$OUT_DIR"
+            "$IM_CMD" "$SRC_ICON" -background '#EFE6D5' -gravity center -resize "${SZ}x${SZ}" -extent "${SZ}x${SZ}" "$OUT_DIR/ic_launcher.png"
+            "$IM_CMD" "$SRC_ICON" -background '#EFE6D5' -gravity center -resize "${SZ}x${SZ}" -extent "${SZ}x${SZ}" "$OUT_DIR/ic_launcher_round.png"
+            "$IM_CMD" "$SRC_ICON" -background none -gravity center -resize "${INNER}x${INNER}" -extent "${FG}x${FG}" "$OUT_DIR/ic_launcher_foreground.png"
+          done
+      - run: npx cap sync android
+      - working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Crimson-Slash.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crimson-Slash-apk
+          path: Crimson-Slash.apk
+          retention-days: 30
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest Crimson-Slash.apk --clobber
+          else
+            gh release create latest Crimson-Slash.apk --title "Crimson-Slash Latest APK" --notes "Automatic Android build"
+          fi

@@ -1,0 +1,11 @@
+{
+  "name": "Crimson Slash",
+  "short_name": "CrimsonSlash",
+  "description": "Minimalist Japanese-inspired interactive parchment and crimson slash experience.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#EFE6D5",
+  "theme_color": "#EFE6D5",
+  "icons": []
+}

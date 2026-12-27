@@ -1,0 +1,12 @@
+{
+  "appId": "com.app.crimsonslash",
+  "appName": "Crimson Slash",
+  "webDir": "www",
+  "backgroundColor": "#EFE6D5",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

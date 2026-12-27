@@ -1,0 +1,8 @@
+node_modules/
+android/app/build/
+android/.gradle/
+android/default-icon.mvg
+.env
+*.jks
+*.keystore
+*.apk

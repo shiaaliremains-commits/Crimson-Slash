@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#EFE6D5" id="themeColorMeta">
+  <meta name="description" content="Minimalist Japanese-inspired interactive crimson slash experience.">
+  <title>Crimson Slash</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="paper-grain" id="paperGrain" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="hanko-seal" aria-hidden="true">朱</span>
+        <div class="brand-text">
+          <h1 class="brand-title">Crimson Slash</h1>
+          <span class="brand-sub">朱痕 · washi canvas</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="Toggle sound effects" aria-pressed="true" title="Sound">
+          <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"></path>
+          </svg>
+          <svg class="icon-svg icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+            <line x1="22" y1="9" x2="16" y2="15"></line>
+            <line x1="16" y1="9" x2="22" y2="15"></line>
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn" id="tuneToggleBtn" aria-label="Open controls" aria-expanded="false" aria-controls="settingsSheet" title="Controls">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <circle cx="9" cy="7" r="2.2" fill="var(--bg-outer)"></circle>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <circle cx="15" cy="12" r="2.2" fill="var(--bg-outer)"></circle>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+            <circle cx="10.5" cy="17" r="2.2" fill="var(--bg-outer)"></circle>
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn icon-btn--pause" id="pauseBtn" aria-label="Pause animation" aria-pressed="false" title="Pause">
+          <span class="status-dot" aria-hidden="true"></span>
+          <svg class="icon-svg icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6.5" y="5" width="3.8" height="14" rx="1.4"></rect>
+            <rect x="13.7" y="5" width="3.8" height="14" rx="1.4"></rect>
+          </svg>
+          <svg class="icon-svg icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.4v13.2a1 1 0 0 0 1.52.85l10.2-6.6a1 1 0 0 0 0-1.7L9.52 4.55A1 1 0 0 0 8 5.4z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="slashCanvas" aria-label="Interactive crimson slash canvas"></canvas>
+        <div class="canvas-vignette" aria-hidden="true"></div>
+        <div class="canvas-seal" aria-hidden="true">朱痕</div>
+        <div class="paused-pill" id="pausedPill" aria-live="polite">
+          <span class="paused-dot"></span>
+          <span>Paused</span>
+        </div>
+        <div class="complete-badge" id="completeBadge" aria-live="polite">
+          <span class="complete-jp">静寂</span>
+          <span class="complete-label">Total Darkness</span>
+        </div>
+        <p class="canvas-hint" id="canvasHint">Tap or swipe across the parchment</p>
+        <div class="wipe-veil" id="wipeVeil" aria-hidden="true"></div>
+      </div>
+
+      <section class="stats-row" aria-label="Canvas statistics">
+        <div class="stat-card">
+          <span class="stat-label">Slash Count</span>
+          <span class="stat-value" id="slashCount">0</span>
+        </div>
+
+        <div class="stat-divider" aria-hidden="true"></div>
+
+        <div class="stat-card stat-card--darkness">
+          <span class="stat-label">Darkness</span>
+          <span class="stat-value" id="darknessValue">0<small>%</small></span>
+          <div class="darkness-track" aria-hidden="true">
+            <div class="darkness-fill" id="darknessFill"></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="action-bar">
+        <button type="button" class="btn-clear" id="clearBtn">
+          <svg class="btn-clear-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 18c4-5 9-9 16-12"></path>
+            <path d="M12 19h8"></path>
+            <path d="M4 12l3 3"></path>
+          </svg>
+          <span>Clear Slashes</span>
+        </button>
+
+        <div class="micro-actions">
+          <button type="button" class="btn-micro" id="quickSpeedBtn" title="Cycle animation speed">1.0× speed</button>
+          <span class="micro-sep" aria-hidden="true">·</span>
+          <button type="button" class="btn-micro btn-micro--reset" id="resetBtn">Reset</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" aria-hidden="true"></div>
+  <aside class="sheet-panel" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <div>
+        <h2 class="sheet-title" id="sheetTitle">Atmosphere &amp; Stroke</h2>
+        <p class="sheet-sub">Tune pace, ink character, and feedback</p>
+      </div>
+      <button type="button" class="icon-btn icon-btn--sm" id="closeSheetBtn" aria-label="Close controls">
+        <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sheet-body">
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">Animation Speed</span>
+          <span class="control-readout" id="speedReadout">1.00×</span>
+        </div>
+        <div class="segmented" id="speedPresets" role="group" aria-label="Speed presets">
+          <button type="button" class="seg-btn" data-speed="0.5">0.5×</button>
+          <button type="button" class="seg-btn is-active" data-speed="1">1.0×</button>
+          <button type="button" class="seg-btn" data-speed="1.8">1.8×</button>
+          <button type="button" class="seg-btn" data-speed="2.8">2.8×</button>
+        </div>
+        <input type="range" class="ink-slider" id="speedSlider" min="0.25" max="3.5" step="0.05" value="1" aria-label="Fine animation speed">
+      </div>
+
+      <div class="control-block">
+        <span class="control-label">Brush Style</span>
+        <div class="custom-select" id="styleSelect" data-value="katana">
+          <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="cs-trigger-main">
+              <span class="cs-jp">刀</span>
+              <span class="cs-label">Katana — Sharp dry-brush</span>
+            </span>
+            <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="custom-select-menu" role="listbox">
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="katana" data-jp="刀" data-label="Katana — Sharp dry-brush">
+              <span class="cs-opt-left"><span class="cs-jp">刀</span><span><strong>Katana</strong><small>Sharp tapered dry-brush flick</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="sumi" data-jp="墨" data-label="Sumi — Broad wet ink">
+              <span class="cs-opt-left"><span class="cs-jp">墨</span><span><strong>Sumi</strong><small>Broad organic calligraphy sweep</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="twin" data-jp="双" data-label="Twin — Paired strikes">
+              <span class="cs-opt-left"><span class="cs-jp">双</span><span><strong>Twin</strong><small>Echoed double crimson cuts</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="tempest" data-jp="嵐" data-label="Tempest — Rapid flurries">
+              <span class="cs-opt-left"><span class="cs-jp">嵐</span><span><strong>Tempest</strong><small>Swift slender cross-flurry</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-block">
+        <span class="control-label">Darkening Depth</span>
+        <div class="custom-select" id="paceSelect" data-value="100">
+          <button type="button" class="custom-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="cs-trigger-main">
+              <span class="cs-jp">陰</span>
+              <span class="cs-label">Standard — ~100 slashes</span>
+            </span>
+            <svg class="cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="custom-select-menu" role="listbox">
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="60" data-jp="濃" data-label="Deep — ~60 slashes">
+              <span class="cs-opt-left"><span class="cs-jp">濃</span><span><strong>Deep</strong><small>Rapid descent into darkness</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option is-selected" role="option" aria-selected="true" data-value="100" data-jp="陰" data-label="Standard — ~100 slashes">
+              <span class="cs-opt-left"><span class="cs-jp">陰</span><span><strong>Standard</strong><small>Balanced atmospheric darkening</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="180" data-jp="淡" data-label="Gradual — ~180 slashes">
+              <span class="cs-opt-left"><span class="cs-jp">淡</span><span><strong>Gradual</strong><small>Slow contemplative fade</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toggle-list">
+        <button type="button" class="toggle-row" id="autoSlashToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Progressive Auto-Slash</strong>
+            <small>Continuously paints organic strokes</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="soundSheetToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Subtle Sound Effects</strong>
+            <small>Soft brush whisper &amp; temple tone</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="hapticToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Haptic Feedback</strong>
+            <small>Light pulse on touch &amp; milestones</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+      </div>
+
+      <div class="sheet-footer">
+        <span class="lifetime-stat">Lifetime marks: <strong id="lifetimeCount">0</strong></span>
+        <button type="button" class="btn-reset-full" id="sheetResetBtn">Reset Entire Experience</button>
+      </div>
+    </div>
+  </aside>
+
+  <script src="./app.js"></script>
+</body>
+</html>
