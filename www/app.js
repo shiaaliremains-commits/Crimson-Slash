@@ -1948,29 +1948,33 @@
 
     canvas.addEventListener('pointermove', (e) => {
       if (!pointer.active || e.pointerId !== pointer.id) return;
-      const now = performance.now();
-      const p = getNormPoint(e);
+      const now = performance.now(), raw = getNormPointRaw(e);
       const prev = pointer.points[pointer.points.length - 1];
-      const d = Math.hypot(p.x - prev.x, p.y - prev.y);
+      if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
+        const edge = clipSegmentToEdge(prev, raw);
+        const dEdge = Math.hypot(edge.x - prev.x, edge.y - prev.y);
+        if (dEdge >= 0.002) {
+          pointer.points.push(edge);
+          pointer.totalDist += dEdge;
+        }
+        finishPointerCut();
+        return;
+      }
+      const d = Math.hypot(raw.x - prev.x, raw.y - prev.y);
       if (d < 0.006) return;
       const dt = Math.max(0.004, (now - pointer.lastTime) / 1000);
       const spd = d / dt;
       pointer.totalDist += d;
       if (spd > pointer.maxSpeed) pointer.maxSpeed = spd;
       pointer.lastTime = now;
-      pointer.points.push(p);
+      pointer.points.push(raw);
       if (pointer.points.length > 72) pointer.points.shift();
       if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
     });
 
     const endPtr = (e) => {
       if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return;
-      const pts = pointer.points.slice();
-      const dist = pointer.totalDist, maxSpd = pointer.maxSpeed;
-      pointer.active = false; pointer.id = null; pointer.points = [];
-      if (closing) return;
-      if (dist < 0.055) spawnUserStroke(makeAutoLine(pts[0] || { x: 0.5, y: 0.5 }), 0.9, true);
-      else spawnUserStroke(resamplePath(smoothRawPath(pts), 26), clamp(maxSpd * 0.42, 0.3, 1.8), false);
+      finishPointerCut();
     };
     canvas.addEventListener('pointerup', endPtr);
     canvas.addEventListener('pointercancel', endPtr);
@@ -1985,10 +1989,12 @@
     });
     tuneToggleBtn.addEventListener('click', () => {
       audio.unlock();
-      if (settingsSheet.classList.contains('is-open')) closeSheet(); else openSheet();
+      if (settingsSheet.classList.contains('is-open')) closeSheet(); else openSheet('studio');
     });
     closeSheetBtn.addEventListener('click', () => { audio.click(); closeSheet(); });
     sheetBackdrop.addEventListener('click', closeSheet);
+    tabStudio.addEventListener('click', () => { audio.click(); switchTab('studio'); });
+    tabMusic.addEventListener('click', () => { audio.click(); switchTab('music'); });
     clearBtn.addEventListener('click', () => { audio.unlock(); clearSlashes(); });
 
     quickBladeBtn.addEventListener('click', () => {
@@ -1997,6 +2003,7 @@
       saveSettings(); syncUI(); audio.click(); haptic(8);
       showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]);
     });
+    quickMusicBtn.addEventListener('click', () => { audio.unlock(); openSheet('music'); });
 
     resetBtn.addEventListener('click', () => {
       audio.unlock();
@@ -2060,16 +2067,18 @@
     depthSlider.addEventListener('input', () => {
       settings.depthScale = clamp(Number(depthSlider.value), 0.55, 1.9); saveSettings(); syncUI();
     });
-    speedPresets.querySelectorAll('.seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.unlock(); settings.speed = Number(btn.dataset.speed); saveSettings(); syncUI(); audio.click();
-      });
-    });
-    speedSlider.addEventListener('input', () => {
-      settings.speed = clamp(Number(speedSlider.value), 0.3, 3.5); saveSettings(); syncUI();
-    });
     volSlider.addEventListener('input', () => {
       settings.volume = clamp(Number(volSlider.value), 0.1, 1); audio.setVolume(settings.volume); saveSettings(); syncUI();
+    });
+
+    smartFixToggle.addEventListener('click', () => {
+      audio.unlock(); settings.smartFix = !settings.smartFix; saveSettings(); syncUI(); audio.click();
+      showToast(settings.smartFix ? 'Fixed angles enabled' : 'Freehand corners');
+    });
+    showStatsToggle.addEventListener('click', () => {
+      audio.unlock(); settings.showStats = !settings.showStats; saveSettings(); syncUI();
+      requestAnimationFrame(() => resizeCanvas());
+      audio.click();
     });
     soundSheetToggle.addEventListener('click', () => {
       settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI();
@@ -2084,7 +2093,7 @@
       audio.unlock(); settings.velocitySpray = !settings.velocitySpray; saveSettings(); syncUI(); audio.click();
     });
     autoSlashToggle.addEventListener('click', () => {
-      audio.unlock(); settings.autoSlash = !settings.autoSlash; autoTimer = 0.45; saveSettings(); syncUI(); audio.click();
+      audio.unlock(); settings.autoSlash = !settings.autoSlash; autoTimer = 0.6; saveSettings(); syncUI(); audio.click();
       showToast(settings.autoSlash ? 'Auto-Slash enabled' : 'Manual touch only');
     });
 
@@ -2112,6 +2121,7 @@
     applyTheme(0);
     syncUI();
     updateStatsDOM();
+    bindMusicEvents();
     bindEvents();
     registerSW();
     requestAnimationFrame(tick);

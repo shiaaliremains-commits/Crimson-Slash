@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#E4CBB0" id="themeColorMeta">
-  <meta name="description" content="Interactive tactile crimson slash experience with seamless wound fusion, coalescing fluid droplets, reverse sealing animation, and layered audio.">
+  <meta name="description" content="Interactive tactile crimson slash slab with realistic gravity fluid physics, smart corner splitting, and rotating vinyl music player.">
   <title>Crimson Slash</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./styles.css">
@@ -30,7 +30,7 @@
           </svg>
         </button>
 
-        <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="Toggle sound effects" aria-pressed="true" title="Sound">
+        <button type="button" class="icon-btn" id="soundToggleBtn" aria-label="Toggle sound effects" aria-pressed="true" title="SFX">
           <svg class="icon-svg icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
             <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
@@ -43,7 +43,7 @@
           </svg>
         </button>
 
-        <button type="button" class="icon-btn" id="tuneToggleBtn" aria-label="Open studio controls" aria-expanded="false" aria-controls="settingsSheet" title="Controls">
+        <button type="button" class="icon-btn" id="tuneToggleBtn" aria-label="Open controls" aria-expanded="false" aria-controls="settingsSheet" title="Controls">
           <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
             <line x1="4" y1="7" x2="20" y2="7"></line>
             <circle cx="9" cy="7" r="2.2" fill="var(--bg-outer)"></circle>
@@ -69,7 +69,7 @@
 
     <main class="stage">
       <div class="canvas-frame" id="canvasFrame">
-        <canvas id="slashCanvas" aria-label="Interactive realistic slash canvas"></canvas>
+        <canvas id="slashCanvas" aria-label="Interactive realistic slash slab"></canvas>
         <div class="canvas-vignette" aria-hidden="true"></div>
         <div class="canvas-seal" aria-hidden="true">朱痕</div>
         <div class="paused-pill" id="pausedPill" aria-live="polite">
@@ -80,10 +80,10 @@
           <span class="complete-jp">静寂</span>
           <span class="complete-label">Total Darkness</span>
         </div>
-        <p class="canvas-hint" id="canvasHint">Tap or swipe to carve</p>
+        <p class="canvas-hint" id="canvasHint">Tap or swipe inside the slab</p>
       </div>
 
-      <section class="stats-row" aria-label="Canvas statistics">
+      <section class="stats-row" id="statsRow" aria-label="Canvas statistics">
         <div class="stat-card">
           <span class="stat-label">Slash Count</span>
           <span class="stat-value" id="slashCount">0</span>
@@ -113,10 +113,26 @@
         <div class="micro-actions">
           <button type="button" class="btn-micro" id="quickBladeBtn" title="Cycle blade type">Katana</button>
           <span class="micro-sep" aria-hidden="true">·</span>
+          <button type="button" class="btn-micro" id="quickMusicBtn" title="Open music player">Music</button>
+          <span class="micro-sep" aria-hidden="true">·</span>
           <button type="button" class="btn-micro btn-micro--reset" id="resetBtn">Reset</button>
         </div>
       </footer>
     </main>
+  </div>
+
+  <!-- Floating Draggable Rotating Vinyl Disk -->
+  <div class="music-disk is-hidden" id="musicDisk" role="button" tabindex="0" aria-label="Toggle music playback">
+    <div class="disk-aura" id="diskAura" aria-hidden="true"></div>
+    <div class="disk-platter" id="diskPlatter">
+      <div class="disk-grooves" aria-hidden="true"></div>
+      <div class="disk-gloss" aria-hidden="true"></div>
+      <div class="disk-center" id="diskCenter">
+        <img class="disk-cover" id="diskCoverImg" alt="" />
+        <span class="disk-fallback" id="diskFallback" aria-hidden="true">音</span>
+        <span class="disk-spindle" aria-hidden="true"></span>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -126,8 +142,8 @@
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header">
       <div>
-        <h2 class="sheet-title" id="sheetTitle">Studio Controls</h2>
-        <p class="sheet-sub">Surface color, blade &amp; fluid physics</p>
+        <h2 class="sheet-title" id="sheetTitle">Controls</h2>
+        <p class="sheet-sub">Surface, physics, audio &amp; music disk</p>
       </div>
       <button type="button" class="icon-btn icon-btn--sm" id="closeSheetBtn" aria-label="Close controls">
         <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -137,7 +153,12 @@
       </button>
     </div>
 
-    <div class="sheet-body">
+    <div class="sheet-tabs" role="tablist">
+      <button type="button" class="tab-btn is-active" id="tabStudio" role="tab" aria-selected="true" aria-controls="panelStudio">Studio</button>
+      <button type="button" class="tab-btn" id="tabMusic" role="tab" aria-selected="false" aria-controls="panelMusic">Music Disk</button>
+    </div>
+
+    <div class="sheet-body" id="panelStudio" role="tabpanel" aria-labelledby="tabStudio">
       <div class="control-block">
         <span class="control-label">Surface Color</span>
         <div class="custom-select" id="skinColorSelect" data-value="beige">
@@ -292,10 +313,10 @@
 
       <div class="control-block">
         <div class="control-head">
-          <span class="control-label">Blood Flow</span>
+          <span class="control-label">Blood Amount</span>
           <span class="control-readout" id="flowReadout">Real</span>
         </div>
-        <div class="segmented" id="flowPresets" role="group" aria-label="Blood flow level">
+        <div class="segmented" id="flowPresets" role="group" aria-label="Blood flow amount">
           <button type="button" class="seg-btn" data-flow="none">None</button>
           <button type="button" class="seg-btn" data-flow="subtle">Subtle</button>
           <button type="button" class="seg-btn is-active" data-flow="real">Real</button>
@@ -309,20 +330,6 @@
           <span class="control-readout" id="depthReadout">1.00×</span>
         </div>
         <input type="range" class="ink-slider" id="depthSlider" min="0.55" max="1.9" step="0.05" value="1" aria-label="Cut depth and width">
-      </div>
-
-      <div class="control-block">
-        <div class="control-head">
-          <span class="control-label">Speed</span>
-          <span class="control-readout" id="speedReadout">1.00×</span>
-        </div>
-        <div class="segmented" id="speedPresets" role="group" aria-label="Speed presets">
-          <button type="button" class="seg-btn" data-speed="0.5">0.5×</button>
-          <button type="button" class="seg-btn is-active" data-speed="1">1.0×</button>
-          <button type="button" class="seg-btn" data-speed="1.8">1.8×</button>
-          <button type="button" class="seg-btn" data-speed="2.8">2.8×</button>
-        </div>
-        <input type="range" class="ink-slider" id="speedSlider" min="0.3" max="3.5" step="0.05" value="1" aria-label="Fine animation speed">
       </div>
 
       <div class="control-block">
@@ -390,17 +397,33 @@
           </div>
         </div>
         <div class="control-head" style="margin-top:0.35rem">
-          <span class="control-label" style="font-weight:500">Volume</span>
+          <span class="control-label" style="font-weight:500">SFX Volume</span>
           <span class="control-readout" id="volReadout">82%</span>
         </div>
-        <input type="range" class="ink-slider" id="volSlider" min="0.1" max="1" step="0.02" value="0.82" aria-label="Sound volume">
+        <input type="range" class="ink-slider" id="volSlider" min="0.1" max="1" step="0.02" value="0.82" aria-label="Sound effects volume">
       </div>
 
       <div class="toggle-list">
+        <button type="button" class="toggle-row" id="smartFixToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Fixed Angles &amp; Curves</strong>
+            <small>Splits triangle corners &amp; tames tight loops</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="showStatsToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Show Bottom Stats Bar</strong>
+            <small>Hide to expand the slab to full height</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
         <button type="button" class="toggle-row" id="soundSheetToggle" role="switch" aria-checked="true">
           <span class="toggle-copy">
             <strong>Sound Effects</strong>
-            <small>Realistic layered audio &amp; seal close</small>
+            <small>Layered blade audio &amp; drip plinks</small>
           </span>
           <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
         </button>
@@ -438,8 +461,102 @@
         </div>
       </div>
     </div>
+
+    <div class="sheet-body is-hidden" id="panelMusic" role="tabpanel" aria-labelledby="tabMusic">
+      <div class="music-track-card">
+        <div class="music-mini-disk" id="miniDisk">
+          <img class="mini-disk-img" id="miniDiskImg" alt="" />
+          <span class="mini-disk-glyph" id="miniDiskGlyph">音</span>
+        </div>
+        <div class="music-meta">
+          <strong id="musicTitle">No track loaded</strong>
+          <small id="musicSubtitle">Pick a phone file or direct audio URL</small>
+        </div>
+      </div>
+
+      <div class="music-file-row">
+        <label class="music-action-btn" for="audioFileInput">
+          <span>Choose Audio File</span>
+          <input type="file" id="audioFileInput" accept="audio/*" hidden />
+        </label>
+        <label class="music-action-btn music-action-btn--ghost" for="coverFileInput">
+          <span>Cover Image</span>
+          <input type="file" id="coverFileInput" accept="image/*" hidden />
+        </label>
+      </div>
+
+      <div class="control-block">
+        <span class="control-label">Direct Audio URL (MP3 / OGG / M4A)</span>
+        <div class="url-row">
+          <input type="url" class="ink-input" id="audioUrlInput" placeholder="https://example.com/song.mp3" inputmode="url" />
+          <button type="button" class="url-load-btn" id="loadUrlBtn">Load</button>
+        </div>
+        <p class="music-note">Spotify links cannot stream directly due to DRM. Use phone audio files for offline playback or direct .mp3/.m4a/.ogg links online.</p>
+      </div>
+
+      <div class="music-transport">
+        <button type="button" class="transport-btn" id="musicRestartBtn" aria-label="Restart track" title="Restart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+        </button>
+        <button type="button" class="transport-btn transport-btn--main" id="musicPlayBtn" aria-label="Play or pause track">
+          <svg class="m-play-ico" viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M8 5.4v13.2a1 1 0 0 0 1.52.85l10.2-6.6a1 1 0 0 0 0-1.7L9.52 4.55A1 1 0 0 0 8 5.4z"></path></svg>
+          <svg class="m-pause-ico" viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><rect x="6.5" y="5" width="3.8" height="14" rx="1.4"></rect><rect x="13.7" y="5" width="3.8" height="14" rx="1.4"></rect></svg>
+        </button>
+        <button type="button" class="transport-btn" id="musicLoopBtn" aria-pressed="true" aria-label="Loop track" title="Loop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        </button>
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label" style="font-weight:500" id="musicTimeCur">0:00</span>
+          <span class="control-readout" id="musicTimeDur">0:00</span>
+        </div>
+        <input type="range" class="ink-slider" id="musicSeekSlider" min="0" max="100" step="0.1" value="0" aria-label="Track seek" />
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">Music Volume</span>
+          <span class="control-readout" id="musicVolReadout">70%</span>
+        </div>
+        <input type="range" class="ink-slider" id="musicVolSlider" min="0" max="1" step="0.02" value="0.7" aria-label="Music volume" />
+      </div>
+
+      <div class="toggle-list">
+        <button type="button" class="toggle-row" id="showDiskToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Floating Vinyl Disk</strong>
+            <small>Drag anywhere; tap disk to play/pause</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="diskPulseToggle" role="switch" aria-checked="true">
+          <span class="toggle-copy">
+            <strong>Audio Light Pulse</strong>
+            <small>Soft halo reacting to song volume</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+
+        <button type="button" class="toggle-row" id="musicMuteToggle" role="switch" aria-checked="false">
+          <span class="toggle-copy">
+            <strong>Mute Music</strong>
+            <small>Silence track while keeping blade SFX</small>
+          </span>
+          <span class="toggle-pill" aria-hidden="true"><span class="toggle-knob"></span></span>
+        </button>
+      </div>
+
+      <div class="sheet-footer">
+        <span class="lifetime-stat">Local files work 100% offline</span>
+        <button type="button" class="btn-reset-full" id="musicRemoveBtn">Remove Song</button>
+      </div>
+    </div>
   </aside>
 
+  <audio id="bgAudio" preload="metadata"></audio>
   <script src="./app.js"></script>
 </body>
 </html>
