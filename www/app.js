@@ -1,28 +1,42 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'crimson_slash_v3';
-  const MAX_HISTORY = 220;
-  const MAX_ACTIVE_DRIPS = 80;
+  const STORAGE_KEY = 'crimson_slash_v4';
+  const MAX_HISTORY = 110;
+  const MAX_ACTIVE_CUTS = 10;
+  const MAX_ACTIVE_DRIPS = 24;
+  const MAX_CLOSING_CUTS = 28;
+  const CLOSE_DURATION = 0.72;
+
+  const SHAPE_CYCLE = ['slab', 'drum', 'scroll', 'shield', 'tablet', 'plaque'];
   const BLADE_CYCLE = ['katana', 'scalpel', 'cleave', 'claw'];
-  const FLOW_CYCLE = ['none', 'subtle', 'real', 'heavy'];
 
   const DEFAULT_SETTINGS = {
-    speed: 1,
-    depthScale: 1,
-    brushStyle: 'katana',
+    shape: 'slab',
+    skinColor: 'beige',
     surface: 'vellum',
-    bloodFlow: 'real',
+    brushStyle: 'katana',
     tone: 'arterial',
+    bloodFlow: 'real',
+    depthScale: 1,
+    speed: 1,
     darknessPace: 90,
     audioProfile: 'realistic',
     volume: 0.82,
-    autoSlash: false,
+    velocitySpray: true,
     soundEnabled: true,
     hapticsEnabled: true,
-    velocitySpray: true,
-    naturalDrying: true,
+    autoSlash: false,
     lifetimeSlashes: 0
+  };
+
+  const SHAPE_NAMES = {
+    slab: 'Slab',
+    drum: 'Drum',
+    scroll: 'Scroll',
+    shield: 'Shield',
+    tablet: 'Tablet',
+    plaque: 'Plaque'
   };
 
   const BLADE_NAMES = {
@@ -30,13 +44,6 @@
     scalpel: 'Scalpel',
     cleave: 'Cleave',
     claw: 'Claw'
-  };
-
-  const SURFACE_NAMES = {
-    vellum: 'Vellum',
-    leather: 'Leather',
-    washi: 'Washi',
-    slate: 'Slate'
   };
 
   const TONE_NAMES = {
@@ -48,64 +55,47 @@
   };
 
   const FLOW_CONFIG = {
-    none:   { label: 'None',   beads: 0, dripChance: 0,    maxLen: 0,    speed: 0,    sprayMul: 0.0 },
-    subtle: { label: 'Subtle', beads: 3, dripChance: 0.28, maxLen: 0.16, speed: 0.58, sprayMul: 0.55 },
-    real:   { label: 'Real',   beads: 5, dripChance: 0.52, maxLen: 0.36, speed: 0.92, sprayMul: 1.0 },
-    heavy:  { label: 'Heavy',  beads: 8, dripChance: 0.78, maxLen: 0.68, speed: 1.32, sprayMul: 1.55 }
+    none:   { label: 'None',   beads: 0, dripChance: 0,    maxLen: 0,    speed: 0,    sprayMul: 0 },
+    subtle: { label: 'Subtle', beads: 2, dripChance: 0.3,  maxLen: 0.16, speed: 0.6,  sprayMul: 0.5 },
+    real:   { label: 'Real',   beads: 4, dripChance: 0.54, maxLen: 0.36, speed: 0.95, sprayMul: 1.0 },
+    heavy:  { label: 'Heavy',  beads: 6, dripChance: 0.8,  maxLen: 0.66, speed: 1.32, sprayMul: 1.45 }
   };
 
-  // Multi-tone optical liquid & coagulation palettes
-  const TONES = {
-    arterial: {
-      fresh:  [196, 20, 30],
-      bright: [232, 46, 56],
-      mid:    [126, 9, 17],
-      deep:   [32, 2, 5],
-      dried:  [72, 7, 11],
-      bruise: [122, 26, 24],
-      glint:  [255, 228, 220]
+  // Dedicated Surface / Skin Color Dropdown Presets
+  const SKIN_COLORS = {
+    ivory: {
+      name: 'Ivory Cream',
+      stops: ['#FBF4E9', '#EFE0CB', '#DAC2A6'],
+      bgOuter: [232, 218, 200],
+      bgInner: [246, 236, 222],
+      ink: [42, 30, 22],
+      inkMuted: [62, 44, 34, 0.64],
+      surface: [255, 250, 244, 0.58],
+      surfaceStrong: [246, 238, 226, 0.96],
+      border: [82, 56, 38, 0.16],
+      dermis: [240, 212, 192],
+      rimLight: 'rgba(255, 252, 246, 0.48)',
+      tableBg: '#3D2E25',
+      isDark: false
     },
-    venous: {
-      fresh:  [136, 12, 22],
-      bright: [176, 28, 42],
-      mid:    [78, 5, 11],
-      deep:   [20, 2, 4],
-      dried:  [46, 4, 8],
-      bruise: [80, 18, 22],
-      glint:  [244, 198, 198]
+    porcelain: {
+      name: 'Porcelain',
+      stops: ['#F8EBE4', '#EAD3C9', '#D2B5A9'],
+      bgOuter: [226, 206, 196],
+      bgInner: [242, 228, 220],
+      ink: [44, 28, 24],
+      inkMuted: [66, 44, 38, 0.64],
+      surface: [255, 246, 242, 0.56],
+      surfaceStrong: [244, 230, 224, 0.96],
+      border: [86, 52, 44, 0.17],
+      dermis: [234, 196, 184],
+      rimLight: 'rgba(255, 244, 238, 0.46)',
+      tableBg: '#382A27',
+      isDark: false
     },
-    clot: {
-      fresh:  [92, 10, 15],
-      bright: [126, 20, 26],
-      mid:    [52, 4, 7],
-      deep:   [14, 1, 3],
-      dried:  [32, 3, 5],
-      bruise: [64, 14, 14],
-      glint:  [226, 174, 170]
-    },
-    ember: {
-      fresh:  [214, 44, 24],
-      bright: [244, 86, 56],
-      mid:    [144, 18, 10],
-      deep:   [38, 4, 3],
-      dried:  [86, 12, 8],
-      bruise: [132, 34, 18],
-      glint:  [255, 236, 210]
-    },
-    sumi: {
-      fresh:  [40, 34, 32],
-      bright: [72, 62, 58],
-      mid:    [20, 16, 16],
-      deep:   [7, 5, 5],
-      dried:  [24, 20, 19],
-      bruise: [62, 50, 46],
-      glint:  [226, 218, 212]
-    }
-  };
-
-  const SURFACE_THEMES = {
-    vellum: {
-      baseStops: ['#EED6BE', '#E2C2A2', '#CEAA88'],
+    beige: {
+      name: 'Warm Beige',
+      stops: ['#F2DAC2', '#E2C1A2', '#CBA480'],
       bgOuter: [228, 203, 176],
       bgInner: [241, 222, 200],
       ink: [43, 29, 22],
@@ -113,54 +103,91 @@
       surface: [255, 246, 236, 0.56],
       surfaceStrong: [244, 229, 212, 0.96],
       border: [82, 52, 36, 0.18],
-      rimLight: 'rgba(255, 242, 228, 0.42)',
-      dermis: [228, 192, 168],
+      dermis: [226, 188, 162],
+      rimLight: 'rgba(255, 242, 228, 0.44)',
+      tableBg: '#35261D',
       isDark: false
     },
-    leather: {
-      baseStops: ['#CFA47A', '#B98A5F', '#946740'],
-      bgOuter: [176, 134, 96],
-      bgInner: [204, 162, 122],
+    honey: {
+      name: 'Honey Tan',
+      stops: ['#DFB78C', '#C8986A', '#A5764A'],
+      bgOuter: [192, 152, 114],
+      bgInner: [216, 178, 138],
       ink: [38, 24, 16],
-      inkMuted: [48, 30, 18, 0.72],
-      surface: [240, 212, 182, 0.44],
-      surfaceStrong: [212, 178, 144, 0.96],
-      border: [62, 36, 18, 0.24],
-      rimLight: 'rgba(255, 226, 194, 0.3)',
-      dermis: [210, 166, 126],
+      inkMuted: [54, 34, 20, 0.7],
+      surface: [248, 226, 200, 0.46],
+      surfaceStrong: [224, 192, 156, 0.96],
+      border: [68, 40, 20, 0.22],
+      dermis: [210, 164, 126],
+      rimLight: 'rgba(255, 228, 196, 0.36)',
+      tableBg: '#2B1D14',
       isDark: false
     },
-    washi: {
-      baseStops: ['#F6EFE3', '#EDE0CB', '#DCCCB0'],
-      bgOuter: [236, 226, 209],
-      bgInner: [246, 239, 227],
-      ink: [38, 30, 25],
-      inkMuted: [58, 43, 33, 0.62],
-      surface: [255, 250, 240, 0.56],
-      surfaceStrong: [246, 239, 226, 0.96],
-      border: [74, 52, 38, 0.16],
-      rimLight: 'rgba(255, 252, 246, 0.46)',
-      dermis: [240, 226, 206],
-      isDark: false
+    caramel: {
+      name: 'Caramel Bronze',
+      stops: ['#C18F67', '#A26F48', '#7D5132'],
+      bgOuter: [148, 104, 72],
+      bgInner: [176, 128, 92],
+      ink: [246, 232, 216],
+      inkMuted: [242, 222, 200, 0.74],
+      surface: [66, 40, 24, 0.48],
+      surfaceStrong: [82, 52, 32, 0.96],
+      border: [246, 226, 204, 0.2],
+      dermis: [184, 132, 98],
+      rimLight: 'rgba(255, 218, 184, 0.28)',
+      tableBg: '#21150E',
+      isDark: true
+    },
+    espresso: {
+      name: 'Espresso Umber',
+      stops: ['#7F5942', '#5F3F2D', '#3E271B'],
+      bgOuter: [72, 48, 36],
+      bgInner: [98, 66, 50],
+      ink: [244, 230, 214],
+      inkMuted: [232, 212, 194, 0.7],
+      surface: [46, 30, 22, 0.6],
+      surfaceStrong: [54, 36, 26, 0.97],
+      border: [244, 226, 206, 0.18],
+      dermis: [132, 92, 68],
+      rimLight: 'rgba(236, 196, 166, 0.22)',
+      tableBg: '#19100C',
+      isDark: true
     },
     slate: {
-      baseStops: ['#3D3635', '#2C2625', '#1C1817'],
-      bgOuter: [26, 23, 22],
-      bgInner: [44, 38, 36],
-      ink: [240, 228, 212],
-      inkMuted: [224, 210, 194, 0.66],
-      surface: [46, 38, 36, 0.64],
-      surfaceStrong: [36, 30, 29, 0.97],
-      border: [240, 228, 212, 0.15],
-      rimLight: 'rgba(235, 214, 200, 0.22)',
-      dermis: [106, 94, 90],
+      name: 'Ash Slate',
+      stops: ['#4B4442', '#342E2D', '#1E1A19'],
+      bgOuter: [32, 28, 28],
+      bgInner: [52, 46, 45],
+      ink: [240, 228, 214],
+      inkMuted: [224, 210, 194, 0.68],
+      surface: [48, 42, 40, 0.64],
+      surfaceStrong: [38, 32, 31, 0.97],
+      border: [240, 228, 212, 0.16],
+      dermis: [108, 96, 92],
+      rimLight: 'rgba(235, 218, 206, 0.2)',
+      tableBg: '#141111',
+      isDark: true
+    },
+    obsidian: {
+      name: 'Obsidian Night',
+      stops: ['#2D2426', '#1B1516', '#0D0A0B'],
+      bgOuter: [18, 13, 14],
+      bgInner: [32, 24, 26],
+      ink: [242, 230, 216],
+      inkMuted: [228, 212, 194, 0.66],
+      surface: [30, 22, 24, 0.7],
+      surfaceStrong: [26, 18, 20, 0.98],
+      border: [242, 230, 216, 0.15],
+      dermis: [88, 66, 68],
+      rimLight: 'rgba(235, 208, 204, 0.16)',
+      tableBg: '#090708',
       isDark: true
     }
   };
 
   const DARK_TARGET = {
-    bgOuter: [18, 10, 11],
-    bgInner: [30, 16, 18],
+    bgOuter: [16, 9, 10],
+    bgInner: [28, 15, 17],
     ink: [242, 230, 214],
     inkMuted: [230, 212, 190, 0.66],
     surface: [28, 15, 17, 0.68],
@@ -168,7 +195,15 @@
     border: [242, 230, 214, 0.16]
   };
 
-  // DOM
+  const TONES = {
+    arterial: { fresh: [198, 20, 30], bright: [236, 48, 58], mid: [124, 8, 16], deep: [28, 2, 4], dried: [72, 7, 11], bruise: [122, 26, 24], glint: [255, 228, 220] },
+    venous:   { fresh: [136, 12, 22], bright: [176, 28, 42], mid: [78, 5, 11],  deep: [18, 2, 4], dried: [46, 4, 8],  bruise: [80, 18, 22],  glint: [244, 198, 198] },
+    clot:     { fresh: [92, 10, 15],  bright: [126, 20, 26], mid: [52, 4, 7],   deep: [12, 1, 3], dried: [32, 3, 5],  bruise: [64, 14, 14],  glint: [226, 174, 170] },
+    ember:    { fresh: [214, 44, 24], bright: [244, 86, 56], mid: [144, 18, 10],deep: [34, 4, 3], dried: [86, 12, 8], bruise: [132, 34, 18], glint: [255, 236, 210] },
+    sumi:     { fresh: [40, 34, 32],  bright: [72, 62, 58],  mid: [20, 16, 16], deep: [6, 5, 5],  dried: [24, 20, 19],bruise: [62, 50, 46],  glint: [226, 218, 212] }
+  };
+
+  // DOM refs
   const rootEl = document.documentElement;
   const themeColorMeta = document.getElementById('themeColorMeta');
   const paperGrainEl = document.getElementById('paperGrain');
@@ -176,6 +211,7 @@
   const canvasFrame = document.getElementById('canvasFrame');
   const canvas = document.getElementById('slashCanvas');
   const ctx = canvas.getContext('2d', { alpha: false });
+  const canvasSealEl = document.getElementById('canvasSeal');
 
   const slashCountEl = document.getElementById('slashCount');
   const darknessValueEl = document.getElementById('darknessValue');
@@ -184,21 +220,22 @@
   const soundToggleBtn = document.getElementById('soundToggleBtn');
   const tuneToggleBtn = document.getElementById('tuneToggleBtn');
   const clearBtn = document.getElementById('clearBtn');
+  const quickShapeBtn = document.getElementById('quickShapeBtn');
   const quickBladeBtn = document.getElementById('quickBladeBtn');
-  const quickFlowBtn = document.getElementById('quickFlowBtn');
   const resetBtn = document.getElementById('resetBtn');
   const pausedPill = document.getElementById('pausedPill');
   const completeBadge = document.getElementById('completeBadge');
   const canvasHint = document.getElementById('canvasHint');
-  const wipeVeil = document.getElementById('wipeVeil');
   const toastEl = document.getElementById('toast');
 
   const sheetBackdrop = document.getElementById('sheetBackdrop');
   const settingsSheet = document.getElementById('settingsSheet');
   const closeSheetBtn = document.getElementById('closeSheetBtn');
+  const shapeSelect = document.getElementById('shapeSelect');
+  const skinColorSelect = document.getElementById('skinColorSelect');
+  const surfaceSelect = document.getElementById('surfaceSelect');
   const styleSelect = document.getElementById('styleSelect');
   const toneSelect = document.getElementById('toneSelect');
-  const surfaceSelect = document.getElementById('surfaceSelect');
   const paceSelect = document.getElementById('paceSelect');
   const audioProfileSelect = document.getElementById('audioProfileSelect');
   const flowPresets = document.getElementById('flowPresets');
@@ -213,21 +250,23 @@
   const soundSheetToggle = document.getElementById('soundSheetToggle');
   const hapticToggle = document.getElementById('hapticToggle');
   const sprayToggle = document.getElementById('sprayToggle');
-  const dryToggle = document.getElementById('dryToggle');
   const autoSlashToggle = document.getElementById('autoSlashToggle');
   const lifetimeCountEl = document.getElementById('lifetimeCount');
   const saveImgBtn = document.getElementById('saveImgBtn');
   const sheetResetBtn = document.getElementById('sheetResetBtn');
 
-  // Four physical cached planes so overlapping cuts NEVER paste rims over cavities!
+  // Cached planes for true organic wound fusion (ZERO lag, ZERO sticker seams!)
   const grainCanvas = document.createElement('canvas');
   const paperCanvas = document.createElement('canvas');
   const rimCanvas = document.createElement('canvas');
   const cleftCanvas = document.createElement('canvas');
+  const coreCanvas = document.createElement('canvas');
   const dripCanvas = document.createElement('canvas');
+
   const paperCtx = paperCanvas.getContext('2d');
   const rimCtx = rimCanvas.getContext('2d');
   const cleftCtx = cleftCanvas.getContext('2d');
+  const coreCtx = coreCanvas.getContext('2d');
   const dripCtx = dripCanvas.getContext('2d');
 
   // State
@@ -244,10 +283,7 @@
   let nextSlashId = 1;
   let shakeMag = 0;
 
-  let cssWidth = 1;
-  let cssHeight = 1;
   let dpr = 1;
-
   let slashHistory = [];
   let activeSlashes = [];
   let activeDrips = [];
@@ -255,17 +291,19 @@
   let motes = [];
   let bottomPool = [];
 
+  // Reverse closing animation state
+  let closing = false;
+  let closeElapsed = 0;
+  let closingCuts = [];
+  let closeStartEnergy = 0;
+
   let autoTimer = 1.2;
   let lastFrameTime = 0;
-  let clearing = false;
-  let clearElapsed = 0;
-  const CLEAR_DURATION = 0.65;
   let toastTimer = 0;
   let resetConfirmTimer = 0;
   let sheetResetConfirmTimer = 0;
   let lastDripSoundTime = 0;
 
-  // Pointer state (unclamped out-of-edge bounds prevent skewing!)
   let pointer = {
     active: false,
     id: null,
@@ -276,7 +314,7 @@
     lastLiveSound: 0
   };
 
-  // Multi-layered realistic Web Audio foley
+  // Multi-layered realistic Web Audio engine
   const audio = {
     ctx: null,
     master: null,
@@ -296,7 +334,6 @@
           this.comp.ratio.value = 4;
           this.comp.attack.value = 0.004;
           this.comp.release.value = 0.16;
-
           this.master = this.ctx.createGain();
           this.master.gain.value = clamp(settings.volume * 0.58, 0.05, 0.65);
           this.master.connect(this.comp);
@@ -324,53 +361,49 @@
         wd[i] = w;
         b0 = 0.997 * b0 + w * 0.029;
         b1 = 0.985 * b1 + w * 0.032;
-        b2 = 0.950 * b2 + w * 0.048;
+        b2 = 0.95 * b2 + w * 0.048;
         pd[i] = (b0 + b1 + b2 + w * 0.18) * 1.45;
       }
       this.noiseWhite = wBuf;
       this.noisePink = pBuf;
     },
-    slash(intensity, style, hasIntersection) {
+    slash(intensity, style, hasCross) {
       if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state !== 'running') return;
       try {
         const prof = settings.audioProfile;
         const now = this.ctx.currentTime;
-        const pwr = clamp(intensity + (hasIntersection ? 0.18 : 0), 0.35, 1.35);
-        const dur = style === 'cleave' ? 0.29 + pwr * 0.12 : style === 'scalpel' ? 0.14 + pwr * 0.07 : 0.21 + pwr * 0.1;
+        const pwr = clamp(intensity + (hasCross ? 0.18 : 0), 0.35, 1.35);
+        const dur = style === 'cleave' ? 0.28 + pwr * 0.12 : style === 'scalpel' ? 0.14 + pwr * 0.07 : 0.2 + pwr * 0.1;
 
-        // 1. Air whoosh
         const whoosh = this.ctx.createBufferSource();
         whoosh.buffer = this.noisePink;
         const wf = this.ctx.createBiquadFilter();
         wf.type = 'bandpass';
-        const fStart = style === 'scalpel' ? 1950 : style === 'cleave' ? 400 : 880;
-        const fPeak = fStart * (style === 'scalpel' ? 1.85 : 2.7) * (0.9 + Math.random() * 0.2);
+        const fStart = style === 'scalpel' ? 1950 : style === 'cleave' ? 400 : 900;
         wf.frequency.setValueAtTime(fStart, now);
-        wf.frequency.exponentialRampToValueAtTime(fPeak, now + dur * 0.25);
-        wf.frequency.exponentialRampToValueAtTime(Math.max(180, fStart * 0.42), now + dur);
+        wf.frequency.exponentialRampToValueAtTime(fStart * 2.5, now + dur * 0.25);
+        wf.frequency.exponentialRampToValueAtTime(Math.max(180, fStart * 0.44), now + dur);
         wf.Q.value = prof === 'zen' ? 1.1 : 1.95;
         const wg = this.ctx.createGain();
         wg.gain.setValueAtTime(0.0001, now);
-        wg.gain.linearRampToValueAtTime((prof === 'zen' ? 0.24 : 0.42) * pwr, now + 0.017);
+        wg.gain.linearRampToValueAtTime((prof === 'zen' ? 0.22 : 0.42) * pwr, now + 0.017);
         wg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         whoosh.connect(wf);
         wf.connect(wg);
         wg.connect(this.master);
         whoosh.start(now, Math.random() * 0.4, dur + 0.04);
 
-        // 2. Metallic steel shimmer
         if (prof === 'realistic' || prof === 'blade') {
-          const steelGain = prof === 'blade' ? 0.09 : 0.05;
-          const baseHz = style === 'scalpel' ? 3200 : style === 'cleave' ? 1420 : 2120;
-          [1, 1.49, 2.14].forEach((r, idx) => {
+          const baseHz = style === 'scalpel' ? 3200 : style === 'cleave' ? 1400 : 2120;
+          [1, 1.5, 2.14].forEach((r, idx) => {
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
             osc.type = idx === 0 ? 'triangle' : 'sine';
             const f0 = baseHz * r * (0.96 + Math.random() * 0.08);
             osc.frequency.setValueAtTime(f0, now);
-            osc.frequency.exponentialRampToValueAtTime(f0 * 0.6, now + dur * (0.76 + idx * 0.2));
+            osc.frequency.exponentialRampToValueAtTime(f0 * 0.62, now + dur * 0.85);
             g.gain.setValueAtTime(0.0001, now);
-            g.gain.linearRampToValueAtTime((steelGain * pwr) / (idx + 1), now + 0.008);
+            g.gain.linearRampToValueAtTime(((prof === 'blade' ? 0.09 : 0.048) * pwr) / (idx + 1), now + 0.008);
             g.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.9);
             osc.connect(g);
             g.connect(this.master);
@@ -379,60 +412,38 @@
           });
         }
 
-        // 3. Physical tear + thump
         if (prof === 'realistic' || prof === 'wet') {
-          const tearCount = (style === 'cleave' ? 5 : style === 'claw' ? 4 : 3) + (hasIntersection ? 2 : 0);
+          const tearCount = (style === 'cleave' ? 4 : 3) + (hasCross ? 2 : 0);
           for (let i = 0; i < tearCount; i++) {
             const tOff = i * (0.02 + Math.random() * 0.02);
-            const tDur = 0.038 + Math.random() * 0.034;
+            const tDur = 0.036 + Math.random() * 0.03;
             const src = this.ctx.createBufferSource();
             src.buffer = this.noiseWhite;
             const hp = this.ctx.createBiquadFilter();
             hp.type = 'bandpass';
-            hp.frequency.value = (style === 'cleave' ? 660 : 1420) + Math.random() * 1450;
+            hp.frequency.value = (style === 'cleave' ? 680 : 1420) + Math.random() * 1400;
             hp.Q.value = prof === 'wet' ? 3.2 : 1.7;
             const tg = this.ctx.createGain();
             tg.gain.setValueAtTime(0.0001, now + tOff);
-            tg.gain.linearRampToValueAtTime((prof === 'wet' ? 0.26 : 0.16) * pwr, now + tOff + 0.006);
+            tg.gain.linearRampToValueAtTime((prof === 'wet' ? 0.25 : 0.16) * pwr, now + tOff + 0.006);
             tg.gain.exponentialRampToValueAtTime(0.0001, now + tOff + tDur);
             src.connect(hp);
             hp.connect(tg);
             tg.connect(this.master);
             src.start(now + tOff, Math.random() * 0.5, tDur + 0.02);
           }
-
           const sub = this.ctx.createOscillator();
           const sg = this.ctx.createGain();
           sub.type = 'sine';
-          sub.frequency.setValueAtTime(style === 'cleave' ? 96 : hasIntersection ? 114 : 132, now);
-          sub.frequency.exponentialRampToValueAtTime(36, now + 0.1);
+          sub.frequency.setValueAtTime(style === 'cleave' ? 94 : hasCross ? 112 : 132, now);
+          sub.frequency.exponentialRampToValueAtTime(38, now + 0.1);
           sg.gain.setValueAtTime(0.0001, now);
-          sg.gain.linearRampToValueAtTime((style === 'cleave' ? 0.36 : 0.22) * pwr, now + 0.005);
+          sg.gain.linearRampToValueAtTime((style === 'cleave' ? 0.34 : 0.22) * pwr, now + 0.005);
           sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
           sub.connect(sg);
           sg.connect(this.master);
           sub.start(now);
           sub.stop(now + 0.13);
-        }
-
-        // 4. Wet viscous tail (boosted when crossing an existing cut!)
-        if (prof === 'wet' || (prof === 'realistic' && settings.bloodFlow !== 'none')) {
-          const wet = this.ctx.createBufferSource();
-          wet.buffer = this.noisePink;
-          const lp = this.ctx.createBiquadFilter();
-          lp.type = 'bandpass';
-          lp.frequency.setValueAtTime(hasIntersection ? 520 : 660, now + 0.025);
-          lp.frequency.exponentialRampToValueAtTime(1700, now + dur * 0.85);
-          lp.Q.value = 3.6;
-          const wg2 = this.ctx.createGain();
-          const amp = (prof === 'wet' ? 0.24 : 0.1) * pwr * (hasIntersection ? 1.45 : 1);
-          wg2.gain.setValueAtTime(0.0001, now + 0.02);
-          wg2.gain.linearRampToValueAtTime(amp, now + 0.065);
-          wg2.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.09);
-          wet.connect(lp);
-          lp.connect(wg2);
-          wg2.connect(this.master);
-          wet.start(now + 0.02, Math.random() * 0.3, dur + 0.12);
         }
       } catch {}
     },
@@ -440,7 +451,7 @@
       if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
       if (settings.audioProfile === 'blade') return;
       const nowMs = performance.now();
-      if (nowMs - lastDripSoundTime < 220) return;
+      if (nowMs - lastDripSoundTime < 260) return;
       lastDripSoundTime = nowMs;
       try {
         const now = this.ctx.currentTime;
@@ -451,7 +462,7 @@
         osc.frequency.setValueAtTime(f0, now);
         osc.frequency.exponentialRampToValueAtTime(f0 * 1.98, now + 0.056);
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(settings.audioProfile === 'wet' ? 0.085 : 0.04, now + 0.008);
+        g.gain.linearRampToValueAtTime(settings.audioProfile === 'wet' ? 0.08 : 0.038, now + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
         osc.connect(g);
         g.connect(this.master);
@@ -472,7 +483,7 @@
         bp.Q.value = 2.6;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.042, now + 0.008);
+        g.gain.linearRampToValueAtTime(0.04, now + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.044);
         src.connect(bp);
         bp.connect(g);
@@ -480,7 +491,7 @@
         src.start(now, Math.random() * 0.5, 0.052);
       } catch {}
     },
-    clothWipe() {
+    sealClose() {
       if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state !== 'running') return;
       try {
         const now = this.ctx.currentTime;
@@ -488,17 +499,18 @@
         src.buffer = this.noisePink;
         const lp = this.ctx.createBiquadFilter();
         lp.type = 'bandpass';
-        lp.frequency.setValueAtTime(1600, now);
-        lp.frequency.exponentialRampToValueAtTime(340, now + 0.52);
-        lp.Q.value = 0.8;
+        lp.frequency.setValueAtTime(420, now);
+        lp.frequency.exponentialRampToValueAtTime(1650, now + 0.34);
+        lp.frequency.exponentialRampToValueAtTime(320, now + 0.68);
+        lp.Q.value = 1.4;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.32, now + 0.11);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+        g.gain.linearRampToValueAtTime(0.28, now + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
         src.connect(lp);
         lp.connect(g);
         g.connect(this.master);
-        src.start(now, 0, 0.62);
+        src.start(now, 0, 0.72);
       } catch {}
     },
     click() {
@@ -530,11 +542,11 @@
           osc.frequency.setValueAtTime(base * r, now);
           g.gain.setValueAtTime(0.0001, now);
           g.gain.linearRampToValueAtTime([0.2, 0.08, 0.04][idx], now + 0.035);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + (deep ? 2.8 : 1.5) / (idx * 0.4 + 1));
+          g.gain.exponentialRampToValueAtTime(0.0001, now + (deep ? 2.6 : 1.4) / (idx * 0.4 + 1));
           osc.connect(g);
           g.connect(this.master);
           osc.start(now);
-          osc.stop(now + 3);
+          osc.stop(now + 2.8);
         });
       } catch {}
     }
@@ -542,40 +554,21 @@
 
   function haptic(pattern) {
     if (!settings.hapticsEnabled) return;
-    try {
-      if (navigator.vibrate) navigator.vibrate(pattern);
-    } catch {}
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
   }
 
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-  }
-
-  function lerp(a, b, t) {
-    return a + (b - a) * t;
-  }
-
-  function easeOutCubic(t) {
-    return 1 - Math.pow(1 - t, 3);
-  }
-
-  function easeOutQuart(t) {
-    return 1 - Math.pow(1 - t, 4);
-  }
-
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
   function mixRgb(a, b, t) {
-    return [
-      Math.round(lerp(a[0], b[0], t)),
-      Math.round(lerp(a[1], b[1], t)),
-      Math.round(lerp(a[2], b[2], t))
-    ];
+    return [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
   }
-
   function rgb(c, a) {
     if (a === undefined) return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
     return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a.toFixed(3) + ')';
   }
-
   function hex(c) {
     const h = (n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0');
     return '#' + h(c[0]) + h(c[1]) + h(c[2]);
@@ -583,24 +576,25 @@
 
   function loadSettings() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('crimson_slash_v2');
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('crimson_slash_v3');
       if (!raw) return { ...DEFAULT_SETTINGS };
       const p = JSON.parse(raw);
       return {
-        speed: clamp(Number(p.speed) || 1, 0.3, 3.5),
-        depthScale: clamp(Number(p.depthScale) || 1, 0.55, 1.9),
+        shape: SHAPE_CYCLE.includes(p.shape) ? p.shape : 'slab',
+        skinColor: SKIN_COLORS[p.skinColor] ? p.skinColor : 'beige',
+        surface: ['vellum', 'leather', 'washi', 'stone'].includes(p.surface) ? p.surface : 'vellum',
         brushStyle: BLADE_CYCLE.includes(p.brushStyle) ? p.brushStyle : 'katana',
-        surface: SURFACE_THEMES[p.surface] ? p.surface : 'vellum',
-        bloodFlow: FLOW_CYCLE.includes(p.bloodFlow) ? p.bloodFlow : 'real',
         tone: TONES[p.tone] ? p.tone : 'arterial',
+        bloodFlow: FLOW_CONFIG[p.bloodFlow] ? p.bloodFlow : 'real',
+        depthScale: clamp(Number(p.depthScale) || 1, 0.55, 1.9),
+        speed: clamp(Number(p.speed) || 1, 0.3, 3.5),
         darknessPace: [0, 50, 90, 160].includes(Number(p.darknessPace)) ? Number(p.darknessPace) : 90,
         audioProfile: ['realistic', 'wet', 'blade', 'zen'].includes(p.audioProfile) ? p.audioProfile : 'realistic',
         volume: clamp(typeof p.volume === 'number' ? p.volume : 0.82, 0.1, 1),
-        autoSlash: p.autoSlash === true,
+        velocitySpray: typeof p.velocitySpray === 'boolean' ? p.velocitySpray : true,
         soundEnabled: typeof p.soundEnabled === 'boolean' ? p.soundEnabled : true,
         hapticsEnabled: typeof p.hapticsEnabled === 'boolean' ? p.hapticsEnabled : true,
-        velocitySpray: typeof p.velocitySpray === 'boolean' ? p.velocitySpray : true,
-        naturalDrying: typeof p.naturalDrying === 'boolean' ? p.naturalDrying : true,
+        autoSlash: p.autoSlash === true,
         lifetimeSlashes: Math.max(0, Math.floor(Number(p.lifetimeSlashes) || 0))
       };
     } catch {
@@ -609,18 +603,16 @@
   }
 
   function saveSettings() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    } catch {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch {}
   }
 
   function applyTheme(dark01) {
     const d = clamp(dark01, 0, 1);
-    const key = settings.surface + ':' + d.toFixed(3) + ':' + settings.tone;
+    const key = settings.skinColor + ':' + d.toFixed(3) + ':' + settings.tone;
     if (key === lastThemeKey) return;
     lastThemeKey = key;
 
-    const st = SURFACE_THEMES[settings.surface];
+    const st = SKIN_COLORS[settings.skinColor];
     const tone = TONES[settings.tone];
     const bgOuter = mixRgb(st.bgOuter, DARK_TARGET.bgOuter, d);
     const bgInner = mixRgb(st.bgInner, DARK_TARGET.bgInner, d);
@@ -660,13 +652,167 @@
     rootEl.style.setProperty('--surface-border', rgb(border, border[3]));
     rootEl.style.setProperty('--accent', rgb(accent));
     rootEl.style.setProperty('--accent-soft', rgb(accent, st.isDark ? 0.24 : lerp(0.14, 0.22, d)));
-    rootEl.style.setProperty('--grain-opacity', (st.isDark ? 0.1 : lerp(0.24, 0.08, d)).toFixed(3));
+    rootEl.style.setProperty('--grain-opacity', (st.isDark ? 0.1 : lerp(0.22, 0.08, d)).toFixed(3));
     rootEl.style.setProperty('--dark-progress', d.toFixed(4));
-
     if (themeColorMeta) themeColorMeta.setAttribute('content', hex(bgOuter));
   }
 
-  // Enhanced bump-relief procedural texture generator (clearer pores, creases & lighting)
+  // Sculptural Shape Path Definitions (non-human artistic objects & frames!)
+  function traceShapePath(c, shape, w, h) {
+    c.beginPath();
+    if (shape === 'drum') {
+      const r = Math.min(w, h) * 0.42;
+      c.arc(w * 0.5, h * 0.5, r, 0, Math.PI * 2);
+    } else if (shape === 'scroll') {
+      const sw = w * 0.72;
+      const sh = h * 0.8;
+      const sx = (w - sw) * 0.5;
+      const sy = (h - sh) * 0.5;
+      c.roundRect(sx, sy, sw, sh, 6 * dpr);
+    } else if (shape === 'shield') {
+      const cx = w * 0.5;
+      const tw = w * 0.37;
+      const top = h * 0.11;
+      const mid = h * 0.54;
+      const bot = h * 0.9;
+      c.moveTo(cx, top);
+      c.quadraticCurveTo(cx + tw * 0.75, top + h * 0.01, cx + tw, top + h * 0.08);
+      c.lineTo(cx + tw * 0.92, mid);
+      c.quadraticCurveTo(cx + tw * 0.58, bot - h * 0.11, cx, bot);
+      c.quadraticCurveTo(cx - tw * 0.58, bot - h * 0.11, cx - tw * 0.92, mid);
+      c.lineTo(cx - tw, top + h * 0.08);
+      c.quadraticCurveTo(cx - tw * 0.75, top + h * 0.01, cx, top);
+      c.closePath();
+    } else if (shape === 'tablet') {
+      const sw = w * 0.78;
+      const sh = h * 0.84;
+      const sx = (w - sw) * 0.5;
+      const sy = (h - sh) * 0.5;
+      const ch = Math.min(w, h) * 0.055;
+      c.moveTo(sx + ch, sy);
+      c.lineTo(sx + sw - ch, sy);
+      c.lineTo(sx + sw, sy + ch);
+      c.lineTo(sx + sw, sy + sh - ch);
+      c.lineTo(sx + sw - ch, sy + sh);
+      c.lineTo(sx + ch, sy + sh);
+      c.lineTo(sx, sy + sh - ch);
+      c.lineTo(sx, sy + ch);
+      c.closePath();
+    } else if (shape === 'plaque') {
+      const sw = w * 0.8;
+      const sx = (w - sw) * 0.5;
+      const topY = h * 0.16;
+      const botY = h * 0.86;
+      c.moveTo(w * 0.5, h * 0.09);
+      c.lineTo(sx + sw, topY + h * 0.07);
+      c.lineTo(sx + sw, botY);
+      c.lineTo(sx, botY);
+      c.lineTo(sx, topY + h * 0.07);
+      c.closePath();
+    } else {
+      c.rect(0, 0, w, h);
+    }
+  }
+
+  function renderShapeDecorations(targetCtx, shape, w, h) {
+    if (shape === 'slab') return;
+    targetCtx.save();
+
+    if (shape === 'drum') {
+      const r = Math.min(w, h) * 0.42;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      // Outer dark lacquered wood ring
+      targetCtx.strokeStyle = '#3B1E14';
+      targetCtx.lineWidth = r * 0.068;
+      targetCtx.beginPath();
+      targetCtx.arc(cx, cy, r + r * 0.025, 0, Math.PI * 2);
+      targetCtx.stroke();
+      // Subtle brass tack studs around drum edge
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const tx = cx + Math.cos(a) * (r + r * 0.025);
+        const ty = cy + Math.sin(a) * (r + r * 0.025);
+        targetCtx.fillStyle = '#C69A4B';
+        targetCtx.beginPath();
+        targetCtx.arc(tx, ty, Math.max(2.2 * dpr, r * 0.015), 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+      // Faint inner stretched circle ring
+      targetCtx.strokeStyle = 'rgba(60,34,20,0.16)';
+      targetCtx.lineWidth = 1.4 * dpr;
+      targetCtx.beginPath();
+      targetCtx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
+      targetCtx.stroke();
+    } else if (shape === 'scroll') {
+      const sw = w * 0.72;
+      const sh = h * 0.8;
+      const sx = (w - sw) * 0.5;
+      const sy = (h - sh) * 0.5;
+      const rodH = Math.max(12 * dpr, h * 0.032);
+      // Gold silk vertical trim border
+      targetCtx.strokeStyle = 'rgba(182,142,74,0.45)';
+      targetCtx.lineWidth = 3 * dpr;
+      targetCtx.strokeRect(sx + 6 * dpr, sy + 6 * dpr, sw - 12 * dpr, sh - 12 * dpr);
+      // Top & bottom wooden rollers
+      const rodGradTop = targetCtx.createLinearGradient(0, sy - rodH * 0.6, 0, sy + rodH * 0.6);
+      rodGradTop.addColorStop(0, '#5E3924');
+      rodGradTop.addColorStop(0.5, '#331D12');
+      rodGradTop.addColorStop(1, '#1A0E08');
+      targetCtx.fillStyle = rodGradTop;
+      targetCtx.beginPath();
+      targetCtx.roundRect(sx - 18 * dpr, sy - rodH * 0.55, sw + 36 * dpr, rodH, rodH * 0.45);
+      targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.roundRect(sx - 18 * dpr, sy + sh - rodH * 0.45, sw + 36 * dpr, rodH, rodH * 0.45);
+      targetCtx.fill();
+      // Gold roller end caps
+      targetCtx.fillStyle = '#B88D48';
+      [sx - 18 * dpr, sx + sw + 10 * dpr].forEach((ex) => {
+        targetCtx.fillRect(ex, sy - rodH * 0.55, 8 * dpr, rodH);
+        targetCtx.fillRect(ex, sy + sh - rodH * 0.45, 8 * dpr, rodH);
+      });
+    } else if (shape === 'shield') {
+      traceShapePath(targetCtx, 'shield', w, h);
+      targetCtx.strokeStyle = '#3E2A20';
+      targetCtx.lineWidth = 8 * dpr;
+      targetCtx.stroke();
+      traceShapePath(targetCtx, 'shield', w, h);
+      targetCtx.strokeStyle = 'rgba(202,164,98,0.55)';
+      targetCtx.lineWidth = 1.8 * dpr;
+      targetCtx.stroke();
+    } else if (shape === 'tablet') {
+      traceShapePath(targetCtx, 'tablet', w, h);
+      targetCtx.strokeStyle = 'rgba(30,18,12,0.55)';
+      targetCtx.lineWidth = 6 * dpr;
+      targetCtx.stroke();
+      const sw = w * 0.68;
+      const sh = h * 0.74;
+      targetCtx.strokeStyle = 'rgba(255,238,220,0.16)';
+      targetCtx.lineWidth = 1.5 * dpr;
+      targetCtx.strokeRect((w - sw) * 0.5, (h - sh) * 0.5, sw, sh);
+    } else if (shape === 'plaque') {
+      traceShapePath(targetCtx, 'plaque', w, h);
+      targetCtx.strokeStyle = '#432516';
+      targetCtx.lineWidth = 6 * dpr;
+      targetCtx.stroke();
+      // Red braided hanging cord at top peak
+      targetCtx.strokeStyle = '#9E1A22';
+      targetCtx.lineWidth = 3.5 * dpr;
+      targetCtx.beginPath();
+      targetCtx.moveTo(w * 0.5, h * 0.09);
+      targetCtx.quadraticCurveTo(w * 0.5 - 24 * dpr, h * 0.01, w * 0.5, h * 0.005);
+      targetCtx.quadraticCurveTo(w * 0.5 + 24 * dpr, h * 0.01, w * 0.5, h * 0.09);
+      targetCtx.stroke();
+      targetCtx.fillStyle = '#2B160D';
+      targetCtx.beginPath();
+      targetCtx.arc(w * 0.5, h * 0.145, 5.5 * dpr, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    targetCtx.restore();
+  }
+
   function buildGrainTile() {
     const sz = 256;
     grainCanvas.width = sz;
@@ -677,79 +823,62 @@
     const buf = img.data;
 
     for (let i = 0; i < buf.length; i += 4) {
-      let base = 240;
-      let spread = 24;
-      if (mode === 'leather') { base = 228; spread = 44; }
-      else if (mode === 'slate') { base = 180; spread = 38; }
-      const v = clamp(base + (Math.random() - 0.5) * spread, 118, 255);
+      const spread = mode === 'leather' ? 42 : mode === 'stone' ? 38 : 24;
+      const base = mode === 'stone' ? 210 : 240;
+      const v = clamp(base + (Math.random() - 0.5) * spread, 128, 255);
       buf[i] = v;
-      buf[i + 1] = clamp(v - (mode === 'slate' ? 2 : 7), 112, 252);
-      buf[i + 2] = clamp(v - (mode === 'slate' ? 3 : 16), 106, 246);
+      buf[i + 1] = clamp(v - 6, 122, 252);
+      buf[i + 2] = clamp(v - 14, 114, 246);
       buf[i + 3] = 255;
     }
     g.putImageData(img, 0, 0);
 
     if (mode === 'vellum') {
-      // Paired dark pore + bright rim dot = unmistakable 3D micro-relief!
-      for (let i = 0; i < 460; i++) {
+      for (let i = 0; i < 420; i++) {
         const x = Math.random() * sz;
         const y = Math.random() * sz;
-        const r = 0.55 + Math.random() * 1.15;
-        g.fillStyle = 'rgba(118,74,50,0.19)';
-        g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = 'rgba(255,246,236,0.38)';
-        g.beginPath();
-        g.arc(x + 0.65, y + 0.65, r * 0.68, 0, Math.PI * 2);
-        g.fill();
+        const r = 0.5 + Math.random() * 1.1;
+        g.fillStyle = 'rgba(110,70,48,0.18)';
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,246,236,0.34)';
+        g.beginPath(); g.arc(x + 0.6, y + 0.6, r * 0.65, 0, Math.PI * 2); g.fill();
       }
-      g.lineWidth = 0.7;
-      for (let i = 0; i < 72; i++) {
-        const x = Math.random() * sz;
-        const y = Math.random() * sz;
-        const len = 10 + Math.random() * 26;
-        const ang = (Math.random() - 0.5) * 0.85;
-        g.strokeStyle = i % 2 === 0 ? 'rgba(112,68,46,0.13)' : 'rgba(255,244,230,0.22)';
+      g.lineWidth = 0.65;
+      for (let i = 0; i < 62; i++) {
+        const x = Math.random() * sz, y = Math.random() * sz;
+        const len = 10 + Math.random() * 24;
+        const a = (Math.random() - 0.5) * 0.85;
+        g.strokeStyle = i % 2 === 0 ? 'rgba(104,64,44,0.12)' : 'rgba(255,244,230,0.2)';
         g.beginPath();
         g.moveTo(x, y);
-        g.quadraticCurveTo(x + Math.cos(ang) * len * 0.5, y + Math.sin(ang + 0.45) * 4.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        g.quadraticCurveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a + 0.45) * 4, x + Math.cos(a) * len, y + Math.sin(a) * len);
         g.stroke();
       }
     } else if (mode === 'leather') {
-      for (let i = 0; i < 380; i++) {
-        const x = Math.random() * sz;
-        const y = Math.random() * sz;
-        const r = 1.2 + Math.random() * 3.1;
+      for (let i = 0; i < 340; i++) {
+        const x = Math.random() * sz, y = Math.random() * sz, r = 1.2 + Math.random() * 3;
         g.strokeStyle = 'rgba(66,38,18,0.24)';
-        g.fillStyle = 'rgba(238,196,152,0.14)';
+        g.fillStyle = 'rgba(238,196,152,0.13)';
         g.lineWidth = 0.7;
-        g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
-        g.fill();
-        g.stroke();
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
       }
     } else if (mode === 'washi') {
       g.lineCap = 'round';
-      for (let i = 0; i < 140; i++) {
-        const x = Math.random() * sz;
-        const y = Math.random() * sz;
-        const len = 8 + Math.random() * 26;
-        const ang = Math.random() * Math.PI * 2;
-        g.strokeStyle = i % 3 === 0 ? 'rgba(255,250,242,0.4)' : 'rgba(92,68,46,0.12)';
+      for (let i = 0; i < 120; i++) {
+        const x = Math.random() * sz, y = Math.random() * sz;
+        const len = 8 + Math.random() * 24, a = Math.random() * Math.PI * 2;
+        g.strokeStyle = i % 3 === 0 ? 'rgba(255,250,242,0.38)' : 'rgba(92,68,46,0.12)';
         g.lineWidth = 0.5 + Math.random() * 0.7;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.quadraticCurveTo(x + Math.cos(ang + 0.5) * len * 0.5, y + Math.sin(ang + 0.5) * len * 0.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + Math.cos(a + 0.5) * len * 0.5, y + Math.sin(a + 0.5) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len);
         g.stroke();
       }
     } else {
       for (let i = 0; i < 300; i++) {
-        g.fillStyle = i % 2 === 0 ? 'rgba(255,244,234,0.09)' : 'rgba(0,0,0,0.24)';
+        g.fillStyle = i % 2 === 0 ? 'rgba(255,244,234,0.1)' : 'rgba(0,0,0,0.2)';
         g.fillRect(Math.random() * sz, Math.random() * sz, 1 + Math.random() * 2, 1 + Math.random() * 1.5);
       }
     }
-
     paperGrainEl.style.backgroundImage = 'url(' + grainCanvas.toDataURL('image/png') + ')';
   }
 
@@ -757,27 +886,20 @@
     if (paperCanvas.width === 0 || paperCanvas.height === 0) return;
     const w = paperCanvas.width;
     const h = paperCanvas.height;
-    const st = SURFACE_THEMES[settings.surface];
+    const st = SKIN_COLORS[settings.skinColor];
 
     const grad = paperCtx.createRadialGradient(w * 0.38, h * 0.28, w * 0.04, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
-    grad.addColorStop(0, st.baseStops[0]);
-    grad.addColorStop(0.54, st.baseStops[1]);
-    grad.addColorStop(1, st.baseStops[2]);
+    grad.addColorStop(0, st.stops[0]);
+    grad.addColorStop(0.54, st.stops[1]);
+    grad.addColorStop(1, st.stops[2]);
     paperCtx.fillStyle = grad;
     paperCtx.fillRect(0, 0, w, h);
 
-    // Subtle organic subsurface warmth / clouds
-    for (let i = 0; i < 12; i++) {
-      const cx = Math.random() * w;
-      const cy = Math.random() * h;
-      const r = Math.min(w, h) * (0.14 + Math.random() * 0.32);
+    for (let i = 0; i < 10; i++) {
+      const cx = Math.random() * w, cy = Math.random() * h;
+      const r = Math.min(w, h) * (0.14 + Math.random() * 0.3);
       const rg = paperCtx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      let c0 = 'rgba(182,118,86,0.08)';
-      if (settings.surface === 'vellum') c0 = i % 2 === 0 ? 'rgba(196,118,88,0.09)' : 'rgba(255,234,214,0.14)';
-      else if (settings.surface === 'leather') c0 = i % 2 === 0 ? 'rgba(104,58,28,0.14)' : 'rgba(242,196,144,0.09)';
-      else if (settings.surface === 'slate') c0 = i % 2 === 0 ? 'rgba(255,244,234,0.035)' : 'rgba(0,0,0,0.16)';
-      else c0 = i % 2 === 0 ? 'rgba(176,142,102,0.07)' : 'rgba(255,248,236,0.14)';
-      rg.addColorStop(0, c0);
+      rg.addColorStop(0, i % 2 === 0 ? 'rgba(180,108,78,0.08)' : 'rgba(255,238,220,0.1)');
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       paperCtx.fillStyle = rg;
       paperCtx.fillRect(0, 0, w, h);
@@ -786,32 +908,13 @@
     const pat = paperCtx.createPattern(grainCanvas, 'repeat');
     if (pat) {
       paperCtx.save();
-      paperCtx.globalAlpha = st.isDark ? 0.25 : 0.48;
+      paperCtx.globalAlpha = st.isDark ? 0.24 : 0.44;
       paperCtx.globalCompositeOperation = 'multiply';
       paperCtx.fillStyle = pat;
       paperCtx.fillRect(0, 0, w, h);
       paperCtx.restore();
     }
 
-    // Fine directional micro tension creases
-    if (settings.surface === 'vellum' || settings.surface === 'leather') {
-      paperCtx.save();
-      paperCtx.strokeStyle = 'rgba(104,60,36,0.07)';
-      paperCtx.lineWidth = Math.max(0.8, dpr * 0.75);
-      for (let i = 0; i < 22; i++) {
-        const x = Math.random() * w;
-        const y = Math.random() * h;
-        const len = Math.min(w, h) * (0.09 + Math.random() * 0.16);
-        const a = -0.3 + Math.random() * 0.6;
-        paperCtx.beginPath();
-        paperCtx.moveTo(x, y);
-        paperCtx.quadraticCurveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a) * len * 0.5 + 8 * dpr, x + Math.cos(a) * len, y + Math.sin(a) * len);
-        paperCtx.stroke();
-      }
-      paperCtx.restore();
-    }
-
-    // Soft bevel rim framing slab
     const edge = paperCtx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.76);
     edge.addColorStop(0, 'rgba(0,0,0,0)');
     edge.addColorStop(1, st.isDark ? 'rgba(0,0,0,0.44)' : 'rgba(52,24,14,0.2)');
@@ -821,15 +924,14 @@
 
   function initMotes() {
     motes = [];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 14; i++) {
       motes.push({
-        x: Math.random(),
-        y: Math.random(),
-        r: 0.6 + Math.random() * 1.15,
-        vy: -(0.004 + Math.random() * 0.009),
-        vx: (Math.random() - 0.5) * 0.005,
+        x: Math.random(), y: Math.random(),
+        r: 0.6 + Math.random() * 1.1,
+        vy: -(0.004 + Math.random() * 0.008),
+        vx: (Math.random() - 0.5) * 0.004,
         phase: Math.random() * Math.PI * 2,
-        alpha: 0.08 + Math.random() * 0.16
+        alpha: 0.08 + Math.random() * 0.14
       });
     }
   }
@@ -837,24 +939,22 @@
   function resizeCanvas() {
     const rect = canvasFrame.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
-
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cssWidth = rect.width;
-    cssHeight = rect.height;
-    const pw = Math.round(cssWidth * dpr);
-    const ph = Math.round(cssHeight * dpr);
+    // Cap DPR at 1.75 for crisp AMOLED quality + rock-solid 60 FPS!
+    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const pw = Math.round(rect.width * dpr);
+    const ph = Math.round(rect.height * dpr);
     if (canvas.width === pw && canvas.height === ph) return;
 
-    [canvas, paperCanvas, rimCanvas, cleftCanvas, dripCanvas].forEach((c) => {
-      c.width = pw;
-      c.height = ph;
+    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, dripCanvas].forEach((c) => {
+      c.width = pw; c.height = ph;
     });
 
+    // Invalidate precomputed geometry cache on resize
+    for (let i = 0; i < slashHistory.length; i++) slashHistory[i]._geom = null;
     rebuildPaperCache();
-    rebuildAllSettledPlanes();
+    rebuildAllPlanes();
   }
 
-  // Smooth continuous normal field (zero flipping or edge twisting!)
   function computeSmoothNormals(pxPts) {
     const count = pxPts.length;
     const normals = new Array(count);
@@ -871,15 +971,11 @@
         let ny = tx / ln;
         if (i > 0) {
           const prev = normals[i - 1];
-          if (nx * prev.x + ny * prev.y < 0) {
-            nx = -nx;
-            ny = -ny;
-          }
+          if (nx * prev.x + ny * prev.y < 0) { nx = -nx; ny = -ny; }
           nx = prev.x * 0.35 + nx * 0.65;
           ny = prev.y * 0.35 + ny * 0.65;
           const nLen = Math.hypot(nx, ny) || 1;
-          nx /= nLen;
-          ny /= nLen;
+          nx /= nLen; ny /= nLen;
         }
         normals[i] = { x: nx, y: ny };
       }
@@ -887,24 +983,17 @@
     return normals;
   }
 
-  // Clean input path so borders never twist or hook the stroke sideways
   function smoothRawPath(rawPts) {
     if (rawPts.length < 3) return rawPts;
     const cleaned = [rawPts[0]];
     for (let i = 1; i < rawPts.length - 1; i++) {
       const prev = cleaned[cleaned.length - 1];
-      if (Math.hypot(rawPts[i].x - prev.x, rawPts[i].y - prev.y) >= 0.01) {
-        cleaned.push(rawPts[i]);
-      }
+      if (Math.hypot(rawPts[i].x - prev.x, rawPts[i].y - prev.y) >= 0.01) cleaned.push(rawPts[i]);
     }
     const last = rawPts[rawPts.length - 1];
-    const prevEnd = cleaned[cleaned.length - 1];
-    if (Math.hypot(last.x - prevEnd.x, last.y - prevEnd.y) >= 0.014) {
-      cleaned.push(last);
-    }
+    if (Math.hypot(last.x - cleaned[cleaned.length - 1].x, last.y - cleaned[cleaned.length - 1].y) >= 0.014) cleaned.push(last);
     if (cleaned.length < 3) return cleaned;
 
-    // 2-pass Laplacian smoothing on interior vertices only
     let cur = cleaned.map((p) => ({ x: p.x, y: p.y }));
     for (let pass = 0; pass < 2; pass++) {
       const next = [{ x: cur[0].x, y: cur[0].y }];
@@ -920,370 +1009,81 @@
     return cur;
   }
 
-  // Segment intersection check for realistic merging X-cavities & cross-bleeding!
+  function calcBBox(pts, pad) {
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (let i = 0; i < pts.length; i++) {
+      if (pts[i].x < minX) minX = pts[i].x;
+      if (pts[i].x > maxX) maxX = pts[i].x;
+      if (pts[i].y < minY) minY = pts[i].y;
+      if (pts[i].y > maxY) maxY = pts[i].y;
+    }
+    return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
+  }
+
   function segIntersect(a, b, c, d) {
-    const rX = b.x - a.x;
-    const rY = b.y - a.y;
-    const sX = d.x - c.x;
-    const sY = d.y - c.y;
+    const rX = b.x - a.x, rY = b.y - a.y;
+    const sX = d.x - c.x, sY = d.y - c.y;
     const denom = rX * sY - rY * sX;
     if (Math.abs(denom) < 1e-6) return null;
     const t = ((c.x - a.x) * sY - (c.y - a.y) * sX) / denom;
     const u = ((c.x - a.x) * rY - (c.y - a.y) * rX) / denom;
-    if (t >= 0.08 && t <= 0.92 && u >= 0.08 && u <= 0.92) {
+    if (t >= 0.06 && t <= 0.94 && u >= 0.06 && u <= 0.94) {
       return { x: a.x + t * rX, y: a.y + t * rY, t };
     }
     return null;
   }
 
-  function findCrossings(pts, myWidth) {
+  // Fast bbox-filtered crossing finder (zero lag!)
+  function findCrossings(pts, myWidth, bbox) {
     const hits = [];
-    const recent = slashHistory.slice(-40);
-    for (let sIdx = 0; sIdx < recent.length; sIdx++) {
-      const other = recent[sIdx];
+    const start = Math.max(0, slashHistory.length - 22);
+    for (let sIdx = start; sIdx < slashHistory.length; sIdx++) {
+      const other = slashHistory[sIdx];
+      const ob = other.bbox;
+      if (bbox.maxX < ob.minX || bbox.minX > ob.maxX || bbox.maxY < ob.minY || bbox.minY > ob.maxY) continue;
       const oPts = other.points;
-      let foundOne = false;
-      for (let i = 0; i < pts.length - 2 && !foundOne; i += 2) {
-        for (let j = 0; j < oPts.length - 2; j += 2) {
-          const hit = segIntersect(pts[i], pts[i + 2], oPts[j], oPts[j + 2]);
+      let hitFound = false;
+      for (let i = 0; i < pts.length - 3 && !hitFound; i += 3) {
+        const i2 = Math.min(pts.length - 1, i + 3);
+        for (let j = 0; j < oPts.length - 3; j += 3) {
+          const j2 = Math.min(oPts.length - 1, j + 3);
+          const hit = segIntersect(pts[i], pts[i2], oPts[j], oPts[j2]);
           if (hit) {
+            const angA = Math.atan2(pts[i2].y - pts[i].y, pts[i2].x - pts[i].x);
+            const angB = Math.atan2(oPts[j2].y - oPts[j].y, oPts[j2].x - oPts[j].x);
             hits.push({
               x: hit.x,
               y: hit.y,
-              t: (i + hit.t * 2) / (pts.length - 1),
-              r: Math.max(myWidth, other.baseW) * 0.78
+              t: (i + hit.t * (i2 - i)) / (pts.length - 1),
+              r: Math.max(myWidth, other.baseW) * 0.92,
+              angA,
+              angB
             });
-            foundOne = true;
+            hitFound = true;
             break;
           }
         }
       }
-      if (hits.length >= 6) break;
+      if (hits.length >= 5) break;
     }
     return hits;
   }
 
-  // Optical 3D droplet renderer (used for resting beads & pearls so they look real!)
-  function renderOpticalBead(targetCtx, toneObj, bx, by, rPx, wetness, minDim) {
-    if (rPx < 0.7) return;
-    targetCtx.save();
-
-    // Soft contact drop shadow below bead
-    targetCtx.fillStyle = 'rgba(18, 2, 4, ' + (0.34 + wetness * 0.14).toFixed(3) + ')';
-    targetCtx.beginPath();
-    targetCtx.ellipse(bx + rPx * 0.14, by + rPx * 0.34, rPx * 0.98, rPx * 0.92, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // Plump gravity-leaning teardrop silhouette
-    const baseC = mixRgb(toneObj.dried, toneObj.mid, Math.max(0.28, wetness));
-    const brightC = mixRgb(toneObj.dried, toneObj.bright, wetness);
-    const bodyGrad = targetCtx.createRadialGradient(
-      bx - rPx * 0.28, by - rPx * 0.3, rPx * 0.08,
-      bx, by + rPx * 0.12, rPx * 1.25
-    );
-    bodyGrad.addColorStop(0, rgb(brightC, 0.96));
-    bodyGrad.addColorStop(0.58, rgb(baseC, 0.97));
-    bodyGrad.addColorStop(1, rgb(toneObj.deep, 0.98));
-
-    targetCtx.fillStyle = bodyGrad;
-    targetCtx.beginPath();
-    targetCtx.ellipse(bx, by + rPx * 0.1, rPx * 0.95, rPx * 1.09, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // Internal bottom ruby caustic refraction glow
-    if (wetness > 0.1) {
-      targetCtx.fillStyle = rgb(toneObj.bright, 0.24 + wetness * 0.32);
-      targetCtx.beginPath();
-      targetCtx.ellipse(bx + rPx * 0.08, by + rPx * 0.56, rPx * 0.5, rPx * 0.26, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-    }
-
-    // Sharp top-left specular window glint
-    targetCtx.fillStyle = rgb(toneObj.glint, 0.34 + wetness * 0.52);
-    targetCtx.beginPath();
-    targetCtx.ellipse(bx - rPx * 0.3, by - rPx * 0.28, Math.max(0.7, rPx * 0.32), Math.max(0.5, rPx * 0.19), -0.65, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // Tiny secondary rim reflection
-    targetCtx.fillStyle = rgb(toneObj.glint, 0.2 + wetness * 0.3);
-    targetCtx.beginPath();
-    targetCtx.arc(bx + rPx * 0.34, by + rPx * 0.22, Math.max(0.4, rPx * 0.1), 0, Math.PI * 2);
-    targetCtx.fill();
-
-    targetCtx.restore();
+  // Cached full-resolution geometry (zero normal recomputation inside rAF!)
+  function ensureFullGeom(cut, w, h) {
+    if (cut._geom && cut._gw === w && cut._gh === h) return cut._geom;
+    const minDim = Math.min(w, h);
+    const pxPts = cut.points.map((pt) => ({ x: pt.x * w, y: pt.y * h }));
+    const normals = computeSmoothNormals(pxPts);
+    cut._gw = w;
+    cut._gh = h;
+    cut._geom = { pxPts, normals, minDim };
+    return cut._geom;
   }
 
-  function buildCutData(normPoints, style, speedFactor) {
-    const n = normPoints.length;
-    const depth = settings.depthScale;
-    const bias = 0.28 + Math.random() * 0.18;
-    const taperExp = style === 'scalpel' ? 1.55 : style === 'cleave' ? 1.05 : 1.24;
-    const wobFreq = 11 + Math.random() * 12;
-    const wobPhase = Math.random() * Math.PI * 2;
-
-    const widths = [];
-    const ragged = [];
-    let lenSum = 0;
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i - 1].x, normPoints[i].y - normPoints[i - 1].y);
-      const s = clamp(t < bias ? t / bias : (1 - t) / (1 - bias), 0, 1);
-      const env = Math.sin(t * Math.PI);
-      const wob = 1 + Math.sin(t * wobFreq + wobPhase) * 0.11 * env;
-      widths.push(Math.max(0.015, Math.pow(Math.sin((s * Math.PI) / 2), taperExp) * wob));
-      // Deterministic micro edge-tear notches so the seam feels genuinely torn, not plastic
-      ragged.push((Math.random() - 0.5) * 0.28 * env);
-    }
-
-    // Subtle organic curve jitter kept tiny so edges stay crisp & straight
-    const wobbleAmp = style === 'cleave' ? 0.0014 : 0.0007;
-    const pts = normPoints.map((pt, i) => {
-      if (i <= 1 || i >= n - 2) return { x: pt.x, y: pt.y };
-      const t = i / (n - 1);
-      const prev = normPoints[i - 1];
-      const next = normPoints[i + 1];
-      const tx = next.x - prev.x;
-      const ty = next.y - prev.y;
-      const ln = Math.hypot(tx, ty) || 1;
-      const off = (Math.random() - 0.5) * 2 * wobbleAmp * Math.sin(t * Math.PI);
-      return { x: pt.x + (-ty / ln) * off, y: pt.y + (tx / ln) * off };
-    });
-
-    let baseW = 0.023 + Math.random() * 0.01;
-    if (style === 'scalpel') baseW = 0.0095 + Math.random() * 0.004;
-    else if (style === 'cleave') baseW = 0.038 + Math.random() * 0.016;
-    else if (style === 'claw') baseW = 0.017 + Math.random() * 0.007;
-    baseW *= depth * clamp(1.16 - speedFactor * 0.22, 0.78, 1.3);
-
-    // Detect real crossings with existing cuts
-    const crossings = findCrossings(pts, baseW);
-
-    const flowCfg = FLOW_CONFIG[settings.bloodFlow];
-    const sprayDrops = [];
-    if (settings.velocitySpray && flowCfg.sprayMul > 0) {
-      const sCount = Math.round((style === 'cleave' ? 14 : style === 'scalpel' ? 4 : 9) * flowCfg.sprayMul * (0.7 + Math.random() * 0.6));
-      for (let i = 0; i < sCount; i++) {
-        const idx = 2 + Math.floor(Math.random() * Math.max(1, n - 4));
-        const p = pts[idx];
-        const prev = pts[Math.max(0, idx - 1)];
-        const next = pts[Math.min(n - 1, idx + 1)];
-        const tx = next.x - prev.x;
-        const ty = next.y - prev.y;
-        const ln = Math.hypot(tx, ty) || 1;
-        const nx = -ty / ln;
-        const ny = tx / ln;
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const forward = (Math.random() - 0.15) * 0.088 * clamp(speedFactor, 0.6, 1.55);
-        const lateral = side * (0.01 + Math.random() * 0.064) * (style === 'cleave' ? 1.28 : 1);
-        sprayDrops.push({
-          t: idx / (n - 1),
-          x: p.x + (tx / ln) * forward + nx * lateral,
-          y: p.y + (ty / ln) * forward + ny * lateral,
-          angle: Math.atan2(ty * 0.65 + ny * side, tx * 0.65 + nx * side),
-          rx: (0.0022 + Math.random() * 0.0056) * (1.2 + Math.random() * 0.72) * Math.sqrt(depth),
-          ry: (0.0017 + Math.random() * 0.0038) * Math.sqrt(depth),
-          alpha: 0.62 + Math.random() * 0.34
-        });
-      }
-    }
-
-    // Bleed nodes: mix of stationary optical pearls + gravity-dripping runners!
-    const bleedNodes = [];
-    if (flowCfg.beads > 0) {
-      const bCount = Math.round(flowCfg.beads * (style === 'cleave' ? 1.35 : style === 'scalpel' ? 0.65 : 1));
-      for (let i = 0; i < bCount; i++) {
-        const t = 0.14 + Math.random() * 0.72;
-        const idx = clamp(Math.floor(t * (n - 1)), 1, n - 2);
-        const p = pts[idx];
-        const prev = pts[idx - 1];
-        const next = pts[idx + 1];
-        const tx = next.x - prev.x;
-        const ty = next.y - prev.y;
-        const ln = Math.hypot(tx, ty) || 1;
-        let nx = -ty / ln;
-        let ny = tx / ln;
-        if (ny < 0) { nx = -nx; ny = -ny; }
-        const maxR = (0.004 + Math.random() * 0.0066) * (style === 'cleave' ? 1.28 : style === 'scalpel' ? 0.64 : 1) * Math.sqrt(depth);
-        bleedNodes.push({
-          t,
-          x: p.x + nx * baseW * widths[idx] * 0.28,
-          y: p.y + ny * baseW * widths[idx] * 0.28,
-          r: 0,
-          maxR,
-          growDelay: 0.08 + Math.random() * 0.55,
-          growRate: (0.5 + Math.random() * 0.45) * flowCfg.speed,
-          willDrip: Math.random() < flowCfg.dripChance,
-          dripped: false
-        });
-      }
-      // Extra heavy bleeding beads right at intersecting cut junctions!
-      for (let c = 0; c < crossings.length; c++) {
-        const cr = crossings[c];
-        bleedNodes.push({
-          t: cr.t,
-          x: cr.x,
-          y: cr.y + cr.r * 0.16,
-          r: 0,
-          maxR: clamp(cr.r * 0.52, 0.0065, 0.015),
-          growDelay: 0.05 + Math.random() * 0.25,
-          growRate: 0.9 * flowCfg.speed,
-          willDrip: Math.random() < Math.min(0.92, flowCfg.dripChance + 0.25),
-          dripped: false
-        });
-      }
-    }
-
-    const baseDur = style === 'cleave' ? 0.17 : style === 'scalpel' ? 0.095 : 0.125;
-    const inkWeight = clamp((lenSum * 1.4 + baseW * 13) * (style === 'cleave' ? 1.25 : 1), 0.55, 2.0);
-
-    return {
-      id: nextSlashId++,
-      points: pts,
-      widths,
-      ragged,
-      baseW,
-      crossings,
-      sprayDrops,
-      bleedNodes,
-      completedDrips: [],
-      tone: settings.tone,
-      style,
-      progress: 0,
-      openProgress: 0,
-      duration: clamp(baseDur / settings.speed, 0.055, 0.5),
-      wetness: 1,
-      inkWeight,
-      alpha: 0.96,
-      baked: false
-    };
-  }
-
-  function spawnDripFromNode(cut, node) {
-    const flowCfg = FLOW_CONFIG[settings.bloodFlow];
-    if (flowCfg.maxLen <= 0) return;
-
-    if (activeDrips.length >= MAX_ACTIVE_DRIPS) {
-      const oldest = activeDrips.shift();
-      bakeDripToPlane(oldest);
-    }
-
-    const startR = Math.max(0.0024, node.maxR * 0.68);
-    const maxLen = flowCfg.maxLen * (0.35 + Math.random() * 0.72);
-    const drip = {
-      slashId: cut.id,
-      tone: cut.tone,
-      x: node.x,
-      y: node.y,
-      lastRecX: node.x,
-      lastRecY: node.y,
-      vx: (Math.random() - 0.5) * 0.004,
-      vy: (0.018 + Math.random() * 0.022) * flowCfg.speed,
-      traveled: 0,
-      maxLen,
-      r: startR,
-      startR,
-      phase: Math.random() * Math.PI * 2,
-      phaseSeed: Math.random() * 10,
-      trail: [{ x: node.x, y: node.y, r: startR * 0.84, d: 0 }]
-    };
-    activeDrips.push(drip);
-    if (Math.random() < 0.42) audio.drip();
-  }
-
-  function spawnUserStroke(normPoints, speedFactor, isTap) {
-    const style = settings.brushStyle;
-    if (style === 'claw') {
-      const p0 = normPoints[0];
-      const pLast = normPoints[normPoints.length - 1];
-      const tx = pLast.x - p0.x;
-      const ty = pLast.y - p0.y;
-      const ln = Math.hypot(tx, ty) || 1;
-      const nx = -ty / ln;
-      const ny = tx / ln;
-      const gap = 0.048 * Math.sqrt(settings.depthScale);
-      // Do NOT clamp individual points to [0,1] — let claws slice cleanly off the border!
-      [-1, 0, 1].forEach((offset, idx) => {
-        const shifted = normPoints.map((pt) => ({
-          x: pt.x + nx * offset * gap,
-          y: pt.y + ny * offset * gap
-        }));
-        const go = () => commitCut(buildCutData(shifted, 'claw', speedFactor), idx === 0);
-        if (idx === 0) go();
-        else pendingQueue.push({ delay: idx * 0.036, fn: go });
-      });
-      shakeMag = Math.max(shakeMag, 3.2);
-      haptic([12, 22, 16]);
-      return;
-    }
-
-    const cut = buildCutData(normPoints, style, speedFactor);
-    if (!isTap) cut.duration = Math.min(cut.duration, 0.09);
-    commitCut(cut, true);
-    if (style === 'cleave') shakeMag = Math.max(shakeMag, 4.4);
-    else if (cut.crossings.length > 0) shakeMag = Math.max(shakeMag, 2.2);
-    haptic(style === 'cleave' ? [18, 18, 12] : style === 'scalpel' ? 8 : cut.crossings.length > 0 ? [10, 14, 10] : 12);
-  }
-
-  // Straight unbiased angle line (no per-coordinate clamping distortion!)
-  function makeAutoLine(origin, forcedAngle) {
-    const c = origin || { x: 0.2 + Math.random() * 0.6, y: 0.16 + Math.random() * 0.68 };
-    const ang = forcedAngle !== undefined
-      ? forcedAngle
-      : (Math.random() < 0.5 ? -1 : 1) * (Math.PI * (0.14 + Math.random() * 0.3));
-    const len = 0.34 + Math.random() * 0.42;
-    const dx = Math.cos(ang) * len * 0.5;
-    const dy = Math.sin(ang) * len * 0.5;
-    const curve = (Math.random() - 0.5) * len * 0.18;
-    const p0 = { x: c.x - dx, y: c.y - dy };
-    const p1 = { x: c.x - Math.sin(ang) * curve, y: c.y + Math.cos(ang) * curve };
-    const p2 = { x: c.x + dx, y: c.y + dy };
-    const pts = [];
-    for (let i = 0; i < 24; i++) {
-      const t = i / 23;
-      const mt = 1 - t;
-      pts.push({
-        x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x,
-        y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y
-      });
-    }
-    return pts;
-  }
-
-  function commitCut(cut, playSound) {
-    activeSlashes.push(cut);
-    slashHistory.push(cut);
-    if (slashHistory.length > MAX_HISTORY) slashHistory.shift();
-
-    slashCount += 1;
-    inkEnergy += cut.inkWeight;
-    settings.lifetimeSlashes += 1;
-    saveSettings();
-
-    if (!hasInteracted) {
-      hasInteracted = true;
-      canvasHint.classList.add('is-hidden');
-    }
-
-    undoBtn.disabled = slashHistory.length === 0;
-    if (playSound) audio.slash(clamp(cut.inkWeight * 0.72, 0.45, 1.25), cut.style, cut.crossings.length > 0);
-
-    if (settings.darknessPace > 0 && !reachedComplete && getTargetDarkness() >= 100) {
-      reachedComplete = true;
-      completeBadge.classList.add('is-visible');
-      audio.bell(true);
-      haptic([24, 48, 30]);
-      showToast('Total darkness reached');
-    }
-  }
-
-  function getTargetDarkness() {
-    if (settings.darknessPace <= 0) return 0;
-    return clamp((inkEnergy / settings.darknessPace) * 100, 0, 100);
-  }
-
-  // Helper to sample active cut geometry smoothly
-  function getCutFrameGeometry(cut, progress, openP, w, h) {
-    const src = cut.points;
+  function sliceGeom(cut, progress, openP, w, h) {
+    const full = ensureFullGeom(cut, w, h);
+    const src = full.pxPts;
     const total = src.length;
     if (total < 2) return null;
     const p = clamp(progress, 0, 1);
@@ -1292,34 +1092,34 @@
     const fullCount = Math.floor(fIdx);
     const frac = fIdx - fullCount;
 
-    const pts = [];
+    const pxPts = [];
+    const normals = [];
     const wts = [];
     const rag = [];
     for (let i = 0; i <= fullCount && i < total; i++) {
-      pts.push(src[i]);
+      pxPts.push(src[i]);
+      normals.push(full.normals[i]);
       wts.push(cut.widths[i]);
       rag.push(cut.ragged[i]);
     }
     if (fullCount < total - 1 && frac > 0.001) {
-      pts.push({ x: lerp(src[fullCount].x, src[fullCount + 1].x, frac), y: lerp(src[fullCount].y, src[fullCount + 1].y, frac) });
+      pxPts.push({ x: lerp(src[fullCount].x, src[fullCount + 1].x, frac), y: lerp(src[fullCount].y, src[fullCount + 1].y, frac) });
+      normals.push(full.normals[fullCount]);
       wts.push(lerp(cut.widths[fullCount], cut.widths[fullCount + 1], frac));
       rag.push(lerp(cut.ragged[fullCount], cut.ragged[fullCount + 1], frac));
     }
-    if (pts.length < 2) return null;
+    if (pxPts.length < 2) return null;
 
-    const minDim = Math.min(w, h);
-    const partFactor = 0.28 + 0.72 * easeOutCubic(clamp(openP, 0, 1));
-    const maxHW = cut.baseW * minDim * 0.5 * partFactor;
-    const pxPts = pts.map((pt) => ({ x: pt.x * w, y: pt.y * h }));
-    const normals = computeSmoothNormals(pxPts);
-    return { p, eased, count: pts.length, pxPts, normals, wts, rag, maxHW, minDim };
+    const partFactor = 0.25 + 0.75 * easeOutCubic(clamp(openP, 0, 1));
+    const maxHW = cut.baseW * full.minDim * 0.5 * partFactor;
+    return { p, eased, count: pxPts.length, pxPts, normals, wts, rag, maxHW, minDim: full.minDim };
   }
 
-  function traceGashPath(targetCtx, geom, scale, offX, offY, useRagged) {
+  function traceGash(targetCtx, geom, scale, offX, offY, useRagged) {
     const { count, pxPts, normals, wts, rag, maxHW, p } = geom;
     targetCtx.beginPath();
     for (let i = 0; i < count; i++) {
-      const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.65) : 1;
+      const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1;
       const rMod = useRagged ? (1 + rag[i]) : 1;
       const hw = maxHW * wts[i] * scale * tip * rMod;
       const x = pxPts[i].x + normals[i].x * hw + offX;
@@ -1328,7 +1128,7 @@
       else targetCtx.lineTo(x, y);
     }
     for (let i = count - 1; i >= 0; i--) {
-      const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.65) : 1;
+      const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1;
       const rMod = useRagged ? (1 - rag[i]) : 1;
       const hw = maxHW * wts[i] * scale * tip * rMod;
       targetCtx.lineTo(pxPts[i].x - normals[i].x * hw + offX, pxPts[i].y - normals[i].y * hw + offY);
@@ -1336,79 +1136,147 @@
     targetCtx.closePath();
   }
 
-  // PASS 1 (Lower Plane): Bruising, ambient soak & outer raised lip bevels
-  function renderCutRimPass(targetCtx, cut, geom, wetness) {
+  // Optical 3D droplet
+  function renderOpticalBead(targetCtx, toneObj, bx, by, rPx, wetness) {
+    if (rPx < 0.8) return;
+    targetCtx.save();
+    targetCtx.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness * 0.14).toFixed(3) + ')';
+    targetCtx.beginPath();
+    targetCtx.ellipse(bx + rPx * 0.14, by + rPx * 0.32, rPx * 0.98, rPx * 0.92, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    const baseC = mixRgb(toneObj.dried, toneObj.mid, Math.max(0.3, wetness));
+    const brightC = mixRgb(toneObj.dried, toneObj.bright, wetness);
+    const g = targetCtx.createRadialGradient(bx - rPx * 0.28, by - rPx * 0.3, rPx * 0.08, bx, by + rPx * 0.12, rPx * 1.25);
+    g.addColorStop(0, rgb(brightC, 0.96));
+    g.addColorStop(0.58, rgb(baseC, 0.97));
+    g.addColorStop(1, rgb(toneObj.deep, 0.98));
+    targetCtx.fillStyle = g;
+    targetCtx.beginPath();
+    targetCtx.ellipse(bx, by + rPx * 0.1, rPx * 0.95, rPx * 1.1, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    if (wetness > 0.1) {
+      targetCtx.fillStyle = rgb(toneObj.bright, 0.24 + wetness * 0.32);
+      targetCtx.beginPath();
+      targetCtx.ellipse(bx + rPx * 0.06, by + rPx * 0.54, rPx * 0.48, rPx * 0.24, 0, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+    targetCtx.fillStyle = rgb(toneObj.glint, 0.34 + wetness * 0.52);
+    targetCtx.beginPath();
+    targetCtx.ellipse(bx - rPx * 0.3, by - rPx * 0.28, Math.max(0.65, rPx * 0.32), Math.max(0.45, rPx * 0.18), -0.65, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.restore();
+  }
+
+  // Draw fused intersection tear-diamond (organic merged opening where 2 cuts cross!)
+  function drawCrossingMerge(targetCtx, cr, fillStyle, alpha, scale, w, h, minDim) {
+    const cx = cr.x * w;
+    const cy = cr.y * h;
+    const r = cr.r * minDim * scale;
+    targetCtx.save();
+    targetCtx.globalAlpha = alpha;
+    targetCtx.fillStyle = fillStyle;
+    targetCtx.translate(cx, cy);
+    // Elongate gently along the average bisector of the crossing cuts
+    const midA = (cr.angA + cr.angB) * 0.5;
+    targetCtx.rotate(midA);
+    targetCtx.beginPath();
+    targetCtx.ellipse(0, 0, r * 0.95, r * 0.68, 0, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.restore();
+  }
+
+  // 3-Plane Separated Renderers (guarantee ZERO stacked sticker look!)
+  function drawRimPlane(targetCtx, cut, geom, wetness, maskOldRims) {
     const toneObj = TONES[cut.tone] || TONES.arterial;
     const midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
-    const surfTheme = SURFACE_THEMES[settings.surface];
+    const surf = SKIN_COLORS[settings.skinColor];
     const { count, pxPts, normals, wts, maxHW } = geom;
 
     targetCtx.save();
-
-    // Soft outer bruised discoloration diffused into skin
-    targetCtx.globalAlpha = 0.2 * cut.alpha;
+    // Soft outer bruise
+    targetCtx.globalAlpha = 0.22 * cut.alpha;
     targetCtx.fillStyle = rgb(toneObj.bruise);
-    traceGashPath(targetCtx, geom, 1.85, 0, 0, false);
+    traceGash(targetCtx, geom, 1.85, 0, 0, false);
     targetCtx.fill();
 
-    // Soft soaked edge halo
-    targetCtx.globalAlpha = (0.24 + wetness * 0.14) * cut.alpha;
+    // Soft soaked edge stain
+    targetCtx.globalAlpha = (0.24 + wetness * 0.12) * cut.alpha;
     targetCtx.fillStyle = rgb(midCol);
-    traceGashPath(targetCtx, geom, 1.32, 0, 0.5 * dpr, true);
+    traceGash(targetCtx, geom, 1.32, 0, 0.5 * dpr, true);
     targetCtx.fill();
 
-    // Delicate pale raised bevel rim (sits UNDER all clefts so crossing cuts merge cleanly!)
-    targetCtx.strokeStyle = surfTheme.rimLight;
-    targetCtx.lineWidth = Math.max(1 * dpr, maxHW * 0.22);
+    // Subtle pale raised lip edge
+    targetCtx.strokeStyle = surf.rimLight;
+    targetCtx.lineWidth = Math.max(1 * dpr, maxHW * 0.2);
     targetCtx.lineCap = 'round';
     targetCtx.globalAlpha = (1 - displayDarkness / 150) * 0.8;
     targetCtx.beginPath();
     for (let i = 1; i < count - 1; i++) {
-      const hw = maxHW * wts[i] * 1.15;
+      const hw = maxHW * wts[i] * 1.12;
       const x = pxPts[i].x + normals[i].x * hw + 0.6 * dpr;
       const y = pxPts[i].y + normals[i].y * hw + 1.0 * dpr;
-      if (i === 1) targetCtx.moveTo(x, y);
-      else targetCtx.lineTo(x, y);
+      if (i === 1) targetCtx.moveTo(x, y); else targetCtx.lineTo(x, y);
     }
     targetCtx.stroke();
 
+    // ERASE rim pixels inside the open cavity (prevents pale lines cutting across fused wounds!)
+    if (maskOldRims) {
+      targetCtx.globalCompositeOperation = 'destination-out';
+      targetCtx.globalAlpha = 1;
+      traceGash(targetCtx, geom, 0.94, 0, 0, true);
+      targetCtx.fill();
+    }
     targetCtx.restore();
   }
 
-  // PASS 2 (Middle Plane): Exposed dermis lip + deep crimson interior cavity + ragged seam + X-crossings
-  function renderCutCleftPass(targetCtx, cut, geom, wetness, w, h) {
+  function drawCleftPlane(targetCtx, cut, geom, wetness, w, h) {
     const toneObj = TONES[cut.tone] || TONES.arterial;
     const wetCol = mixRgb(toneObj.dried, toneObj.fresh, wetness);
     const midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
-    const surfTheme = SURFACE_THEMES[settings.surface];
-    const { count, pxPts, normals, wts, maxHW, minDim, p, eased } = geom;
+    const surf = SKIN_COLORS[settings.skinColor];
+    const { minDim, eased } = geom;
 
     targetCtx.save();
-
-    // Subtle exposed pale inner edge right inside severed outer skin!
     if (cut.tone !== 'sumi' && displayDarkness < 72) {
-      targetCtx.globalAlpha = 0.62 * cut.alpha;
-      targetCtx.fillStyle = rgb(surfTheme.dermis);
-      traceGashPath(targetCtx, geom, 1.06, 0, 0, true);
+      targetCtx.globalAlpha = 0.58 * cut.alpha;
+      targetCtx.fillStyle = rgb(surf.dermis);
+      traceGash(targetCtx, geom, 1.03, 0, 0, true);
       targetCtx.fill();
     }
 
-    // Outer glossy crimson wall
+    // Fused outer crimson cavity wall
     targetCtx.globalAlpha = 0.96 * cut.alpha;
     targetCtx.fillStyle = rgb(wetCol);
-    traceGashPath(targetCtx, geom, 0.96, 0, 0, true);
+    traceGash(targetCtx, geom, 0.94, 0, 0, true);
     targetCtx.fill();
 
-    // Upper-left overhang shadow inside the cut wall
-    targetCtx.globalAlpha = 0.86 * cut.alpha;
+    // Inner recessed bevel wall
+    targetCtx.globalAlpha = 0.85 * cut.alpha;
     targetCtx.fillStyle = rgb(midCol);
-    traceGashPath(targetCtx, geom, 0.72, -0.5 * dpr, -0.5 * dpr, true);
+    traceGash(targetCtx, geom, 0.72, -0.45 * dpr, -0.45 * dpr, true);
     targetCtx.fill();
 
-    // Deep dark gaping interior cavity
+    // Smoothly widen crossing pockets into ONE unified organic tear!
+    for (let c = 0; c < cut.crossings.length; c++) {
+      const cr = cut.crossings[c];
+      if (eased < cr.t) continue;
+      const rev = clamp((eased - cr.t) * 5, 0, 1);
+      drawCrossingMerge(targetCtx, cr, rgb(wetCol), 0.94 * rev, 0.82 * rev, w, h, minDim);
+    }
+    targetCtx.restore();
+  }
+
+  function drawCorePlane(targetCtx, cut, geom, wetness, w, h) {
+    const toneObj = TONES[cut.tone] || TONES.arterial;
+    const { count, pxPts, normals, wts, maxHW, minDim, p, eased } = geom;
+
+    targetCtx.save();
+    // Unified dark deep center abyss (always sits ABOVE ALL walls so X-cuts merge seamlessly!)
     targetCtx.globalAlpha = 0.95 * cut.alpha;
     targetCtx.fillStyle = rgb(toneObj.deep);
-    traceGashPath(targetCtx, geom, 0.4, 0, 0, false);
+    traceGash(targetCtx, geom, 0.42, 0, 0, false);
     targetCtx.fill();
 
     // Crisp hairline fissure seam
@@ -1422,28 +1290,18 @@
     }
     targetCtx.stroke();
 
-    // Realistic merged crossing cavities where cuts intersect!
+    // Merged deep abyss cavity right at every intersection X!
     for (let c = 0; c < cut.crossings.length; c++) {
       const cr = cut.crossings[c];
       if (eased < cr.t) continue;
       const rev = clamp((eased - cr.t) * 5, 0, 1);
-      const cx = cr.x * w;
-      const cy = cr.y * h;
-      const rad = cr.r * minDim * 0.65 * rev;
-      const cg = targetCtx.createRadialGradient(cx, cy, rad * 0.08, cx, cy, rad);
-      cg.addColorStop(0, rgb(toneObj.deep, 0.96));
-      cg.addColorStop(0.55, rgb(midCol, 0.74));
-      cg.addColorStop(1, rgb(toneObj.bruise, 0));
-      targetCtx.fillStyle = cg;
-      targetCtx.beginPath();
-      targetCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-      targetCtx.fill();
+      drawCrossingMerge(targetCtx, cr, rgb(toneObj.deep), 0.92 * rev, 0.52 * rev, w, h, minDim);
     }
 
-    // Wet specular highlight streak along fresh raised lip
+    // Specular wet sheen glint on fresh cuts
     if (wetness > 0.08 && count > 4) {
-      targetCtx.strokeStyle = rgb(toneObj.glint, 0.14 + wetness * 0.56);
-      targetCtx.lineWidth = Math.max(0.75 * dpr, maxHW * 0.13);
+      targetCtx.strokeStyle = rgb(toneObj.glint, 0.14 + wetness * 0.54);
+      targetCtx.lineWidth = Math.max(0.7 * dpr, maxHW * 0.12);
       targetCtx.lineCap = 'round';
       targetCtx.beginPath();
       const sI = Math.floor(count * 0.14);
@@ -1452,36 +1310,32 @@
         const hw = maxHW * wts[i] * 0.64;
         const x = pxPts[i].x + normals[i].x * hw;
         const y = pxPts[i].y + normals[i].y * hw;
-        if (i === sI) targetCtx.moveTo(x, y);
-        else targetCtx.lineTo(x, y);
+        if (i === sI) targetCtx.moveTo(x, y); else targetCtx.lineTo(x, y);
       }
       targetCtx.stroke();
     }
 
-    // Advancing sharp blade flash during live carve
-    if (p < 0.9 && count >= 3) {
+    // Advancing blade spark during live cut
+    if (p < 0.88 && count >= 3 && !closing) {
       const tip = pxPts[count - 1];
-      const glowR = Math.max(8 * dpr, maxHW * 1.9);
+      const glowR = Math.max(8 * dpr, maxHW * 1.85);
       const g = targetCtx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, glowR);
-      g.addColorStop(0, 'rgba(255, 240, 234, 0.88)');
-      g.addColorStop(0.32, 'rgba(220, 48, 56, 0.45)');
-      g.addColorStop(1, 'rgba(140, 12, 20, 0)');
+      g.addColorStop(0, 'rgba(255,240,234,0.88)');
+      g.addColorStop(0.32, 'rgba(220,48,56,0.42)');
+      g.addColorStop(1, 'rgba(140,12,20,0)');
       targetCtx.globalAlpha = 1 - p * 0.65;
       targetCtx.fillStyle = g;
       targetCtx.beginPath();
       targetCtx.arc(tip.x, tip.y, glowR, 0, Math.PI * 2);
       targetCtx.fill();
     }
-
     targetCtx.restore();
   }
 
-  // PASS 3 (Upper Fluid Plane): Directional sprays + 3D optical resting beads!
-  function renderCutFluidPass(targetCtx, cut, geom, wetness, w, h) {
+  function drawFluidPlane(targetCtx, cut, geom, wetness, w, h) {
     const toneObj = TONES[cut.tone] || TONES.arterial;
     const { minDim, eased } = geom;
 
-    // Velocity spray droplets
     for (let i = 0; i < cut.sprayDrops.length; i++) {
       const dr = cut.sprayDrops[i];
       if (eased < dr.t) continue;
@@ -1489,253 +1343,412 @@
       targetCtx.save();
       targetCtx.translate(dr.x * w, dr.y * h);
       targetCtx.rotate(dr.angle);
-      const dc = mixRgb(toneObj.dried, i % 3 === 0 ? toneObj.fresh : toneObj.mid, wetness);
       targetCtx.globalAlpha = dr.alpha * rev;
-      targetCtx.fillStyle = rgb(dc);
+      targetCtx.fillStyle = rgb(mixRgb(toneObj.dried, i % 3 === 0 ? toneObj.fresh : toneObj.mid, wetness));
       targetCtx.beginPath();
       targetCtx.ellipse(0, 0, dr.rx * minDim * rev, dr.ry * minDim * rev, 0, 0, Math.PI * 2);
       targetCtx.fill();
-      if (wetness > 0.2) {
-        targetCtx.fillStyle = rgb(toneObj.glint, wetness * 0.46 * rev);
-        targetCtx.beginPath();
-        targetCtx.arc(-dr.rx * minDim * 0.24, -dr.ry * minDim * 0.22, dr.ry * minDim * 0.34, 0, Math.PI * 2);
-        targetCtx.fill();
-      }
       targetCtx.restore();
     }
 
-    // Plump 3D optical resting blood beads (both staying pearls & growing drips!)
     for (let i = 0; i < cut.bleedNodes.length; i++) {
       const bn = cut.bleedNodes[i];
-      if (bn.r < 0.0008) continue;
-      renderOpticalBead(targetCtx, toneObj, bn.x * w, bn.y * h, bn.r * minDim, wetness, minDim);
+      if (bn.r < 0.0008 || (closing && eased < bn.t)) continue;
+      renderOpticalBead(targetCtx, toneObj, bn.x * w, bn.y * h, bn.r * minDim, wetness);
     }
   }
 
-  // Draw a smooth continuous connected drip trail with Plateau-Rayleigh organic beading!
-  function renderConnectedTrail(targetCtx, toneObj, points, headPt, headR, phaseSeed, wetness, w, h) {
-    if (points.length === 0) return;
+  // BATCHED trail rendering: ONLY 2 stroke() calls per drip (300x faster -> ZERO lag!)
+  function renderBatchedTrail(targetCtx, toneObj, trail, headPt, wetness, w, h) {
+    if (trail.length === 0) return;
     const minDim = Math.min(w, h);
     const bodyCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
-    const all = headPt ? points.concat([{ x: headPt.x, y: headPt.y, r: headR, d: (points[points.length - 1].d || 0) + Math.hypot(headPt.x - points[points.length - 1].x, headPt.y - points[points.length - 1].y) }]) : points;
-    if (all.length < 2) return;
+    const avgR = trail[Math.floor(trail.length * 0.5)].r || 0.003;
+    const baseW = Math.max(1.4 * dpr, avgR * 1.9 * minDim);
 
     targetCtx.save();
     targetCtx.lineCap = 'round';
     targetCtx.lineJoin = 'round';
 
-    for (let i = 1; i < all.length; i++) {
-      const p0 = all[i - 1];
-      const p1 = all[i];
-      const dist = p1.d || 0;
-      // Subtle organic width swells along the liquid track
-      const swell = 0.78 + 0.28 * Math.sin(dist * 175 + phaseSeed);
-      const rUse = p1.r * swell;
-      const x0 = p0.x * w, y0 = p0.y * h;
-      const x1 = p1.x * w, y1 = p1.y * h;
-
-      targetCtx.strokeStyle = rgb(bodyCol, 0.92);
-      targetCtx.lineWidth = Math.max(1.3 * dpr, rUse * 1.9 * minDim);
-      targetCtx.beginPath();
-      targetCtx.moveTo(x0, y0);
-      targetCtx.lineTo(x1, y1);
-      targetCtx.stroke();
-
-      // Continuous left-side glossy specular film along wet trail
-      targetCtx.strokeStyle = rgb(toneObj.glint, 0.24 + wetness * 0.34);
-      targetCtx.lineWidth = Math.max(0.55 * dpr, rUse * 0.44 * minDim);
-      targetCtx.beginPath();
-      targetCtx.moveTo(x0 - rUse * 0.28 * minDim, y0);
-      targetCtx.lineTo(x1 - rUse * 0.28 * minDim, y1);
-      targetCtx.stroke();
+    // Stroke 1: Continuous main crimson track right up to live head (ZERO gap!)
+    targetCtx.strokeStyle = rgb(bodyCol, 0.92);
+    targetCtx.lineWidth = baseW;
+    targetCtx.beginPath();
+    targetCtx.moveTo(trail[0].x * w, trail[0].y * h);
+    for (let i = 1; i < trail.length; i++) {
+      targetCtx.lineTo(trail[i].x * w, trail[i].y * h);
     }
+    if (headPt) targetCtx.lineTo(headPt.x * w, headPt.y * h);
+    targetCtx.stroke();
+
+    // Stroke 2: Glossy left-side specular film
+    const specOff = baseW * 0.22;
+    targetCtx.strokeStyle = rgb(toneObj.glint, 0.22 + wetness * 0.34);
+    targetCtx.lineWidth = Math.max(0.6 * dpr, baseW * 0.24);
+    targetCtx.beginPath();
+    targetCtx.moveTo(trail[0].x * w - specOff, trail[0].y * h);
+    for (let i = 1; i < trail.length; i++) {
+      targetCtx.lineTo(trail[i].x * w - specOff, trail[i].y * h);
+    }
+    if (headPt) targetCtx.lineTo(headPt.x * w - specOff, headPt.y * h);
+    targetCtx.stroke();
     targetCtx.restore();
   }
 
-  // Seamless teardrop meniscus bead welded straight onto the trail end (ZERO gap possible!)
+  // Seamless teardrop head welded straight onto the trail end
   function renderConnectedDropHead(targetCtx, toneObj, hx, hy, rPx) {
     targetCtx.save();
-    // Subtle contact shadow
-    targetCtx.fillStyle = 'rgba(18, 2, 4, 0.42)';
+    targetCtx.fillStyle = 'rgba(18,2,4,0.42)';
     targetCtx.beginPath();
-    targetCtx.ellipse(hx + rPx * 0.12, hy + rPx * 0.28, rPx * 1.12, rPx * 1.24, 0, 0, Math.PI * 2);
+    targetCtx.ellipse(hx + rPx * 0.12, hy + rPx * 0.26, rPx * 1.1, rPx * 1.2, 0, 0, Math.PI * 2);
     targetCtx.fill();
 
-    // True tapered teardrop connecting straight up into the wet trail!
-    const grad = targetCtx.createRadialGradient(hx - rPx * 0.3, hy - rPx * 0.18, rPx * 0.1, hx, hy + rPx * 0.1, rPx * 1.5);
+    const grad = targetCtx.createRadialGradient(hx - rPx * 0.28, hy - rPx * 0.16, rPx * 0.1, hx, hy + rPx * 0.1, rPx * 1.45);
     grad.addColorStop(0, rgb(toneObj.bright, 0.98));
-    grad.addColorStop(0.55, rgb(toneObj.fresh, 0.98));
+    grad.addColorStop(0.56, rgb(toneObj.fresh, 0.98));
     grad.addColorStop(1, rgb(toneObj.deep, 0.98));
-
     targetCtx.fillStyle = grad;
     targetCtx.beginPath();
-    targetCtx.moveTo(hx - rPx * 0.72, hy - rPx * 1.25);
-    targetCtx.quadraticCurveTo(hx - rPx * 1.28, hy + rPx * 0.2, hx, hy + rPx * 1.18);
-    targetCtx.quadraticCurveTo(hx + rPx * 1.28, hy + rPx * 0.2, hx + rPx * 0.72, hy - rPx * 1.25);
+    targetCtx.moveTo(hx - rPx * 0.72, hy - rPx * 1.2);
+    targetCtx.quadraticCurveTo(hx - rPx * 1.26, hy + rPx * 0.2, hx, hy + rPx * 1.16);
+    targetCtx.quadraticCurveTo(hx + rPx * 1.26, hy + rPx * 0.2, hx + rPx * 0.72, hy - rPx * 1.2);
     targetCtx.closePath();
     targetCtx.fill();
 
-    // Bottom internal caustic glow
-    targetCtx.fillStyle = rgb(toneObj.bright, 0.48);
-    targetCtx.beginPath();
-    targetCtx.ellipse(hx, hy + rPx * 0.62, rPx * 0.52, rPx * 0.26, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // Crisp specular droplet glint
     targetCtx.fillStyle = rgb(toneObj.glint, 0.85);
     targetCtx.beginPath();
-    targetCtx.ellipse(hx - rPx * 0.34, hy - rPx * 0.18, Math.max(0.7, rPx * 0.32), Math.max(0.5, rPx * 0.22), -0.55, 0, Math.PI * 2);
+    targetCtx.ellipse(hx - rPx * 0.34, hy - rPx * 0.18, Math.max(0.65, rPx * 0.32), Math.max(0.45, rPx * 0.22), -0.55, 0, Math.PI * 2);
     targetCtx.fill();
     targetCtx.restore();
   }
 
-  function bakeDripToPlane(drip) {
+  function bakeDrip(drip) {
     const parent = slashHistory.find((s) => s.id === drip.slashId);
-    if (parent && parent.completedDrips.length < 22) {
-      parent.completedDrips.push({ trail: drip.trail, seed: drip.phaseSeed, endR: drip.r });
+    if (parent && parent.completedDrips.length < 18) {
+      parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
     }
     const toneObj = TONES[drip.tone] || TONES.arterial;
-    const w = dripCanvas.width;
-    const h = dripCanvas.height;
-    const minDim = Math.min(w, h);
-    renderConnectedTrail(dripCtx, toneObj, drip.trail, null, 0, drip.phaseSeed, 0.34, w, h);
+    const w = dripCanvas.width, h = dripCanvas.height;
+    renderBatchedTrail(dripCtx, toneObj, drip.trail, null, 0.32, w, h);
     const last = drip.trail[drip.trail.length - 1];
     if (last && last.y < 0.98) {
-      renderOpticalBead(dripCtx, toneObj, last.x * w, last.y * h, drip.r * 1.15 * minDim, 0.36, minDim);
+      renderOpticalBead(dripCtx, toneObj, last.x * w, last.y * h, drip.r * 1.1 * Math.min(w, h), 0.34);
     }
   }
 
-  function bakeCutToPlanes(cut) {
-    const w = rimCanvas.width;
-    const h = rimCanvas.height;
-    const geom = getCutFrameGeometry(cut, 1, 1, w, h);
+  function bakeCut(cut) {
+    const w = rimCanvas.width, h = rimCanvas.height;
+    const geom = sliceGeom(cut, 1, 1, w, h);
     if (!geom) return;
-    renderCutRimPass(rimCtx, cut, geom, 0);
-    renderCutCleftPass(cleftCtx, cut, geom, 0, w, h);
-    renderCutFluidPass(dripCtx, cut, geom, 0, w, h);
+    drawRimPlane(rimCtx, cut, geom, 0.28, true);
+    drawCleftPlane(cleftCtx, cut, geom, 0.28, w, h);
+    drawCorePlane(coreCtx, cut, geom, 0.28, w, h);
+    drawFluidPlane(dripCtx, cut, geom, 0.28, w, h);
     cut.baked = true;
   }
 
-  function rebuildAllSettledPlanes() {
-    if (rimCanvas.width === 0 || rimCanvas.height === 0) return;
-    const w = rimCanvas.width;
-    const h = rimCanvas.height;
-    const minDim = Math.min(w, h);
+  function clearPlanes() {
+    const w = rimCanvas.width, h = rimCanvas.height;
     rimCtx.clearRect(0, 0, w, h);
     cleftCtx.clearRect(0, 0, w, h);
+    coreCtx.clearRect(0, 0, w, h);
     dripCtx.clearRect(0, 0, w, h);
+  }
 
+  function rebuildAllPlanes() {
+    if (rimCanvas.width === 0 || rimCanvas.height === 0) return;
+    clearPlanes();
+    const w = rimCanvas.width, h = rimCanvas.height;
+    const minDim = Math.min(w, h);
     for (let i = 0; i < slashHistory.length; i++) {
       const s = slashHistory[i];
       if (s.baked) {
-        const geom = getCutFrameGeometry(s, 1, 1, w, h);
+        const geom = sliceGeom(s, 1, 1, w, h);
         if (geom) {
-          renderCutRimPass(rimCtx, s, geom, 0);
-          renderCutCleftPass(cleftCtx, s, geom, 0, w, h);
-          renderCutFluidPass(dripCtx, s, geom, 0, w, h);
+          drawRimPlane(rimCtx, s, geom, 0.28, true);
+          drawCleftPlane(cleftCtx, s, geom, 0.28, w, h);
+          drawCorePlane(coreCtx, s, geom, 0.28, w, h);
+          drawFluidPlane(dripCtx, s, geom, 0.28, w, h);
         }
       }
       if (s.completedDrips) {
         const toneObj = TONES[s.tone] || TONES.arterial;
         for (let d = 0; d < s.completedDrips.length; d++) {
           const item = s.completedDrips[d];
-          renderConnectedTrail(dripCtx, toneObj, item.trail, null, 0, item.seed, 0.34, w, h);
+          renderBatchedTrail(dripCtx, toneObj, item.trail, null, 0.32, w, h);
           const last = item.trail[item.trail.length - 1];
           if (last && last.y < 0.98) {
-            renderOpticalBead(dripCtx, toneObj, last.x * w, last.y * h, item.endR * 1.15 * minDim, 0.36, minDim);
+            renderOpticalBead(dripCtx, toneObj, last.x * w, last.y * h, item.endR * 1.1 * minDim, 0.34);
           }
         }
       }
     }
   }
 
-  function renderActiveDrips(w, h) {
-    if (activeDrips.length === 0) return;
-    const minDim = Math.min(w, h);
-    for (let i = 0; i < activeDrips.length; i++) {
-      const d = activeDrips[i];
-      const toneObj = TONES[d.tone] || TONES.arterial;
-      // ALWAYS weld final segment straight to live head (d.x, d.y) — ZERO gap!
-      renderConnectedTrail(ctx, toneObj, d.trail, { x: d.x, y: d.y }, d.r, d.phaseSeed, 0.92, w, h);
-      renderConnectedDropHead(ctx, toneObj, d.x * w, d.y * h, d.r * 1.12 * minDim);
+  function buildCutData(normPoints, style, speedFactor) {
+    const n = normPoints.length;
+    const depth = settings.depthScale;
+    const bias = 0.28 + Math.random() * 0.18;
+    const taperExp = style === 'scalpel' ? 1.55 : style === 'cleave' ? 1.05 : 1.24;
+    const wobFreq = 11 + Math.random() * 11;
+    const wobPhase = Math.random() * Math.PI * 2;
+
+    const widths = [];
+    const ragged = [];
+    let lenSum = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i - 1].x, normPoints[i].y - normPoints[i - 1].y);
+      const s = clamp(t < bias ? t / bias : (1 - t) / (1 - bias), 0, 1);
+      const env = Math.sin(t * Math.PI);
+      widths.push(Math.max(0.015, Math.pow(Math.sin((s * Math.PI) / 2), taperExp) * (1 + Math.sin(t * wobFreq + wobPhase) * 0.1 * env)));
+      ragged.push((Math.random() - 0.5) * 0.26 * env);
+    }
+
+    let baseW = 0.024 + Math.random() * 0.009;
+    if (style === 'scalpel') baseW = 0.0095 + Math.random() * 0.004;
+    else if (style === 'cleave') baseW = 0.038 + Math.random() * 0.015;
+    else if (style === 'claw') baseW = 0.017 + Math.random() * 0.007;
+    baseW *= depth * clamp(1.16 - speedFactor * 0.22, 0.78, 1.3);
+
+    const bbox = calcBBox(normPoints, baseW * 1.6);
+    const crossings = findCrossings(normPoints, baseW, bbox);
+
+    const flowCfg = FLOW_CONFIG[settings.bloodFlow];
+    const sprayDrops = [];
+    if (settings.velocitySpray && flowCfg.sprayMul > 0) {
+      const sCount = Math.round((style === 'cleave' ? 12 : style === 'scalpel' ? 4 : 8) * flowCfg.sprayMul);
+      for (let i = 0; i < sCount; i++) {
+        const idx = 2 + Math.floor(Math.random() * Math.max(1, n - 4));
+        const p = normPoints[idx];
+        const prev = normPoints[Math.max(0, idx - 1)];
+        const next = normPoints[Math.min(n - 1, idx + 1)];
+        const tx = next.x - prev.x, ty = next.y - prev.y;
+        const ln = Math.hypot(tx, ty) || 1;
+        const nx = -ty / ln, ny = tx / ln;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const fwd = (Math.random() - 0.15) * 0.08 * clamp(speedFactor, 0.6, 1.5);
+        const lat = side * (0.01 + Math.random() * 0.06);
+        sprayDrops.push({
+          t: idx / (n - 1),
+          x: p.x + (tx / ln) * fwd + nx * lat,
+          y: p.y + (ty / ln) * fwd + ny * lat,
+          angle: Math.atan2(ty * 0.65 + ny * side, tx * 0.65 + nx * side),
+          rx: (0.0022 + Math.random() * 0.005) * (1.2 + Math.random() * 0.7) * Math.sqrt(depth),
+          ry: (0.0017 + Math.random() * 0.0036) * Math.sqrt(depth),
+          alpha: 0.62 + Math.random() * 0.34
+        });
+      }
+    }
+
+    const bleedNodes = [];
+    if (flowCfg.beads > 0) {
+      const bCount = Math.round(flowCfg.beads * (style === 'cleave' ? 1.3 : style === 'scalpel' ? 0.65 : 1));
+      for (let i = 0; i < bCount; i++) {
+        const t = 0.14 + Math.random() * 0.72;
+        const idx = clamp(Math.floor(t * (n - 1)), 1, n - 2);
+        const p = normPoints[idx];
+        const prev = normPoints[idx - 1], next = normPoints[idx + 1];
+        const tx = next.x - prev.x, ty = next.y - prev.y;
+        const ln = Math.hypot(tx, ty) || 1;
+        let nx = -ty / ln, ny = tx / ln;
+        if (ny < 0) { nx = -nx; ny = -ny; }
+        const maxR = (0.004 + Math.random() * 0.0064) * (style === 'cleave' ? 1.25 : style === 'scalpel' ? 0.65 : 1) * Math.sqrt(depth);
+        bleedNodes.push({
+          t,
+          x: p.x + nx * baseW * widths[idx] * 0.28,
+          y: p.y + ny * baseW * widths[idx] * 0.28,
+          r: 0, maxR,
+          growDelay: 0.06 + Math.random() * 0.38,
+          growRate: (0.7 + Math.random() * 0.5) * flowCfg.speed,
+          willDrip: Math.random() < flowCfg.dripChance,
+          dripped: false
+        });
+      }
+      for (let c = 0; c < crossings.length; c++) {
+        const cr = crossings[c];
+        bleedNodes.push({
+          t: cr.t, x: cr.x, y: cr.y + cr.r * 0.12,
+          r: 0, maxR: clamp(cr.r * 0.45, 0.0065, 0.014),
+          growDelay: 0.04, growRate: 1.15 * flowCfg.speed,
+          willDrip: Math.random() < Math.min(0.9, flowCfg.dripChance + 0.25),
+          dripped: false
+        });
+      }
+    }
+
+    const baseDur = style === 'cleave' ? 0.15 : style === 'scalpel' ? 0.09 : 0.12;
+    return {
+      id: nextSlashId++,
+      points: normPoints,
+      widths, ragged, baseW, bbox, crossings,
+      sprayDrops, bleedNodes, completedDrips: [],
+      tone: settings.tone,
+      style,
+      progress: 0,
+      openProgress: 0,
+      duration: clamp(baseDur / settings.speed, 0.055, 0.42),
+      wetness: 1,
+      inkWeight: clamp((lenSum * 1.4 + baseW * 13) * (style === 'cleave' ? 1.25 : 1), 0.55, 2.0),
+      alpha: 0.96,
+      baked: false,
+      _geom: null, _gw: 0, _gh: 0
+    };
+  }
+
+  function spawnDripFromNode(cut, node) {
+    const flowCfg = FLOW_CONFIG[settings.bloodFlow];
+    if (flowCfg.maxLen <= 0) return;
+    if (activeDrips.length >= MAX_ACTIVE_DRIPS) {
+      bakeDrip(activeDrips.shift());
+    }
+    const startR = Math.max(0.0024, node.maxR * 0.66);
+    activeDrips.push({
+      slashId: cut.id,
+      tone: cut.tone,
+      x: node.x, y: node.y,
+      lastRecX: node.x, lastRecY: node.y,
+      vx: (Math.random() - 0.5) * 0.004,
+      vy: (0.022 + Math.random() * 0.024) * flowCfg.speed,
+      traveled: 0,
+      maxLen: flowCfg.maxLen * (0.35 + Math.random() * 0.72),
+      r: startR, startR,
+      phase: Math.random() * Math.PI * 2,
+      trail: [{ x: node.x, y: node.y, r: startR * 0.85 }]
+    });
+    if (Math.random() < 0.4) audio.drip();
+  }
+
+  function commitCut(cut, playSound) {
+    // Keep activeSlashes strictly bounded for rock-solid 60 FPS!
+    while (activeSlashes.length >= MAX_ACTIVE_CUTS) {
+      const oldest = activeSlashes.shift();
+      bakeCut(oldest);
+    }
+    activeSlashes.push(cut);
+    slashHistory.push(cut);
+    if (slashHistory.length > MAX_HISTORY) slashHistory.shift();
+
+    slashCount += 1;
+    inkEnergy += cut.inkWeight;
+    settings.lifetimeSlashes += 1;
+    saveSettings();
+
+    if (!hasInteracted) {
+      hasInteracted = true;
+      canvasHint.classList.add('is-hidden');
+    }
+    undoBtn.disabled = slashHistory.length === 0;
+    if (playSound) audio.slash(clamp(cut.inkWeight * 0.72, 0.45, 1.25), cut.style, cut.crossings.length > 0);
+
+    if (settings.darknessPace > 0 && !reachedComplete && getTargetDarkness() >= 100) {
+      reachedComplete = true;
+      completeBadge.classList.add('is-visible');
+      audio.bell(true);
+      haptic([24, 48, 30]);
+      showToast('Total darkness reached');
     }
   }
 
-  function renderBottomPools(w, h) {
-    if (bottomPool.length === 0) return;
-    const minDim = Math.min(w, h);
-    ctx.save();
-    for (let i = 0; i < bottomPool.length; i++) {
-      const p = bottomPool[i];
-      const tObj = TONES[p.tone] || TONES.arterial;
-      ctx.fillStyle = rgb(tObj.mid, 0.88);
-      ctx.beginPath();
-      ctx.ellipse(p.x * w, h - p.r * minDim * 0.16, p.r * minDim * 2.25, p.r * minDim * 0.85, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = rgb(tObj.glint, 0.34);
-      ctx.beginPath();
-      ctx.ellipse(p.x * w - p.r * minDim * 0.4, h - p.r * minDim * 0.38, p.r * minDim * 0.65, p.r * minDim * 0.16, 0, 0, Math.PI * 2);
-      ctx.fill();
+  function spawnUserStroke(normPoints, speedFactor, isTap) {
+    const style = settings.brushStyle;
+    if (style === 'claw') {
+      const p0 = normPoints[0], pLast = normPoints[normPoints.length - 1];
+      const tx = pLast.x - p0.x, ty = pLast.y - p0.y;
+      const ln = Math.hypot(tx, ty) || 1;
+      const nx = -ty / ln, ny = tx / ln;
+      const gap = 0.048 * Math.sqrt(settings.depthScale);
+      [-1, 0, 1].forEach((offset, idx) => {
+        const shifted = normPoints.map((pt) => ({ x: pt.x + nx * offset * gap, y: pt.y + ny * offset * gap }));
+        const go = () => commitCut(buildCutData(shifted, 'claw', speedFactor), idx === 0);
+        if (idx === 0) go(); else pendingQueue.push({ delay: idx * 0.036, fn: go });
+      });
+      shakeMag = Math.max(shakeMag, 3.0);
+      haptic([12, 22, 16]);
+      return;
     }
-    ctx.restore();
+    const cut = buildCutData(normPoints, style, speedFactor);
+    if (!isTap) cut.duration = Math.min(cut.duration, 0.09);
+    commitCut(cut, true);
+    if (style === 'cleave') shakeMag = Math.max(shakeMag, 4.2);
+    else if (cut.crossings.length > 0) shakeMag = Math.max(shakeMag, 2.0);
+    haptic(style === 'cleave' ? [18, 18, 12] : style === 'scalpel' ? 8 : 12);
   }
 
-  function renderLiveRibbon(w, h) {
-    const pts = pointer.points;
-    if (!pointer.active || pts.length < 2) return;
-    const toneObj = TONES[settings.tone];
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const baseW = (settings.brushStyle === 'cleave' ? 8.5 : settings.brushStyle === 'scalpel' ? 2.4 : 4.8) * dpr * settings.depthScale;
-    for (let i = 1; i < pts.length; i++) {
-      const r = i / pts.length;
-      ctx.strokeStyle = rgb(toneObj.bright, 0.72);
-      ctx.lineWidth = Math.max(1.2 * dpr, baseW * (0.25 + r * 0.75));
-      ctx.beginPath();
-      ctx.moveTo(pts[i - 1].x * w, pts[i - 1].y * h);
-      ctx.lineTo(pts[i].x * w, pts[i].y * h);
-      ctx.stroke();
+  function makeAutoLine(origin) {
+    const c = origin || { x: 0.2 + Math.random() * 0.6, y: 0.16 + Math.random() * 0.68 };
+    const ang = (Math.random() < 0.5 ? -1 : 1) * (Math.PI * (0.14 + Math.random() * 0.3));
+    const len = 0.34 + Math.random() * 0.42;
+    const dx = Math.cos(ang) * len * 0.5, dy = Math.sin(ang) * len * 0.5;
+    const curve = (Math.random() - 0.5) * len * 0.18;
+    const p0 = { x: c.x - dx, y: c.y - dy };
+    const p1 = { x: c.x - Math.sin(ang) * curve, y: c.y + Math.cos(ang) * curve };
+    const p2 = { x: c.x + dx, y: c.y + dy };
+    const pts = [];
+    for (let i = 0; i < 24; i++) {
+      const t = i / 23, mt = 1 - t;
+      pts.push({ x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x, y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y });
     }
-    const last = pts[pts.length - 1];
-    ctx.fillStyle = 'rgba(255, 232, 224, 0.88)';
-    ctx.beginPath();
-    ctx.arc(last.x * w, last.y * h, 2.8 * dpr, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    return pts;
+  }
+
+  function getTargetDarkness() {
+    if (settings.darknessPace <= 0) return 0;
+    return clamp((inkEnergy / settings.darknessPace) * 100, 0, 100);
   }
 
   function renderComposite(dt) {
     if (canvas.width === 0 || canvas.height === 0) return;
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = canvas.width, h = canvas.height;
     const dark01 = displayDarkness / 100;
+    const surf = SKIN_COLORS[settings.skinColor];
 
-    // Subtle decaying impact recoil on heavy cuts
     const rx = shakeMag > 0.05 ? (Math.random() - 0.5) * shakeMag * dpr : 0;
     const ry = shakeMag > 0.05 ? (Math.random() - 0.5) * shakeMag * dpr : 0;
     shakeMag *= Math.exp(-dt * 24);
     if (shakeMag < 0.05) shakeMag = 0;
 
+    // Outer table backdrop visible when using non-slab object shapes
+    if (settings.shape !== 'slab') {
+      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.44, w * 0.05, w * 0.5, h * 0.5, Math.max(w, h) * 0.8);
+      bgGrad.addColorStop(0, surf.tableBg);
+      bgGrad.addColorStop(1, '#0C0807');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft drop shadow beneath the object silhouette
+      ctx.save();
+      ctx.translate(rx, ry + 12 * dpr);
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 28 * dpr;
+      ctx.fillStyle = '#000';
+      traceShapePath(ctx, settings.shape, w, h);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(rx, ry);
 
-    // 1. Rich tactile surface slab
+    // Clip everything neatly inside the chosen sculptural shape!
+    if (settings.shape !== 'slab') {
+      traceShapePath(ctx, settings.shape, w, h);
+      ctx.clip();
+    }
+
+    // 1. Tactile surface base
     ctx.drawImage(paperCanvas, 0, 0);
 
-    // 2. Smooth darkness wash
+    // 2. Smooth gradual darkness wash
     if (dark01 > 0.002) {
       const wash = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.06, w * 0.5, h * 0.5, Math.max(w, h) * 0.88);
-      const rm = Math.round(lerp(116, 26, dark01));
-      const gm = Math.round(lerp(82, 13, dark01));
-      const bm = Math.round(lerp(62, 15, dark01));
-      wash.addColorStop(0, 'rgba(' + rm + ',' + gm + ',' + bm + ',' + (dark01 * 0.84).toFixed(3) + ')');
+      wash.addColorStop(0, 'rgba(' + Math.round(lerp(116, 26, dark01)) + ',' + Math.round(lerp(82, 13, dark01)) + ',' + Math.round(lerp(62, 15, dark01)) + ',' + (dark01 * 0.84).toFixed(3) + ')');
       wash.addColorStop(1, 'rgba(12,6,7,' + (dark01 * 0.94).toFixed(3) + ')');
       ctx.fillStyle = wash;
       ctx.fillRect(0, 0, w, h);
     }
 
-    // 3. Soft drifting dust/ember motes
+    // 3. Soft motes
     ctx.save();
     for (let i = 0; i < motes.length; i++) {
       const m = motes[i];
@@ -1748,68 +1761,117 @@
         if (m.x > 1.04) m.x = -0.04;
       }
       ctx.globalAlpha = m.alpha * (0.35 + dark01 * 0.65);
-      ctx.fillStyle = dark01 > 0.5 || SURFACE_THEMES[settings.surface].isDark
-        ? (i % 4 === 0 ? '#E8525E' : '#E8D5BC')
-        : '#8C6E52';
+      ctx.fillStyle = dark01 > 0.5 || surf.isDark ? (i % 4 === 0 ? '#E8525E' : '#E8D5BC') : '#8C6E52';
+      ctx.beginPath(); ctx.arc(m.x * w, m.y * h, m.r * dpr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    if (closing) {
+      // Fade any very old excess planes gently while animated cuts zip shut!
+      const t = clamp(closeElapsed / CLOSE_DURATION, 0, 1);
+      const fadeOld = Math.max(0, 1 - easeInOutCubic(t * 1.15));
+      if (slashHistory.length > MAX_CLOSING_CUTS) {
+        ctx.save();
+        ctx.globalAlpha = fadeOld;
+        ctx.drawImage(rimCanvas, 0, 0);
+        ctx.drawImage(cleftCanvas, 0, 0);
+        ctx.drawImage(coreCanvas, 0, 0);
+        ctx.drawImage(dripCanvas, 0, 0);
+        ctx.restore();
+      } else {
+        // Fade settled drip tracks cleanly alongside closing cuts
+        ctx.save();
+        ctx.globalAlpha = fadeOld;
+        ctx.drawImage(dripCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // Render every closing cut RETREATING from its swipe end back to its start!
+      const revList = [];
+      for (let i = 0; i < closingCuts.length; i++) {
+        const c = closingCuts[i];
+        const stagger = (i / Math.max(1, closingCuts.length)) * 0.22;
+        const localT = clamp((t - stagger) / (1 - 0.22), 0, 1);
+        const revP = 1 - easeInOutCubic(localT);
+        if (revP <= 0.015) continue;
+        revList.push({ s: c, g: sliceGeom(c, revP, Math.min(1, revP * 1.15), w, h), revP });
+      }
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawRimPlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, false);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCleftPlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, w, h);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCorePlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, w, h);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawFluidPlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, w, h);
+    } else {
+      // 4. Unified cached planes (all rims -> all clefts -> all deep cores -> all fluid)
+      ctx.drawImage(rimCanvas, 0, 0);
+      ctx.drawImage(cleftCanvas, 0, 0);
+      ctx.drawImage(coreCanvas, 0, 0);
+      ctx.drawImage(dripCanvas, 0, 0);
+
+      // 5. Bottom pools
+      if (bottomPool.length > 0) {
+        const minDim = Math.min(w, h);
+        ctx.save();
+        for (let i = 0; i < bottomPool.length; i++) {
+          const p = bottomPool[i];
+          const tObj = TONES[p.tone] || TONES.arterial;
+          ctx.fillStyle = rgb(tObj.mid, 0.88);
+          ctx.beginPath();
+          ctx.ellipse(p.x * w, h - p.r * minDim * 0.16, p.r * minDim * 2.2, p.r * minDim * 0.82, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 6. Active cuts in 4 clean depth passes (guaranteed fusion!)
+      if (activeSlashes.length > 0) {
+        const geoms = [];
+        for (let i = 0; i < activeSlashes.length; i++) {
+          const s = activeSlashes[i];
+          geoms.push({ s, g: sliceGeom(s, s.progress, s.openProgress, w, h) });
+        }
+        for (let i = 0; i < geoms.length; i++) if (geoms[i].g) drawRimPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, false);
+        for (let i = 0; i < geoms.length; i++) if (geoms[i].g) drawCleftPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
+        for (let i = 0; i < geoms.length; i++) if (geoms[i].g) drawCorePlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
+        for (let i = 0; i < geoms.length; i++) if (geoms[i].g) drawFluidPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
+      }
+
+      // 7. Continuous batched flowing gravity drips
+      if (activeDrips.length > 0) {
+        const minDim = Math.min(w, h);
+        for (let i = 0; i < activeDrips.length; i++) {
+          const d = activeDrips[i];
+          const toneObj = TONES[d.tone] || TONES.arterial;
+          renderBatchedTrail(ctx, toneObj, d.trail, { x: d.x, y: d.y }, 0.92, w, h);
+          renderConnectedDropHead(ctx, toneObj, d.x * w, d.y * h, d.r * 1.12 * minDim);
+        }
+      }
+    }
+
+    // 8. Live razor swipe hairline
+    if (pointer.active && pointer.points.length >= 2) {
+      const toneObj = TONES[settings.tone];
+      const baseW = (settings.brushStyle === 'cleave' ? 8 : settings.brushStyle === 'scalpel' ? 2.2 : 4.5) * dpr * settings.depthScale;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgb(toneObj.bright, 0.72);
+      ctx.lineWidth = Math.max(1.4 * dpr, baseW * 0.65);
       ctx.beginPath();
-      ctx.arc(m.x * w, m.y * h, m.r * dpr, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(pointer.points[0].x * w, pointer.points[0].y * h);
+      for (let i = 1; i < pointer.points.length; i++) ctx.lineTo(pointer.points[i].x * w, pointer.points[i].y * h);
+      ctx.stroke();
+      ctx.restore();
     }
+
     ctx.restore();
 
-    const activeAlpha = clearing ? Math.max(0, 1 - easeOutCubic(clearElapsed / CLEAR_DURATION)) : 1;
-
-    // 4. Multi-plane settled layers: ALL rims first -> ALL deep clefts second -> ALL fluid last!
-    if (activeAlpha < 1) {
+    // Sculptural frame hardware rendered cleanly above clipping boundary
+    if (settings.shape !== 'slab') {
       ctx.save();
-      ctx.globalAlpha = activeAlpha;
-      ctx.drawImage(rimCanvas, 0, 0);
-      ctx.drawImage(cleftCanvas, 0, 0);
-      ctx.drawImage(dripCanvas, 0, 0);
-      renderBottomPools(w, h);
-      ctx.restore();
-    } else {
-      ctx.drawImage(rimCanvas, 0, 0);
-      ctx.drawImage(cleftCanvas, 0, 0);
-      ctx.drawImage(dripCanvas, 0, 0);
-      renderBottomPools(w, h);
-    }
-
-    // 5. Active cuts rendered cleanly in 3 separated depth passes so overlaps merge seamlessly!
-    if (activeSlashes.length > 0) {
-      const geoms = [];
-      for (let i = 0; i < activeSlashes.length; i++) {
-        const s = activeSlashes[i];
-        geoms.push({ s, g: getCutFrameGeometry(s, s.progress, s.openProgress, w, h) });
-      }
-      ctx.save();
-      ctx.globalAlpha = activeAlpha;
-      for (let i = 0; i < geoms.length; i++) {
-        if (geoms[i].g) renderCutRimPass(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness);
-      }
-      for (let i = 0; i < geoms.length; i++) {
-        if (geoms[i].g) renderCutCleftPass(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
-      }
-      for (let i = 0; i < geoms.length; i++) {
-        if (geoms[i].g) renderCutFluidPass(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
-      }
+      ctx.translate(rx, ry);
+      renderShapeDecorations(ctx, settings.shape, w, h);
       ctx.restore();
     }
-
-    // 6. Active continuous flowing gravity drips
-    if (!clearing) {
-      renderActiveDrips(w, h);
-    } else {
-      ctx.save();
-      ctx.globalAlpha = activeAlpha;
-      renderActiveDrips(w, h);
-      ctx.restore();
-    }
-
-    // 7. Live drag preview hairline
-    renderLiveRibbon(w, h);
-
-    ctx.restore();
   }
 
   function updateStatsDOM() {
@@ -1831,25 +1893,27 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
 
-    if (clearing) {
-      clearElapsed += dt;
-      inkEnergy = Math.max(0, lerp(inkEnergy, 0, Math.min(1, dt * 8)));
-      if (clearElapsed >= CLEAR_DURATION) {
-        clearing = false;
-        clearElapsed = 0;
-        slashHistory = [];
-        activeSlashes = [];
-        activeDrips = [];
-        bottomPool = [];
-        pendingQueue = [];
-        slashCount = 0;
-        inkEnergy = 0;
-        reachedComplete = false;
-        completeBadge.classList.remove('is-visible');
-        undoBtn.disabled = true;
-        rimCtx.clearRect(0, 0, rimCanvas.width, rimCanvas.height);
-        cleftCtx.clearRect(0, 0, cleftCanvas.width, cleftCanvas.height);
-        dripCtx.clearRect(0, 0, dripCanvas.width, dripCanvas.height);
+    if (closing) {
+      if (!paused) {
+        closeElapsed += dt * clamp(0.75 + settings.speed * 0.25, 0.7, 1.45);
+        const t = clamp(closeElapsed / CLOSE_DURATION, 0, 1);
+        inkEnergy = closeStartEnergy * (1 - easeInOutCubic(t));
+        if (closeElapsed >= CLOSE_DURATION) {
+          closing = false;
+          closeElapsed = 0;
+          closingCuts = [];
+          slashHistory = [];
+          activeSlashes = [];
+          activeDrips = [];
+          bottomPool = [];
+          pendingQueue = [];
+          slashCount = 0;
+          inkEnergy = 0;
+          reachedComplete = false;
+          completeBadge.classList.remove('is-visible');
+          undoBtn.disabled = true;
+          clearPlanes();
+        }
       }
     } else {
       for (let i = pendingQueue.length - 1; i >= 0; i--) {
@@ -1861,30 +1925,26 @@
         autoTimer -= dt;
         if (autoTimer <= 0) {
           spawnUserStroke(makeAutoLine(), 0.85, true);
-          autoTimer = clamp((0.85 + Math.random() * 0.75) / settings.speed, 0.25, 2.5);
+          autoTimer = clamp((0.85 + Math.random() * 0.75) / settings.speed, 0.28, 2.5);
         }
       }
 
-      const dryRate = settings.naturalDrying ? 0.064 : 0.34;
+      // Fast bake window keeps activeSlashes tiny -> locked 60 FPS!
       for (let i = activeSlashes.length - 1; i >= 0; i--) {
         const s = activeSlashes[i];
         if (!paused || s.progress < 1) {
           if (s.progress < 1) {
             s.progress = Math.min(1, s.progress + dt / s.duration);
           } else {
-            s.openProgress = Math.min(1, s.openProgress + dt * 3.8 * settings.speed);
-            if (!paused) s.wetness = Math.max(0, s.wetness - dt * dryRate);
+            s.openProgress = Math.min(1, s.openProgress + dt * 4.2 * settings.speed);
+            if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 0.55);
           }
 
           let anyPendingBead = false;
-          if (!paused && s.progress >= 0.72) {
+          if (!paused && s.progress >= 0.7) {
             for (let b = 0; b < s.bleedNodes.length; b++) {
               const bn = s.bleedNodes[b];
-              if (bn.growDelay > 0) {
-                bn.growDelay -= dt;
-                anyPendingBead = true;
-                continue;
-              }
+              if (bn.growDelay > 0) { bn.growDelay -= dt; anyPendingBead = true; continue; }
               if (bn.r < bn.maxR) {
                 bn.r = Math.min(bn.maxR, bn.r + bn.maxR * bn.growRate * dt);
                 anyPendingBead = true;
@@ -1895,75 +1955,60 @@
             }
           }
 
-          if (s.progress >= 1 && s.openProgress >= 1 && s.wetness <= 0 && !anyPendingBead) {
-            bakeCutToPlanes(s);
+          if (s.progress >= 1 && s.openProgress >= 1 && s.wetness <= 0.29 && !anyPendingBead) {
+            bakeCut(s);
             activeSlashes.splice(i, 1);
           }
         }
       }
 
-      // Sub-stepped viscous gravity drips so speed NEVER detaches the head!
+      // Sub-stepped continuous gravity drips
       if (!paused) {
         const flowCfg = FLOW_CONFIG[settings.bloodFlow];
         for (let i = activeDrips.length - 1; i >= 0; i--) {
           const d = activeDrips[i];
           const timeScale = Math.min(2.2, settings.speed * 0.65 + 0.35);
-          const estMove = d.vy * dt * timeScale;
-          const subSteps = clamp(Math.ceil(estMove / 0.0045), 1, 6);
+          const subSteps = clamp(Math.ceil((d.vy * dt * timeScale) / 0.005), 1, 5);
           const subDt = dt / subSteps;
-
           let finished = false;
           for (let st = 0; st < subSteps; st++) {
             d.phase += subDt * 4.5;
             const slip = 0.42 + 0.58 * Math.pow(Math.sin(d.phase) * 0.5 + 0.5, 1.45);
             const stepY = d.vy * slip * subDt * timeScale;
-            d.vx += (Math.random() - 0.5) * 0.006 * subDt * 10;
+            d.vx += (Math.random() - 0.5) * 0.005 * subDt * 10;
             d.vx *= 0.92;
-            d.x = clamp(d.x + d.vx * subDt * 4, 0.015, 0.985);
+            d.x = clamp(d.x + d.vx * subDt * 4, 0.02, 0.98);
             d.y += stepY;
             d.traveled += stepY;
-
-            const lifeFrac = clamp(d.traveled / d.maxLen, 0, 1);
-            d.r = d.startR * (1 - lifeFrac * 0.42);
-
-            if (Math.hypot(d.x - d.lastRecX, d.y - d.lastRecY) >= 0.0042) {
-              d.lastRecX = d.x;
-              d.lastRecY = d.y;
-              d.trail.push({ x: d.x, y: d.y, r: d.r, d: d.traveled });
-              // Compact interior vertices cleanly if very long (NEVER drop start or end!)
-              if (d.trail.length > 180) {
-                const kept = [d.trail[0]];
-                for (let k = 1; k < d.trail.length - 1; k += 2) kept.push(d.trail[k]);
-                kept.push(d.trail[d.trail.length - 1]);
-                d.trail = kept;
-              }
+            d.r = d.startR * (1 - clamp(d.traveled / d.maxLen, 0, 1) * 0.4);
+            if (Math.hypot(d.x - d.lastRecX, d.y - d.lastRecY) >= 0.006) {
+              d.lastRecX = d.x; d.lastRecY = d.y;
+              d.trail.push({ x: d.x, y: d.y, r: d.r });
             }
-
-            if (d.y >= 0.985) {
-              d.trail.push({ x: d.x, y: 0.985, r: d.r, d: d.traveled });
-              bottomPool.push({ x: d.x, r: d.startR * 1.18, tone: d.tone });
-              if (bottomPool.length > 42) bottomPool.shift();
-              if (flowCfg.speed > 0 && Math.random() < 0.35) audio.drip();
+            if (d.y >= 0.982) {
+              d.trail.push({ x: d.x, y: 0.982, r: d.r });
+              bottomPool.push({ x: d.x, r: d.startR * 1.15, tone: d.tone });
+              if (bottomPool.length > 36) bottomPool.shift();
+              if (flowCfg.speed > 0 && Math.random() < 0.3) audio.drip();
               finished = true;
               break;
             }
             if (d.traveled >= d.maxLen) {
-              d.trail.push({ x: d.x, y: d.y, r: d.r, d: d.traveled });
+              d.trail.push({ x: d.x, y: d.y, r: d.r });
               finished = true;
               break;
             }
           }
-
           if (finished) {
-            bakeDripToPlane(d);
+            bakeDrip(d);
             activeDrips.splice(i, 1);
           }
         }
       }
     }
 
-    const targetDark = clearing ? 0 : getTargetDarkness();
-    displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (clearing ? 7 : 3.2)));
+    const targetDark = closing ? getTargetDarkness() : getTargetDarkness();
+    displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (closing ? 8 : 3.2)));
     if (Math.abs(displayDarkness - targetDark) < 0.05) displayDarkness = targetDark;
 
     applyTheme(displayDarkness / 100);
@@ -1975,17 +2020,11 @@
     toastEl.textContent = msg;
     toastEl.classList.add('is-visible');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2100);
-  }
-
-  function triggerWipeVeil() {
-    wipeVeil.classList.remove('is-active');
-    void wipeVeil.offsetWidth;
-    wipeVeil.classList.add('is-active');
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2000);
   }
 
   function undoLastCut() {
-    if (clearing || slashHistory.length === 0) return;
+    if (closing || slashHistory.length === 0) return;
     const removed = slashHistory.pop();
     activeSlashes = activeSlashes.filter((s) => s.id !== removed.id);
     activeDrips = activeDrips.filter((d) => d.slashId !== removed.id);
@@ -1994,34 +2033,41 @@
     reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
     completeBadge.classList.toggle('is-visible', reachedComplete);
     undoBtn.disabled = slashHistory.length === 0;
-    rebuildAllSettledPlanes();
+    rebuildAllPlanes();
     audio.click();
     haptic(8);
   }
 
+  // Animated REVERSE-CLOSING clear ("ينسدون من نهاية السحبة لبدايتها")
   function clearSlashes() {
-    if (clearing) return;
+    if (closing) return;
     if (slashCount === 0 && activeSlashes.length === 0 && activeDrips.length === 0) {
       audio.click();
       showToast('Surface is clean');
       return;
     }
-    clearing = true;
-    clearElapsed = 0;
     pendingQueue = [];
-    triggerWipeVeil();
-    audio.clothWipe();
-    haptic(16);
-    showToast('Surface wiped clean');
+    activeDrips = [];
+    bottomPool = [];
+    closing = true;
+    closeElapsed = 0;
+    closeStartEnergy = inkEnergy;
+    // Take newest up to MAX_CLOSING_CUTS so even huge sessions seal smoothly at 60 FPS!
+    const sourceList = slashHistory.slice(-MAX_CLOSING_CUTS);
+    closingCuts = sourceList.slice();
+    activeSlashes = [];
+    audio.sealClose();
+    haptic([12, 24, 10]);
   }
 
   function resetExperience() {
     settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 };
     saveSettings();
     paused = false;
+    closing = false;
+    closeElapsed = 0;
+    closingCuts = [];
     hasInteracted = false;
-    clearing = false;
-    clearElapsed = 0;
     slashHistory = [];
     activeSlashes = [];
     activeDrips = [];
@@ -2038,12 +2084,9 @@
 
     buildGrainTile();
     rebuildPaperCache();
-    rimCtx.clearRect(0, 0, rimCanvas.width, rimCanvas.height);
-    cleftCtx.clearRect(0, 0, cleftCanvas.width, cleftCanvas.height);
-    dripCtx.clearRect(0, 0, dripCanvas.width, dripCanvas.height);
+    clearPlanes();
     completeBadge.classList.remove('is-visible');
     canvasHint.classList.remove('is-hidden');
-    triggerWipeVeil();
     applyTheme(0);
     syncUI();
     updateStatsDOM();
@@ -2055,13 +2098,10 @@
 
   function saveSnapshot() {
     try {
-      const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
-      a.href = url;
+      a.href = canvas.toDataURL('image/png');
       a.download = 'crimson-slash-' + Date.now() + '.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       audio.click();
       showToast('Snapshot saved');
     } catch {
@@ -2073,8 +2113,6 @@
     paused = next;
     pauseBtn.classList.toggle('is-paused', paused);
     pauseBtn.setAttribute('aria-pressed', String(paused));
-    pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
-    pauseBtn.title = paused ? 'Resume' : 'Pause';
     pausedPill.classList.toggle('is-visible', paused);
     audio.click();
     haptic(10);
@@ -2098,9 +2136,10 @@
   }
 
   function syncUI() {
-    brandSubEl.textContent = SURFACE_NAMES[settings.surface] + ' · ' + BLADE_NAMES[settings.brushStyle];
+    brandSubEl.textContent = SHAPE_NAMES[settings.shape] + ' · ' + BLADE_NAMES[settings.brushStyle];
+    quickShapeBtn.textContent = SHAPE_NAMES[settings.shape];
     quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle];
-    quickFlowBtn.textContent = FLOW_CONFIG[settings.bloodFlow].label + ' flow';
+    canvasSealEl.style.opacity = settings.shape === 'slab' ? '0.16' : '0';
     flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label;
     depthSlider.value = String(settings.depthScale);
     depthReadout.textContent = settings.depthScale.toFixed(2) + '×';
@@ -2112,9 +2151,11 @@
     flowPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.flow === settings.bloodFlow));
     speedPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', Math.abs(Number(b.dataset.speed) - settings.speed) < 0.04));
 
+    syncCustomSelect(shapeSelect, settings.shape);
+    syncCustomSelect(skinColorSelect, settings.skinColor);
+    syncCustomSelect(surfaceSelect, settings.surface);
     syncCustomSelect(styleSelect, settings.brushStyle);
     syncCustomSelect(toneSelect, settings.tone);
-    syncCustomSelect(surfaceSelect, settings.surface);
     syncCustomSelect(paceSelect, String(settings.darknessPace));
     syncCustomSelect(audioProfileSelect, settings.audioProfile);
 
@@ -2122,13 +2163,12 @@
     soundSheetToggle.setAttribute('aria-checked', String(settings.soundEnabled));
     hapticToggle.setAttribute('aria-checked', String(settings.hapticsEnabled));
     sprayToggle.setAttribute('aria-checked', String(settings.velocitySpray));
-    dryToggle.setAttribute('aria-checked', String(settings.naturalDrying));
     autoSlashToggle.setAttribute('aria-checked', String(settings.autoSlash));
     pauseBtn.classList.toggle('is-auto', settings.autoSlash);
   }
 
   function closeAllSelects(except) {
-    [styleSelect, toneSelect, surfaceSelect, paceSelect, audioProfileSelect].forEach((sel) => {
+    [shapeSelect, skinColorSelect, surfaceSelect, styleSelect, toneSelect, paceSelect, audioProfileSelect].forEach((sel) => {
       if (sel === except) return;
       sel.classList.remove('is-open');
       sel.querySelector('.custom-select-trigger').setAttribute('aria-expanded', 'false');
@@ -2176,7 +2216,6 @@
     closeAllSelects();
   }
 
-  // Allow natural coords past the border so rounded canvas clips strokes razor-straight!
   function getNormPoint(e) {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -2187,15 +2226,10 @@
 
   function resamplePath(raw, targetCount) {
     if (raw.length < 2) return raw;
-    const dists = [0];
-    let total = 0;
-    for (let i = 1; i < raw.length; i++) {
-      total += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].y - raw[i - 1].y);
-      dists.push(total);
-    }
+    const dists = [0]; let total = 0;
+    for (let i = 1; i < raw.length; i++) { total += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].y - raw[i - 1].y); dists.push(total); }
     if (total < 0.0001) return raw;
-    const out = [];
-    let seg = 0;
+    const out = []; let seg = 0;
     for (let i = 0; i < targetCount; i++) {
       const target = (i / (targetCount - 1)) * total;
       while (seg < dists.length - 2 && dists[seg + 1] < target) seg++;
@@ -2209,15 +2243,12 @@
   function bindEvents() {
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      if (closing) return;
       audio.unlock();
       const p = getNormPoint(e);
-      pointer.active = true;
-      pointer.id = e.pointerId;
-      pointer.points = [p];
-      pointer.lastTime = performance.now();
-      pointer.totalDist = 0;
-      pointer.maxSpeed = 0;
-      pointer.lastLiveSound = 0;
+      pointer.active = true; pointer.id = e.pointerId;
+      pointer.points = [p]; pointer.lastTime = performance.now();
+      pointer.totalDist = 0; pointer.maxSpeed = 0; pointer.lastLiveSound = 0;
       try { canvas.setPointerCapture(e.pointerId); } catch {}
     });
 
@@ -2234,296 +2265,160 @@
       if (spd > pointer.maxSpeed) pointer.maxSpeed = spd;
       pointer.lastTime = now;
       pointer.points.push(p);
-      if (pointer.points.length > 76) pointer.points.shift();
-      if (now - pointer.lastLiveSound > 65) {
-        pointer.lastLiveSound = now;
-        audio.dragTick(spd);
-      }
+      if (pointer.points.length > 72) pointer.points.shift();
+      if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
     });
 
     const endPtr = (e) => {
       if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return;
       const pts = pointer.points.slice();
-      const dist = pointer.totalDist;
-      const maxSpd = pointer.maxSpeed;
-      pointer.active = false;
-      pointer.id = null;
-      pointer.points = [];
-      if (clearing) return;
-
-      if (dist < 0.055) {
-        const origin = pts[0] || { x: 0.5, y: 0.5 };
-        spawnUserStroke(makeAutoLine(origin), 0.9, true);
-      } else {
-        const cleaned = smoothRawPath(pts);
-        const smooth = resamplePath(cleaned, 28);
-        spawnUserStroke(smooth, clamp(maxSpd * 0.42, 0.3, 1.8), false);
-      }
+      const dist = pointer.totalDist, maxSpd = pointer.maxSpeed;
+      pointer.active = false; pointer.id = null; pointer.points = [];
+      if (closing) return;
+      if (dist < 0.055) spawnUserStroke(makeAutoLine(pts[0] || { x: 0.5, y: 0.5 }), 0.9, true);
+      else spawnUserStroke(resamplePath(smoothRawPath(pts), 26), clamp(maxSpd * 0.42, 0.3, 1.8), false);
     };
-
-    // Only pointerup & pointercancel end captured strokes (prevents border cutoff!)
     canvas.addEventListener('pointerup', endPtr);
     canvas.addEventListener('pointercancel', endPtr);
 
-    undoBtn.addEventListener('click', () => {
-      audio.unlock();
-      undoLastCut();
-    });
-
-    pauseBtn.addEventListener('click', () => {
-      audio.unlock();
-      setPaused(!paused);
-    });
-
+    undoBtn.addEventListener('click', () => { audio.unlock(); undoLastCut(); });
+    pauseBtn.addEventListener('click', () => { audio.unlock(); setPaused(!paused); });
     soundToggleBtn.addEventListener('click', () => {
-      settings.soundEnabled = !settings.soundEnabled;
-      saveSettings();
-      syncUI();
-      if (settings.soundEnabled) {
-        audio.unlock();
-        audio.click();
-        showToast('Sound enabled');
-      } else {
-        showToast('Sound muted');
-      }
+      settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI();
+      if (settings.soundEnabled) { audio.unlock(); audio.click(); showToast('Sound enabled'); }
+      else showToast('Sound muted');
       haptic(8);
     });
-
     tuneToggleBtn.addEventListener('click', () => {
       audio.unlock();
-      if (settingsSheet.classList.contains('is-open')) closeSheet();
-      else openSheet();
+      if (settingsSheet.classList.contains('is-open')) closeSheet(); else openSheet();
     });
-
-    closeSheetBtn.addEventListener('click', () => {
-      audio.click();
-      closeSheet();
-    });
+    closeSheetBtn.addEventListener('click', () => { audio.click(); closeSheet(); });
     sheetBackdrop.addEventListener('click', closeSheet);
+    clearBtn.addEventListener('click', () => { audio.unlock(); clearSlashes(); });
 
-    clearBtn.addEventListener('click', () => {
+    quickShapeBtn.addEventListener('click', () => {
       audio.unlock();
-      clearSlashes();
+      settings.shape = SHAPE_CYCLE[(SHAPE_CYCLE.indexOf(settings.shape) + 1) % SHAPE_CYCLE.length];
+      saveSettings(); syncUI(); audio.click(); haptic(8);
+      showToast('Mode: ' + SHAPE_NAMES[settings.shape]);
     });
 
     quickBladeBtn.addEventListener('click', () => {
       audio.unlock();
-      const idx = (BLADE_CYCLE.indexOf(settings.brushStyle) + 1) % BLADE_CYCLE.length;
-      settings.brushStyle = BLADE_CYCLE[idx];
-      saveSettings();
-      syncUI();
-      audio.click();
-      haptic(8);
+      settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle) + 1) % BLADE_CYCLE.length];
+      saveSettings(); syncUI(); audio.click(); haptic(8);
       showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]);
-    });
-
-    quickFlowBtn.addEventListener('click', () => {
-      audio.unlock();
-      const idx = (FLOW_CYCLE.indexOf(settings.bloodFlow) + 1) % FLOW_CYCLE.length;
-      settings.bloodFlow = FLOW_CYCLE[idx];
-      saveSettings();
-      syncUI();
-      audio.click();
-      haptic(8);
-      showToast('Flow: ' + FLOW_CONFIG[settings.bloodFlow].label);
     });
 
     resetBtn.addEventListener('click', () => {
       audio.unlock();
       if (!resetBtn.classList.contains('is-confirming')) {
-        resetBtn.classList.add('is-confirming');
-        resetBtn.textContent = 'Confirm?';
-        audio.click();
+        resetBtn.classList.add('is-confirming'); resetBtn.textContent = 'Confirm?'; audio.click();
         clearTimeout(resetConfirmTimer);
-        resetConfirmTimer = setTimeout(() => {
-          resetBtn.classList.remove('is-confirming');
-          resetBtn.textContent = 'Reset';
-        }, 3000);
+        resetConfirmTimer = setTimeout(() => { resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; }, 3000);
         return;
       }
       clearTimeout(resetConfirmTimer);
-      resetBtn.classList.remove('is-confirming');
-      resetBtn.textContent = 'Reset';
+      resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset';
       resetExperience();
     });
 
     sheetResetBtn.addEventListener('click', () => {
       audio.unlock();
       if (!sheetResetBtn.classList.contains('is-confirming')) {
-        sheetResetBtn.classList.add('is-confirming');
-        sheetResetBtn.textContent = 'Confirm?';
-        audio.click();
+        sheetResetBtn.classList.add('is-confirming'); sheetResetBtn.textContent = 'Confirm?'; audio.click();
         clearTimeout(sheetResetConfirmTimer);
-        sheetResetConfirmTimer = setTimeout(() => {
-          sheetResetBtn.classList.remove('is-confirming');
-          sheetResetBtn.textContent = 'Reset All';
-        }, 3000);
+        sheetResetConfirmTimer = setTimeout(() => { sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All'; }, 3000);
         return;
       }
       clearTimeout(sheetResetConfirmTimer);
-      sheetResetBtn.classList.remove('is-confirming');
-      sheetResetBtn.textContent = 'Reset All';
-      closeSheet();
-      resetExperience();
+      sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All';
+      closeSheet(); resetExperience();
     });
 
-    saveImgBtn.addEventListener('click', () => {
-      audio.unlock();
-      saveSnapshot();
-    });
+    saveImgBtn.addEventListener('click', () => { audio.unlock(); saveSnapshot(); });
 
+    wireSelect(shapeSelect, (val) => {
+      settings.shape = val; saveSettings(); syncUI();
+      showToast('Mode: ' + SHAPE_NAMES[val]);
+    });
+    wireSelect(skinColorSelect, (val) => {
+      settings.skinColor = val; lastThemeKey = ''; saveSettings();
+      rebuildPaperCache(); rebuildAllPlanes(); syncUI(); applyTheme(displayDarkness / 100);
+      showToast('Surface: ' + SKIN_COLORS[val].name);
+    });
+    wireSelect(surfaceSelect, (val) => {
+      settings.surface = val; saveSettings();
+      buildGrainTile(); rebuildPaperCache(); syncUI();
+    });
     wireSelect(styleSelect, (val) => {
-      settings.brushStyle = val;
-      saveSettings();
-      syncUI();
+      settings.brushStyle = val; saveSettings(); syncUI();
       showToast('Blade: ' + BLADE_NAMES[val]);
     });
-
     wireSelect(toneSelect, (val) => {
-      settings.tone = val;
-      lastThemeKey = '';
-      saveSettings();
-      syncUI();
-      applyTheme(displayDarkness / 100);
+      settings.tone = val; lastThemeKey = ''; saveSettings(); syncUI(); applyTheme(displayDarkness / 100);
       showToast('Color: ' + TONE_NAMES[val]);
     });
-
-    wireSelect(surfaceSelect, (val) => {
-      settings.surface = val;
-      lastThemeKey = '';
-      saveSettings();
-      buildGrainTile();
-      rebuildPaperCache();
-      rebuildAllSettledPlanes();
-      syncUI();
-      applyTheme(displayDarkness / 100);
-      showToast('Surface: ' + SURFACE_NAMES[val]);
-    });
-
     wireSelect(paceSelect, (val) => {
-      settings.darknessPace = Number(val);
-      saveSettings();
+      settings.darknessPace = Number(val); saveSettings();
       reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
       completeBadge.classList.toggle('is-visible', reachedComplete);
-      showToast(settings.darknessPace === 0 ? 'Surface kept light' : 'Darkness target: ~' + val);
     });
-
     wireSelect(audioProfileSelect, (val) => {
-      settings.audioProfile = val;
-      saveSettings();
-      audio.unlock();
-      audio.slash(0.75, settings.brushStyle, false);
+      settings.audioProfile = val; saveSettings(); audio.unlock(); audio.slash(0.75, settings.brushStyle, false);
     });
 
     flowPresets.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        audio.unlock();
-        settings.bloodFlow = btn.dataset.flow;
-        saveSettings();
-        syncUI();
-        audio.click();
-        haptic(8);
+        audio.unlock(); settings.bloodFlow = btn.dataset.flow; saveSettings(); syncUI(); audio.click(); haptic(8);
       });
     });
-
     depthSlider.addEventListener('input', () => {
-      settings.depthScale = clamp(Number(depthSlider.value), 0.55, 1.9);
-      saveSettings();
-      syncUI();
+      settings.depthScale = clamp(Number(depthSlider.value), 0.55, 1.9); saveSettings(); syncUI();
     });
-
     speedPresets.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        audio.unlock();
-        settings.speed = Number(btn.dataset.speed);
-        saveSettings();
-        syncUI();
-        audio.click();
+        audio.unlock(); settings.speed = Number(btn.dataset.speed); saveSettings(); syncUI(); audio.click();
       });
     });
-
     speedSlider.addEventListener('input', () => {
-      settings.speed = clamp(Number(speedSlider.value), 0.3, 3.5);
-      saveSettings();
-      syncUI();
+      settings.speed = clamp(Number(speedSlider.value), 0.3, 3.5); saveSettings(); syncUI();
     });
-
     volSlider.addEventListener('input', () => {
-      settings.volume = clamp(Number(volSlider.value), 0.1, 1);
-      audio.setVolume(settings.volume);
-      saveSettings();
-      syncUI();
+      settings.volume = clamp(Number(volSlider.value), 0.1, 1); audio.setVolume(settings.volume); saveSettings(); syncUI();
     });
-
     soundSheetToggle.addEventListener('click', () => {
-      settings.soundEnabled = !settings.soundEnabled;
-      saveSettings();
-      syncUI();
+      settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI();
       if (settings.soundEnabled) { audio.unlock(); audio.click(); }
       haptic(8);
     });
-
     hapticToggle.addEventListener('click', () => {
-      settings.hapticsEnabled = !settings.hapticsEnabled;
-      saveSettings();
-      syncUI();
-      audio.click();
+      settings.hapticsEnabled = !settings.hapticsEnabled; saveSettings(); syncUI(); audio.click();
       if (settings.hapticsEnabled) haptic(14);
     });
-
     sprayToggle.addEventListener('click', () => {
-      audio.unlock();
-      settings.velocitySpray = !settings.velocitySpray;
-      saveSettings();
-      syncUI();
-      audio.click();
+      audio.unlock(); settings.velocitySpray = !settings.velocitySpray; saveSettings(); syncUI(); audio.click();
     });
-
-    dryToggle.addEventListener('click', () => {
-      audio.unlock();
-      settings.naturalDrying = !settings.naturalDrying;
-      saveSettings();
-      syncUI();
-      audio.click();
-    });
-
     autoSlashToggle.addEventListener('click', () => {
-      audio.unlock();
-      settings.autoSlash = !settings.autoSlash;
-      autoTimer = 0.45;
-      saveSettings();
-      syncUI();
-      audio.click();
+      audio.unlock(); settings.autoSlash = !settings.autoSlash; autoTimer = 0.45; saveSettings(); syncUI(); audio.click();
       showToast(settings.autoSlash ? 'Auto-Slash enabled' : 'Manual touch only');
     });
 
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.custom-select')) closeAllSelects();
-    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.custom-select')) closeAllSelects(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && settingsSheet.classList.contains('is-open')) closeSheet(); });
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && settingsSheet.classList.contains('is-open')) closeSheet();
-    });
-
-    if (window.ResizeObserver) {
-      new ResizeObserver(() => resizeCanvas()).observe(canvasFrame);
-    } else {
-      window.addEventListener('resize', resizeCanvas);
-    }
+    if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(canvasFrame);
+    else window.addEventListener('resize', resizeCanvas);
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        lastFrameTime = 0;
-        saveSettings();
-      }
+      if (document.hidden) { lastFrameTime = 0; saveSettings(); }
     });
   }
 
   function registerSW() {
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
     }
   }
 
