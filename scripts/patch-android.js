@@ -63,7 +63,6 @@ if (fs.existsSync(appMain)) {
       '<resources>',
       '    <color name="parchment_bg">#EFE6D5</color>',
       '    <color name="crimson_accent">#8E1019</color>',
-      '    <color name="ic_launcher_background">#EFE6D5</color>',
       '</resources>',
       ''
     ].join('\n'),
