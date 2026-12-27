@@ -1,561 +1,274 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'crimson_slash_v5';
+  const STORAGE_KEY = 'crimson_slash_v6';
   const MAX_HISTORY = 110;
   const MAX_ACTIVE_CUTS = 10;
   const MAX_ACTIVE_DRIPS = 24;
   const MAX_CLOSING_CUTS = 28;
   const CLOSE_DURATION = 0.72;
-
   const BLADE_CYCLE = ['katana', 'scalpel', 'cleave', 'claw'];
 
   const DEFAULT_SETTINGS = {
-    skinColor: 'beige',
-    surface: 'vellum',
-    brushStyle: 'katana',
-    tone: 'arterial',
-    bloodFlow: 'real',
-    depthScale: 1,
-    speed: 1,
-    darknessPace: 90,
-    audioProfile: 'realistic',
-    volume: 0.82,
-    velocitySpray: true,
-    soundEnabled: true,
-    hapticsEnabled: true,
-    autoSlash: false,
-    lifetimeSlashes: 0
+    skinColor: 'beige', surface: 'vellum', brushStyle: 'katana', tone: 'arterial',
+    bloodFlow: 'real', depthScale: 1, darknessPace: 90, audioProfile: 'realistic',
+    volume: 0.82, smartFix: true, showStats: true, velocitySpray: true,
+    soundEnabled: true, hapticsEnabled: true, autoSlash: false, lifetimeSlashes: 0,
+    musicVolume: 0.7, musicLoop: true, musicMuted: false, showDisk: true, diskPulse: true
   };
 
-  const BLADE_NAMES = {
-    katana: 'Katana',
-    scalpel: 'Scalpel',
-    cleave: 'Cleave',
-    claw: 'Claw'
-  };
-
-  const TONE_NAMES = {
-    arterial: 'Arterial Crimson',
-    venous: 'Venous Burgundy',
-    clot: 'Clot Dark',
-    ember: 'Vermilion Lacquer',
-    sumi: 'Sumi Ink'
-  };
-
+  const BLADE_NAMES = { katana: 'Katana', scalpel: 'Scalpel', cleave: 'Cleave', claw: 'Claw' };
+  const TONE_NAMES = { arterial: 'Arterial Crimson', venous: 'Venous Burgundy', clot: 'Clot Dark', ember: 'Vermilion Lacquer', sumi: 'Sumi Ink' };
   const FLOW_CONFIG = {
-    none:   { label: 'None',   beads: 0, dripChance: 0,    maxLen: 0,    speed: 0,    sprayMul: 0 },
-    subtle: { label: 'Subtle', beads: 2, dripChance: 0.3,  maxLen: 0.16, speed: 0.6,  sprayMul: 0.5 },
-    real:   { label: 'Real',   beads: 4, dripChance: 0.54, maxLen: 0.36, speed: 0.95, sprayMul: 1.0 },
-    heavy:  { label: 'Heavy',  beads: 6, dripChance: 0.8,  maxLen: 0.66, speed: 1.32, sprayMul: 1.45 }
+    none:   { label: 'None',   beads: 0, dripChance: 0,    maxLen: 0,    sprayMul: 0 },
+    subtle: { label: 'Subtle', beads: 2, dripChance: 0.32, maxLen: 0.2,  sprayMul: 0.5 },
+    real:   { label: 'Real',   beads: 4, dripChance: 0.56, maxLen: 0.42, sprayMul: 1.0 },
+    heavy:  { label: 'Heavy',  beads: 6, dripChance: 0.82, maxLen: 0.72, sprayMul: 1.45 }
   };
 
   const SKIN_COLORS = {
-    ivory: {
-      name: 'Ivory Cream',
-      stops: ['#FBF4E9', '#EFE0CB', '#DAC2A6'],
-      bgOuter: [232, 218, 200], bgInner: [246, 236, 222],
-      ink: [42, 30, 22], inkMuted: [62, 44, 34, 0.64],
-      surface: [255, 250, 244, 0.58], surfaceStrong: [246, 238, 226, 0.96],
-      border: [82, 56, 38, 0.16], dermis: [240, 212, 192],
-      rimLight: 'rgba(255, 252, 246, 0.48)', isDark: false
-    },
-    porcelain: {
-      name: 'Porcelain',
-      stops: ['#F8EBE4', '#EAD3C9', '#D2B5A9'],
-      bgOuter: [226, 206, 196], bgInner: [242, 228, 220],
-      ink: [44, 28, 24], inkMuted: [66, 44, 38, 0.64],
-      surface: [255, 246, 242, 0.56], surfaceStrong: [244, 230, 224, 0.96],
-      border: [86, 52, 44, 0.17], dermis: [234, 196, 184],
-      rimLight: 'rgba(255, 244, 238, 0.46)', isDark: false
-    },
-    beige: {
-      name: 'Warm Beige',
-      stops: ['#F2DAC2', '#E2C1A2', '#CBA480'],
-      bgOuter: [228, 203, 176], bgInner: [241, 222, 200],
-      ink: [43, 29, 22], inkMuted: [58, 38, 28, 0.65],
-      surface: [255, 246, 236, 0.56], surfaceStrong: [244, 229, 212, 0.96],
-      border: [82, 52, 36, 0.18], dermis: [226, 188, 162],
-      rimLight: 'rgba(255, 242, 228, 0.44)', isDark: false
-    },
-    honey: {
-      name: 'Honey Tan',
-      stops: ['#DFB78C', '#C8986A', '#A5764A'],
-      bgOuter: [192, 152, 114], bgInner: [216, 178, 138],
-      ink: [38, 24, 16], inkMuted: [54, 34, 20, 0.7],
-      surface: [248, 226, 200, 0.46], surfaceStrong: [224, 192, 156, 0.96],
-      border: [68, 40, 20, 0.22], dermis: [210, 164, 126],
-      rimLight: 'rgba(255, 228, 196, 0.36)', isDark: false
-    },
-    caramel: {
-      name: 'Caramel Bronze',
-      stops: ['#C18F67', '#A26F48', '#7D5132'],
-      bgOuter: [148, 104, 72], bgInner: [176, 128, 92],
-      ink: [246, 232, 216], inkMuted: [242, 222, 200, 0.74],
-      surface: [66, 40, 24, 0.48], surfaceStrong: [82, 52, 32, 0.96],
-      border: [246, 226, 204, 0.2], dermis: [184, 132, 98],
-      rimLight: 'rgba(255, 218, 184, 0.28)', isDark: true
-    },
-    espresso: {
-      name: 'Espresso Umber',
-      stops: ['#7F5942', '#5F3F2D', '#3E271B'],
-      bgOuter: [72, 48, 36], bgInner: [98, 66, 50],
-      ink: [244, 230, 214], inkMuted: [232, 212, 194, 0.7],
-      surface: [46, 30, 22, 0.6], surfaceStrong: [54, 36, 26, 0.97],
-      border: [244, 226, 206, 0.18], dermis: [132, 92, 68],
-      rimLight: 'rgba(236, 196, 166, 0.22)', isDark: true
-    },
-    slate: {
-      name: 'Ash Slate',
-      stops: ['#4B4442', '#342E2D', '#1E1A19'],
-      bgOuter: [32, 28, 28], bgInner: [52, 46, 45],
-      ink: [240, 228, 214], inkMuted: [224, 210, 194, 0.68],
-      surface: [48, 42, 40, 0.64], surfaceStrong: [38, 32, 31, 0.97],
-      border: [240, 228, 212, 0.16], dermis: [108, 96, 92],
-      rimLight: 'rgba(235, 218, 206, 0.2)', isDark: true
-    },
-    obsidian: {
-      name: 'Obsidian Night',
-      stops: ['#2D2426', '#1B1516', '#0D0A0B'],
-      bgOuter: [18, 13, 14], bgInner: [32, 24, 26],
-      ink: [242, 230, 216], inkMuted: [228, 212, 194, 0.66],
-      surface: [30, 22, 24, 0.7], surfaceStrong: [26, 18, 20, 0.98],
-      border: [242, 230, 216, 0.15], dermis: [88, 66, 68],
-      rimLight: 'rgba(235, 208, 204, 0.16)', isDark: true
-    }
+    ivory:     { name: 'Ivory Cream',    stops: ['#FBF4E9','#EFE0CB','#DAC2A6'], bgOuter:[232,218,200], bgInner:[246,236,222], ink:[42,30,22],    inkMuted:[62,44,34,0.64],   surface:[255,250,244,0.58], surfaceStrong:[246,238,226,0.96], border:[82,56,38,0.16],   dermis:[240,212,192], rimLight:'rgba(255,252,246,0.48)', isDark:false },
+    porcelain: { name: 'Porcelain',      stops: ['#F8EBE4','#EAD3C9','#D2B5A9'], bgOuter:[226,206,196], bgInner:[242,228,220], ink:[44,28,24],    inkMuted:[66,44,38,0.64],   surface:[255,246,242,0.56], surfaceStrong:[244,230,224,0.96], border:[86,52,44,0.17],   dermis:[234,196,184], rimLight:'rgba(255,244,238,0.46)', isDark:false },
+    beige:     { name: 'Warm Beige',     stops: ['#F2DAC2','#E2C1A2','#CBA480'], bgOuter:[228,203,176], bgInner:[241,222,200], ink:[43,29,22],    inkMuted:[58,38,28,0.65],   surface:[255,246,236,0.56], surfaceStrong:[244,229,212,0.96], border:[82,52,36,0.18],   dermis:[226,188,162], rimLight:'rgba(255,242,228,0.44)', isDark:false },
+    honey:     { name: 'Honey Tan',      stops: ['#DFB78C','#C8986A','#A5764A'], bgOuter:[192,152,114], bgInner:[216,178,138], ink:[38,24,16],    inkMuted:[54,34,20,0.7],    surface:[248,226,200,0.46], surfaceStrong:[224,192,156,0.96], border:[68,40,20,0.22],   dermis:[210,164,126], rimLight:'rgba(255,228,196,0.36)', isDark:false },
+    caramel:   { name: 'Caramel Bronze', stops: ['#C18F67','#A26F48','#7D5132'], bgOuter:[148,104,72],  bgInner:[176,128,92],  ink:[246,232,216], inkMuted:[242,222,200,0.74],surface:[66,40,24,0.48],    surfaceStrong:[82,52,32,0.96],    border:[246,226,204,0.2], dermis:[184,132,98],  rimLight:'rgba(255,218,184,0.28)', isDark:true },
+    espresso:  { name: 'Espresso Umber', stops: ['#7F5942','#5F3F2D','#3E271B'], bgOuter:[72,48,36],    bgInner:[98,66,50],    ink:[244,230,214], inkMuted:[232,212,194,0.7], surface:[46,30,22,0.6],     surfaceStrong:[54,36,26,0.97],    border:[244,226,206,0.18],dermis:[132,92,68],   rimLight:'rgba(236,196,166,0.22)', isDark:true },
+    slate:     { name: 'Ash Slate',      stops: ['#4B4442','#342E2D','#1E1A19'], bgOuter:[32,28,28],    bgInner:[52,46,45],    ink:[240,228,214], inkMuted:[224,210,194,0.68],surface:[48,42,40,0.64],    surfaceStrong:[38,32,31,0.97],    border:[240,228,212,0.16],dermis:[108,96,92],   rimLight:'rgba(235,218,206,0.2)',  isDark:true },
+    obsidian:  { name: 'Obsidian Night', stops: ['#2D2426','#1B1516','#0D0A0B'], bgOuter:[18,13,14],    bgInner:[32,24,26],    ink:[242,230,216], inkMuted:[228,212,194,0.66],surface:[30,22,24,0.7],     surfaceStrong:[26,18,20,0.98],    border:[242,230,216,0.15],dermis:[88,66,68],    rimLight:'rgba(235,208,204,0.16)', isDark:true }
   };
 
   const DARK_TARGET = {
-    bgOuter: [16, 9, 10], bgInner: [28, 15, 17],
-    ink: [242, 230, 214], inkMuted: [230, 212, 190, 0.66],
-    surface: [28, 15, 17, 0.68], surfaceStrong: [26, 15, 17, 0.97],
-    border: [242, 230, 214, 0.16]
+    bgOuter:[16,9,10], bgInner:[28,15,17], ink:[242,230,214], inkMuted:[230,212,190,0.66],
+    surface:[28,15,17,0.68], surfaceStrong:[26,15,17,0.97], border:[242,230,214,0.16]
   };
-
   const TONES = {
-    arterial: { fresh: [198, 20, 30], bright: [236, 48, 58], mid: [124, 8, 16], deep: [28, 2, 4], dried: [72, 7, 11], bruise: [122, 26, 24], glint: [255, 228, 220] },
-    venous:   { fresh: [136, 12, 22], bright: [176, 28, 42], mid: [78, 5, 11],  deep: [18, 2, 4], dried: [46, 4, 8],  bruise: [80, 18, 22],  glint: [244, 198, 198] },
-    clot:     { fresh: [92, 10, 15],  bright: [126, 20, 26], mid: [52, 4, 7],   deep: [12, 1, 3], dried: [32, 3, 5],  bruise: [64, 14, 14],  glint: [226, 174, 170] },
-    ember:    { fresh: [214, 44, 24], bright: [244, 86, 56], mid: [144, 18, 10],deep: [34, 4, 3], dried: [86, 12, 8], bruise: [132, 34, 18], glint: [255, 236, 210] },
-    sumi:     { fresh: [40, 34, 32],  bright: [72, 62, 58],  mid: [20, 16, 16], deep: [6, 5, 5],  dried: [24, 20, 19],bruise: [62, 50, 46],  glint: [226, 218, 212] }
+    arterial: { fresh:[198,20,30], bright:[236,48,58], mid:[124,8,16],  deep:[28,2,4], dried:[72,7,11],  bruise:[122,26,24], glint:[255,228,220] },
+    venous:   { fresh:[136,12,22], bright:[176,28,42], mid:[78,5,11],   deep:[18,2,4], dried:[46,4,8],   bruise:[80,18,22],  glint:[244,198,198] },
+    clot:     { fresh:[92,10,15],  bright:[126,20,26], mid:[52,4,7],    deep:[12,1,3], dried:[32,3,5],   bruise:[64,14,14],  glint:[226,174,170] },
+    ember:    { fresh:[214,44,24], bright:[244,86,56], mid:[144,18,10], deep:[34,4,3], dried:[86,12,8],  bruise:[132,34,18], glint:[255,236,210] },
+    sumi:     { fresh:[40,34,32],  bright:[72,62,58],  mid:[20,16,16],  deep:[6,5,5],  dried:[24,20,19], bruise:[62,50,46],  glint:[226,218,212] }
   };
 
-  // DOM refs
-  const rootEl = document.documentElement;
-  const themeColorMeta = document.getElementById('themeColorMeta');
-  const paperGrainEl = document.getElementById('paperGrain');
-  const brandSubEl = document.getElementById('brandSub');
-  const canvasFrame = document.getElementById('canvasFrame');
-  const canvas = document.getElementById('slashCanvas');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const $ = (id) => document.getElementById(id);
+  const rootEl = document.documentElement, themeColorMeta = $('themeColorMeta'), paperGrainEl = $('paperGrain');
+  const brandSubEl = $('brandSub'), canvasFrame = $('canvasFrame'), canvas = $('slashCanvas'), ctx = canvas.getContext('2d');
+  const statsRowEl = $('statsRow'), slashCountEl = $('slashCount'), darknessValueEl = $('darknessValue');
+  const undoBtn = $('undoBtn'), pauseBtn = $('pauseBtn'), soundToggleBtn = $('soundToggleBtn'), tuneToggleBtn = $('tuneToggleBtn');
+  const clearBtn = $('clearBtn'), quickBladeBtn = $('quickBladeBtn'), quickMusicBtn = $('quickMusicBtn'), resetBtn = $('resetBtn');
+  const pausedPill = $('pausedPill'), completeBadge = $('completeBadge'), canvasHint = $('canvasHint'), toastEl = $('toast');
+  const sheetBackdrop = $('sheetBackdrop'), settingsSheet = $('settingsSheet'), closeSheetBtn = $('closeSheetBtn');
+  const tabStudio = $('tabStudio'), tabMusic = $('tabMusic'), panelStudio = $('panelStudio'), panelMusic = $('panelMusic');
+  const skinColorSelect = $('skinColorSelect'), surfaceSelect = $('surfaceSelect'), styleSelect = $('styleSelect');
+  const toneSelect = $('toneSelect'), paceSelect = $('paceSelect'), audioProfileSelect = $('audioProfileSelect');
+  const flowPresets = $('flowPresets'), flowReadout = $('flowReadout'), depthSlider = $('depthSlider'), depthReadout = $('depthReadout');
+  const volSlider = $('volSlider'), volReadout = $('volReadout'), smartFixToggle = $('smartFixToggle'), showStatsToggle = $('showStatsToggle');
+  const soundSheetToggle = $('soundSheetToggle'), hapticToggle = $('hapticToggle'), sprayToggle = $('sprayToggle');
+  const autoSlashToggle = $('autoSlashToggle'), lifetimeCountEl = $('lifetimeCount'), saveImgBtn = $('saveImgBtn'), sheetResetBtn = $('sheetResetBtn');
+  const bgAudio = $('bgAudio'), musicDisk = $('musicDisk'), diskCenter = $('diskCenter'), diskCoverImg = $('diskCoverImg');
+  const miniDisk = $('miniDisk'), miniDiskImg = $('miniDiskImg'), musicTitleEl = $('musicTitle'), musicSubtitleEl = $('musicSubtitle');
+  const audioFileInput = $('audioFileInput'), coverFileInput = $('coverFileInput'), audioUrlInput = $('audioUrlInput'), loadUrlBtn = $('loadUrlBtn');
+  const musicRestartBtn = $('musicRestartBtn'), musicPlayBtn = $('musicPlayBtn'), musicLoopBtn = $('musicLoopBtn');
+  const musicSeekSlider = $('musicSeekSlider'), musicTimeCur = $('musicTimeCur'), musicTimeDur = $('musicTimeDur');
+  const musicVolSlider = $('musicVolSlider'), musicVolReadout = $('musicVolReadout');
+  const showDiskToggle = $('showDiskToggle'), diskPulseToggle = $('diskPulseToggle'), musicMuteToggle = $('musicMuteToggle'), musicRemoveBtn = $('musicRemoveBtn');
 
-  const slashCountEl = document.getElementById('slashCount');
-  const darknessValueEl = document.getElementById('darknessValue');
-  const undoBtn = document.getElementById('undoBtn');
-  const pauseBtn = document.getElementById('pauseBtn');
-  const soundToggleBtn = document.getElementById('soundToggleBtn');
-  const tuneToggleBtn = document.getElementById('tuneToggleBtn');
-  const clearBtn = document.getElementById('clearBtn');
-  const quickBladeBtn = document.getElementById('quickBladeBtn');
-  const resetBtn = document.getElementById('resetBtn');
-  const pausedPill = document.getElementById('pausedPill');
-  const completeBadge = document.getElementById('completeBadge');
-  const canvasHint = document.getElementById('canvasHint');
-  const toastEl = document.getElementById('toast');
+  const grainCanvas = document.createElement('canvas'), paperCanvas = document.createElement('canvas');
+  const rimCanvas = document.createElement('canvas'), cleftCanvas = document.createElement('canvas');
+  const coreCanvas = document.createElement('canvas'), dripCanvas = document.createElement('canvas');
+  const paperCtx = paperCanvas.getContext('2d'), rimCtx = rimCanvas.getContext('2d');
+  const cleftCtx = cleftCanvas.getContext('2d'), coreCtx = coreCanvas.getContext('2d'), dripCtx = dripCanvas.getContext('2d');
 
-  const sheetBackdrop = document.getElementById('sheetBackdrop');
-  const settingsSheet = document.getElementById('settingsSheet');
-  const closeSheetBtn = document.getElementById('closeSheetBtn');
-  const skinColorSelect = document.getElementById('skinColorSelect');
-  const surfaceSelect = document.getElementById('surfaceSelect');
-  const styleSelect = document.getElementById('styleSelect');
-  const toneSelect = document.getElementById('toneSelect');
-  const paceSelect = document.getElementById('paceSelect');
-  const audioProfileSelect = document.getElementById('audioProfileSelect');
-  const flowPresets = document.getElementById('flowPresets');
-  const flowReadout = document.getElementById('flowReadout');
-  const depthSlider = document.getElementById('depthSlider');
-  const depthReadout = document.getElementById('depthReadout');
-  const speedPresets = document.getElementById('speedPresets');
-  const speedSlider = document.getElementById('speedSlider');
-  const speedReadout = document.getElementById('speedReadout');
-  const volSlider = document.getElementById('volSlider');
-  const volReadout = document.getElementById('volReadout');
-  const soundSheetToggle = document.getElementById('soundSheetToggle');
-  const hapticToggle = document.getElementById('hapticToggle');
-  const sprayToggle = document.getElementById('sprayToggle');
-  const autoSlashToggle = document.getElementById('autoSlashToggle');
-  const lifetimeCountEl = document.getElementById('lifetimeCount');
-  const saveImgBtn = document.getElementById('saveImgBtn');
-  const sheetResetBtn = document.getElementById('sheetResetBtn');
+  let settings = loadSettings(), paused = false, slashCount = 0, inkEnergy = 0, displayDarkness = 0;
+  let lastThemeKey = '', lastShownCount = -1, lastShownDark = -1;
+  let reachedComplete = false, hasInteracted = false, nextSlashId = 1, shakeMag = 0, dpr = 1;
+  let slashHistory = [], activeSlashes = [], activeDrips = [], recentDripLanes = [], pendingQueue = [], motes = [], bottomPool = [];
+  let closing = false, closeElapsed = 0, closingCuts = [], closeStartEnergy = 0;
+  let autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0, lastDripSoundTime = 0;
+  let pointer = { active: false, id: null, points: [], lastTime: 0, totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
+  let musicState = { hasTrack: false, isLocal: false, audioUrl: null, coverUrl: null, analyserCtx: null, analyser: null, sourceNode: null, freqData: null, pulseVal: 0, seeking: false };
+  let diskDrag = { active: false, id: null, startX: 0, startY: 0, origL: 0, origT: 0, moved: false };
 
-  // Strict global depth-ordered planes: rim -> cleft -> core -> drip
-  const grainCanvas = document.createElement('canvas');
-  const paperCanvas = document.createElement('canvas');
-  const rimCanvas = document.createElement('canvas');
-  const cleftCanvas = document.createElement('canvas');
-  const coreCanvas = document.createElement('canvas');
-  const dripCanvas = document.createElement('canvas');
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOutCubic(t) { return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2, 3)/2; }
+  function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
+  function mixRgb(a, b, t) { return [Math.round(lerp(a[0],b[0],t)), Math.round(lerp(a[1],b[1],t)), Math.round(lerp(a[2],b[2],t))]; }
+  function rgb(c, a) { return a === undefined ? 'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')' : 'rgba('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+','+a.toFixed(3)+')'; }
+  function hex(c) { const h = (n) => Math.round(clamp(n,0,255)).toString(16).padStart(2,'0'); return '#'+h(c[0])+h(c[1])+h(c[2]); }
+  function formatTime(sec) { if (!isFinite(sec) || sec < 0) return '0:00'; return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0'); }
+  function haptic(p) { if (!settings.hapticsEnabled) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch {} }
 
-  const paperCtx = paperCanvas.getContext('2d');
-  const rimCtx = rimCanvas.getContext('2d');
-  const cleftCtx = cleftCanvas.getContext('2d');
-  const coreCtx = coreCanvas.getContext('2d');
-  const dripCtx = dripCanvas.getContext('2d');
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('crimson_slash_v5');
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      const p = JSON.parse(raw);
+      return {
+        skinColor: SKIN_COLORS[p.skinColor] ? p.skinColor : 'beige',
+        surface: ['vellum','leather','washi','stone'].includes(p.surface) ? p.surface : 'vellum',
+        brushStyle: BLADE_CYCLE.includes(p.brushStyle) ? p.brushStyle : 'katana',
+        tone: TONES[p.tone] ? p.tone : 'arterial',
+        bloodFlow: FLOW_CONFIG[p.bloodFlow] ? p.bloodFlow : 'real',
+        depthScale: clamp(Number(p.depthScale) || 1, 0.55, 1.9),
+        darknessPace: [0,50,90,160].includes(Number(p.darknessPace)) ? Number(p.darknessPace) : 90,
+        audioProfile: ['realistic','wet','blade','zen'].includes(p.audioProfile) ? p.audioProfile : 'realistic',
+        volume: clamp(typeof p.volume === 'number' ? p.volume : 0.82, 0.1, 1),
+        smartFix: typeof p.smartFix === 'boolean' ? p.smartFix : true,
+        showStats: typeof p.showStats === 'boolean' ? p.showStats : true,
+        velocitySpray: typeof p.velocitySpray === 'boolean' ? p.velocitySpray : true,
+        soundEnabled: typeof p.soundEnabled === 'boolean' ? p.soundEnabled : true,
+        hapticsEnabled: typeof p.hapticsEnabled === 'boolean' ? p.hapticsEnabled : true,
+        autoSlash: p.autoSlash === true,
+        lifetimeSlashes: Math.max(0, Math.floor(Number(p.lifetimeSlashes) || 0)),
+        musicVolume: clamp(typeof p.musicVolume === 'number' ? p.musicVolume : 0.7, 0, 1),
+        musicLoop: typeof p.musicLoop === 'boolean' ? p.musicLoop : true,
+        musicMuted: p.musicMuted === true,
+        showDisk: typeof p.showDisk === 'boolean' ? p.showDisk : true,
+        diskPulse: typeof p.diskPulse === 'boolean' ? p.diskPulse : true
+      };
+    } catch { return { ...DEFAULT_SETTINGS }; }
+  }
+  function saveSettings() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch {} }
 
-  // State
-  let settings = loadSettings();
-  let paused = false;
-  let slashCount = 0;
-  let inkEnergy = 0;
-  let displayDarkness = 0;
-  let lastThemeKey = '';
-  let lastShownCount = -1;
-  let lastShownDark = -1;
-  let reachedComplete = false;
-  let hasInteracted = false;
-  let nextSlashId = 1;
-  let shakeMag = 0;
-
-  let dpr = 1;
-  let slashHistory = [];
-  let activeSlashes = [];
-  let activeDrips = [];
-  let recentDripLanes = [];
-  let pendingQueue = [];
-  let motes = [];
-  let bottomPool = [];
-
-  let closing = false;
-  let closeElapsed = 0;
-  let closingCuts = [];
-  let closeStartEnergy = 0;
-
-  let autoTimer = 1.2;
-  let lastFrameTime = 0;
-  let toastTimer = 0;
-  let resetConfirmTimer = 0;
-  let sheetResetConfirmTimer = 0;
-  let lastDripSoundTime = 0;
-
-  let pointer = {
-    active: false, id: null, points: [],
-    lastTime: 0, totalDist: 0, maxSpeed: 0, lastLiveSound: 0
-  };
-
-  // Multi-layered realistic Web Audio engine
   const audio = {
     ctx: null, master: null, comp: null, noiseWhite: null, noisePink: null,
     unlock() {
       if (!settings.soundEnabled) return;
       try {
         if (!this.ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          this.ctx = new AC();
-          this.comp = this.ctx.createDynamicsCompressor();
-          this.comp.threshold.value = -14;
-          this.comp.knee.value = 18;
-          this.comp.ratio.value = 4;
-          this.comp.attack.value = 0.004;
-          this.comp.release.value = 0.16;
-          this.master = this.ctx.createGain();
-          this.master.gain.value = clamp(settings.volume * 0.58, 0.05, 0.65);
-          this.master.connect(this.comp);
-          this.comp.connect(this.ctx.destination);
-          this.buildBuffers();
+          const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+          this.ctx = new AC(); this.comp = this.ctx.createDynamicsCompressor();
+          this.comp.threshold.value = -14; this.comp.knee.value = 18; this.comp.ratio.value = 4;
+          this.comp.attack.value = 0.004; this.comp.release.value = 0.16;
+          this.master = this.ctx.createGain(); this.master.gain.value = clamp(settings.volume*0.58, 0.05, 0.65);
+          this.master.connect(this.comp); this.comp.connect(this.ctx.destination);
+          const sr = this.ctx.sampleRate, len = Math.floor(sr*1.1);
+          const wB = this.ctx.createBuffer(1, len, sr), pB = this.ctx.createBuffer(1, len, sr);
+          const wd = wB.getChannelData(0), pd = pB.getChannelData(0); let b0=0, b1=0, b2=0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random()*2 - 1; wd[i] = w;
+            b0 = 0.997*b0 + w*0.029; b1 = 0.985*b1 + w*0.032; b2 = 0.95*b2 + w*0.048;
+            pd[i] = (b0 + b1 + b2 + w*0.18)*1.45;
+          }
+          this.noiseWhite = wB; this.noisePink = pB;
         }
         if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       } catch {}
     },
-    setVolume(v) {
-      if (this.master && this.ctx) {
-        this.master.gain.setTargetAtTime(clamp(v * 0.58, 0.04, 0.65), this.ctx.currentTime, 0.04);
-      }
-    },
-    buildBuffers() {
-      const sr = this.ctx.sampleRate;
-      const len = Math.floor(sr * 1.1);
-      const wBuf = this.ctx.createBuffer(1, len, sr);
-      const pBuf = this.ctx.createBuffer(1, len, sr);
-      const wd = wBuf.getChannelData(0);
-      const pd = pBuf.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0;
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1;
-        wd[i] = w;
-        b0 = 0.997 * b0 + w * 0.029;
-        b1 = 0.985 * b1 + w * 0.032;
-        b2 = 0.95 * b2 + w * 0.048;
-        pd[i] = (b0 + b1 + b2 + w * 0.18) * 1.45;
-      }
-      this.noiseWhite = wBuf;
-      this.noisePink = pBuf;
-    },
+    setVolume(v) { if (this.master && this.ctx) this.master.gain.setTargetAtTime(clamp(v*0.58, 0.04, 0.65), this.ctx.currentTime, 0.04); },
     slash(intensity, style, hasCross) {
       if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state !== 'running') return;
       try {
-        const prof = settings.audioProfile;
-        const now = this.ctx.currentTime;
-        const pwr = clamp(intensity + (hasCross ? 0.18 : 0), 0.35, 1.35);
-        const dur = style === 'cleave' ? 0.28 + pwr * 0.12 : style === 'scalpel' ? 0.14 + pwr * 0.07 : 0.2 + pwr * 0.1;
-
-        const whoosh = this.ctx.createBufferSource();
-        whoosh.buffer = this.noisePink;
-        const wf = this.ctx.createBiquadFilter();
-        wf.type = 'bandpass';
-        const fStart = style === 'scalpel' ? 1950 : style === 'cleave' ? 400 : 900;
-        wf.frequency.setValueAtTime(fStart, now);
-        wf.frequency.exponentialRampToValueAtTime(fStart * 2.5, now + dur * 0.25);
-        wf.frequency.exponentialRampToValueAtTime(Math.max(180, fStart * 0.44), now + dur);
-        wf.Q.value = prof === 'zen' ? 1.1 : 1.95;
-        const wg = this.ctx.createGain();
-        wg.gain.setValueAtTime(0.0001, now);
-        wg.gain.linearRampToValueAtTime((prof === 'zen' ? 0.22 : 0.42) * pwr, now + 0.017);
-        wg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-        whoosh.connect(wf); wf.connect(wg); wg.connect(this.master);
-        whoosh.start(now, Math.random() * 0.4, dur + 0.04);
-
-        if (prof === 'realistic' || prof === 'blade') {
-          const baseHz = style === 'scalpel' ? 3200 : style === 'cleave' ? 1400 : 2120;
-          [1, 1.5, 2.14].forEach((r, idx) => {
-            const osc = this.ctx.createOscillator();
-            const g = this.ctx.createGain();
-            osc.type = idx === 0 ? 'triangle' : 'sine';
-            const f0 = baseHz * r * (0.96 + Math.random() * 0.08);
-            osc.frequency.setValueAtTime(f0, now);
-            osc.frequency.exponentialRampToValueAtTime(f0 * 0.62, now + dur * 0.85);
-            g.gain.setValueAtTime(0.0001, now);
-            g.gain.linearRampToValueAtTime(((prof === 'blade' ? 0.09 : 0.048) * pwr) / (idx + 1), now + 0.008);
-            g.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.9);
-            osc.connect(g); g.connect(this.master);
-            osc.start(now); osc.stop(now + dur + 0.04);
+        const prof = settings.audioProfile, now = this.ctx.currentTime, pwr = clamp(intensity+(hasCross?0.18:0), 0.35, 1.35);
+        const dur = style==='cleave' ? 0.28+pwr*0.12 : style==='scalpel' ? 0.14+pwr*0.07 : 0.2+pwr*0.1;
+        const wh = this.ctx.createBufferSource(); wh.buffer = this.noisePink;
+        const wf = this.ctx.createBiquadFilter(); wf.type = 'bandpass';
+        const f0 = style==='scalpel' ? 1950 : style==='cleave' ? 400 : 900;
+        wf.frequency.setValueAtTime(f0, now); wf.frequency.exponentialRampToValueAtTime(f0*2.5, now+dur*0.25);
+        wf.frequency.exponentialRampToValueAtTime(Math.max(180, f0*0.44), now+dur); wf.Q.value = prof==='zen'?1.1:1.95;
+        const wg = this.ctx.createGain(); wg.gain.setValueAtTime(0.0001, now);
+        wg.gain.linearRampToValueAtTime((prof==='zen'?0.22:0.42)*pwr, now+0.017);
+        wg.gain.exponentialRampToValueAtTime(0.0001, now+dur);
+        wh.connect(wf); wf.connect(wg); wg.connect(this.master); wh.start(now, Math.random()*0.4, dur+0.04);
+        if (prof==='realistic' || prof==='blade') {
+          const bH = style==='scalpel'?3200:style==='cleave'?1400:2120;
+          [1,1.5,2.14].forEach((r, idx) => {
+            const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+            osc.type = idx===0?'triangle':'sine'; const fq = bH*r*(0.96+Math.random()*0.08);
+            osc.frequency.setValueAtTime(fq, now); osc.frequency.exponentialRampToValueAtTime(fq*0.62, now+dur*0.85);
+            g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(((prof==='blade'?0.09:0.048)*pwr)/(idx+1), now+0.008);
+            g.gain.exponentialRampToValueAtTime(0.0001, now+dur*0.9);
+            osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+dur+0.04);
           });
         }
-
-        if (prof === 'realistic' || prof === 'wet') {
-          const tearCount = (style === 'cleave' ? 4 : 3) + (hasCross ? 2 : 0);
-          for (let i = 0; i < tearCount; i++) {
-            const tOff = i * (0.02 + Math.random() * 0.02);
-            const tDur = 0.036 + Math.random() * 0.03;
-            const src = this.ctx.createBufferSource();
-            src.buffer = this.noiseWhite;
-            const hp = this.ctx.createBiquadFilter();
-            hp.type = 'bandpass';
-            hp.frequency.value = (style === 'cleave' ? 680 : 1420) + Math.random() * 1400;
-            hp.Q.value = prof === 'wet' ? 3.2 : 1.7;
-            const tg = this.ctx.createGain();
-            tg.gain.setValueAtTime(0.0001, now + tOff);
-            tg.gain.linearRampToValueAtTime((prof === 'wet' ? 0.25 : 0.16) * pwr, now + tOff + 0.006);
-            tg.gain.exponentialRampToValueAtTime(0.0001, now + tOff + tDur);
-            src.connect(hp); hp.connect(tg); tg.connect(this.master);
-            src.start(now + tOff, Math.random() * 0.5, tDur + 0.02);
+        if (prof==='realistic' || prof==='wet') {
+          const tc = (style==='cleave'?4:3) + (hasCross?2:0);
+          for (let i = 0; i < tc; i++) {
+            const off = i*(0.02+Math.random()*0.02), td = 0.036+Math.random()*0.03;
+            const s = this.ctx.createBufferSource(); s.buffer = this.noiseWhite;
+            const hp = this.ctx.createBiquadFilter(); hp.type='bandpass'; hp.frequency.value=(style==='cleave'?680:1420)+Math.random()*1400; hp.Q.value=prof==='wet'?3.2:1.7;
+            const tg = this.ctx.createGain(); tg.gain.setValueAtTime(0.0001, now+off);
+            tg.gain.linearRampToValueAtTime((prof==='wet'?0.25:0.16)*pwr, now+off+0.006); tg.gain.exponentialRampToValueAtTime(0.0001, now+off+td);
+            s.connect(hp); hp.connect(tg); tg.connect(this.master); s.start(now+off, Math.random()*0.5, td+0.02);
           }
-          const sub = this.ctx.createOscillator();
-          const sg = this.ctx.createGain();
-          sub.type = 'sine';
-          sub.frequency.setValueAtTime(style === 'cleave' ? 94 : hasCross ? 112 : 132, now);
-          sub.frequency.exponentialRampToValueAtTime(38, now + 0.1);
-          sg.gain.setValueAtTime(0.0001, now);
-          sg.gain.linearRampToValueAtTime((style === 'cleave' ? 0.34 : 0.22) * pwr, now + 0.005);
-          sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-          sub.connect(sg); sg.connect(this.master);
-          sub.start(now); sub.stop(now + 0.13);
+          const sub = this.ctx.createOscillator(), sg = this.ctx.createGain();
+          sub.type='sine'; sub.frequency.setValueAtTime(style==='cleave'?94:hasCross?112:132, now); sub.frequency.exponentialRampToValueAtTime(38, now+0.1);
+          sg.gain.setValueAtTime(0.0001, now); sg.gain.linearRampToValueAtTime((style==='cleave'?0.34:0.22)*pwr, now+0.005); sg.gain.exponentialRampToValueAtTime(0.0001, now+0.12);
+          sub.connect(sg); sg.connect(this.master); sub.start(now); sub.stop(now+0.13);
         }
       } catch {}
     },
     drip() {
-      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      if (settings.audioProfile === 'blade') return;
-      const nowMs = performance.now();
-      if (nowMs - lastDripSoundTime < 260) return;
-      lastDripSoundTime = nowMs;
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running' || settings.audioProfile==='blade') return;
+      const ms = performance.now(); if (ms - lastDripSoundTime < 260) return; lastDripSoundTime = ms;
       try {
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'sine';
-        const f0 = 400 + Math.random() * 240;
-        osc.frequency.setValueAtTime(f0, now);
-        osc.frequency.exponentialRampToValueAtTime(f0 * 1.98, now + 0.056);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(settings.audioProfile === 'wet' ? 0.08 : 0.038, now + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-        osc.connect(g); g.connect(this.master);
-        osc.start(now); osc.stop(now + 0.085);
+        const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain(), f0 = 400+Math.random()*240;
+        osc.type='sine'; osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f0*1.98, now+0.056);
+        g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(settings.audioProfile==='wet'?0.08:0.038, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.075);
+        osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+0.085);
       } catch {}
     },
-    dragTick(speed) {
-      if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state !== 'running') return;
-      if (settings.audioProfile === 'zen') return;
+    dragTick(spd) {
+      if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state!=='running' || settings.audioProfile==='zen') return;
       try {
-        const now = this.ctx.currentTime;
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseWhite;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = clamp(650 + speed * 520, 600, 2600);
-        bp.Q.value = 2.6;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.04, now + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.044);
-        src.connect(bp); bp.connect(g); g.connect(this.master);
-        src.start(now, Math.random() * 0.5, 0.052);
+        const now = this.ctx.currentTime, s = this.ctx.createBufferSource(); s.buffer = this.noiseWhite;
+        const bp = this.ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=clamp(650+spd*520,600,2600); bp.Q.value=2.6;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.04, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.044);
+        s.connect(bp); bp.connect(g); g.connect(this.master); s.start(now, Math.random()*0.5, 0.052);
       } catch {}
     },
     sealClose() {
-      if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state !== 'running') return;
+      if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state!=='running') return;
       try {
-        const now = this.ctx.currentTime;
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noisePink;
-        const lp = this.ctx.createBiquadFilter();
-        lp.type = 'bandpass';
-        lp.frequency.setValueAtTime(420, now);
-        lp.frequency.exponentialRampToValueAtTime(1650, now + 0.34);
-        lp.frequency.exponentialRampToValueAtTime(320, now + 0.68);
-        lp.Q.value = 1.4;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.28, now + 0.14);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
-        src.connect(lp); lp.connect(g); g.connect(this.master);
-        src.start(now, 0, 0.72);
+        const now = this.ctx.currentTime, s = this.ctx.createBufferSource(); s.buffer = this.noisePink;
+        const lp = this.ctx.createBiquadFilter(); lp.type='bandpass'; lp.frequency.setValueAtTime(420,now); lp.frequency.exponentialRampToValueAtTime(1650,now+0.34); lp.frequency.exponentialRampToValueAtTime(320,now+0.68); lp.Q.value=1.4;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(0.28,now+0.14); g.gain.exponentialRampToValueAtTime(0.0001,now+0.7);
+        s.connect(lp); lp.connect(g); g.connect(this.master); s.start(now,0,0.72);
       } catch {}
     },
     click() {
-      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running') return;
       try {
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(480, now);
-        osc.frequency.exponentialRampToValueAtTime(190, now + 0.032);
-        g.gain.setValueAtTime(0.065, now);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
-        osc.connect(g); g.connect(this.master);
-        osc.start(now); osc.stop(now + 0.042);
+        const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type='triangle'; osc.frequency.setValueAtTime(480,now); osc.frequency.exponentialRampToValueAtTime(190,now+0.032);
+        g.gain.setValueAtTime(0.065,now); g.gain.exponentialRampToValueAtTime(0.0001,now+0.038);
+        osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+0.042);
       } catch {}
     },
     bell(deep) {
-      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running') return;
       try {
-        const now = this.ctx.currentTime;
-        const base = deep ? 174.61 : 261.63;
-        [1, 2.01, 2.75].forEach((r, idx) => {
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(base * r, now);
-          g.gain.setValueAtTime(0.0001, now);
-          g.gain.linearRampToValueAtTime([0.2, 0.08, 0.04][idx], now + 0.035);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + (deep ? 2.6 : 1.4) / (idx * 0.4 + 1));
-          osc.connect(g); g.connect(this.master);
-          osc.start(now); osc.stop(now + 2.8);
+        const now = this.ctx.currentTime, b = deep?174.61:261.63;
+        [1,2.01,2.75].forEach((r, idx) => {
+          const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+          osc.type='sine'; osc.frequency.setValueAtTime(b*r, now);
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime([0.2,0.08,0.04][idx], now+0.035);
+          g.gain.exponentialRampToValueAtTime(0.0001, now+(deep?2.6:1.4)/(idx*0.4+1));
+          osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+2.8);
         });
       } catch {}
     }
   };
-
-  function haptic(pattern) {
-    if (!settings.hapticsEnabled) return;
-    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
-  }
-
-  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
-  function lerp(a, b, t) { return a + (b - a) * t; }
-  function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
-  function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
-  function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
-  function mixRgb(a, b, t) {
-    return [Math.round(lerp(a[0], b[0], t)), Math.round(lerp(a[1], b[1], t)), Math.round(lerp(a[2], b[2], t))];
-  }
-  function rgb(c, a) {
-    if (a === undefined) return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
-    return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + a.toFixed(3) + ')';
-  }
-  function hex(c) {
-    const h = (n) => Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0');
-    return '#' + h(c[0]) + h(c[1]) + h(c[2]);
-  }
-
-  function loadSettings() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('crimson_slash_v4');
-      if (!raw) return { ...DEFAULT_SETTINGS };
-      const p = JSON.parse(raw);
-      return {
-        skinColor: SKIN_COLORS[p.skinColor] ? p.skinColor : 'beige',
-        surface: ['vellum', 'leather', 'washi', 'stone'].includes(p.surface) ? p.surface : 'vellum',
-        brushStyle: BLADE_CYCLE.includes(p.brushStyle) ? p.brushStyle : 'katana',
-        tone: TONES[p.tone] ? p.tone : 'arterial',
-        bloodFlow: FLOW_CONFIG[p.bloodFlow] ? p.bloodFlow : 'real',
-        depthScale: clamp(Number(p.depthScale) || 1, 0.55, 1.9),
-        speed: clamp(Number(p.speed) || 1, 0.3, 3.5),
-        darknessPace: [0, 50, 90, 160].includes(Number(p.darknessPace)) ? Number(p.darknessPace) : 90,
-        audioProfile: ['realistic', 'wet', 'blade', 'zen'].includes(p.audioProfile) ? p.audioProfile : 'realistic',
-        volume: clamp(typeof p.volume === 'number' ? p.volume : 0.82, 0.1, 1),
-        velocitySpray: typeof p.velocitySpray === 'boolean' ? p.velocitySpray : true,
-        soundEnabled: typeof p.soundEnabled === 'boolean' ? p.soundEnabled : true,
-        hapticsEnabled: typeof p.hapticsEnabled === 'boolean' ? p.hapticsEnabled : true,
-        autoSlash: p.autoSlash === true,
-        lifetimeSlashes: Math.max(0, Math.floor(Number(p.lifetimeSlashes) || 0))
-      };
-    } catch {
-      return { ...DEFAULT_SETTINGS };
-    }
-  }
-
-  function saveSettings() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch {}
-  }
 
   function applyTheme(dark01) {
     const d = clamp(dark01, 0, 1);
     const key = settings.skinColor + ':' + d.toFixed(3) + ':' + settings.tone;
     if (key === lastThemeKey) return;
     lastThemeKey = key;
-
-    const st = SKIN_COLORS[settings.skinColor];
-    const tone = TONES[settings.tone];
+    const st = SKIN_COLORS[settings.skinColor], tone = TONES[settings.tone];
+    const mix4 = (a, b) => [lerp(a[0],b[0],d), lerp(a[1],b[1],d), lerp(a[2],b[2],d), lerp(a[3],b[3],d)];
     const bgOuter = mixRgb(st.bgOuter, DARK_TARGET.bgOuter, d);
-    const bgInner = mixRgb(st.bgInner, DARK_TARGET.bgInner, d);
-    const ink = mixRgb(st.ink, DARK_TARGET.ink, d);
-    const inkMuted = [
-      lerp(st.inkMuted[0], DARK_TARGET.inkMuted[0], d),
-      lerp(st.inkMuted[1], DARK_TARGET.inkMuted[1], d),
-      lerp(st.inkMuted[2], DARK_TARGET.inkMuted[2], d),
-      lerp(st.inkMuted[3], DARK_TARGET.inkMuted[3], d)
-    ];
-    const surf = [
-      lerp(st.surface[0], DARK_TARGET.surface[0], d),
-      lerp(st.surface[1], DARK_TARGET.surface[1], d),
-      lerp(st.surface[2], DARK_TARGET.surface[2], d),
-      lerp(st.surface[3], DARK_TARGET.surface[3], d)
-    ];
-    const surfS = [
-      lerp(st.surfaceStrong[0], DARK_TARGET.surfaceStrong[0], d),
-      lerp(st.surfaceStrong[1], DARK_TARGET.surfaceStrong[1], d),
-      lerp(st.surfaceStrong[2], DARK_TARGET.surfaceStrong[2], d),
-      lerp(st.surfaceStrong[3], DARK_TARGET.surfaceStrong[3], d)
-    ];
-    const border = [
-      lerp(st.border[0], DARK_TARGET.border[0], d),
-      lerp(st.border[1], DARK_TARGET.border[1], d),
-      lerp(st.border[2], DARK_TARGET.border[2], d),
-      lerp(st.border[3], DARK_TARGET.border[3], d)
-    ];
     const accent = mixRgb(tone.mid, tone.fresh, d * 0.65);
-
+    const inkM = mix4(st.inkMuted, DARK_TARGET.inkMuted), surf = mix4(st.surface, DARK_TARGET.surface);
+    const surfS = mix4(st.surfaceStrong, DARK_TARGET.surfaceStrong), brd = mix4(st.border, DARK_TARGET.border);
     rootEl.style.setProperty('--bg-outer', rgb(bgOuter));
-    rootEl.style.setProperty('--bg-inner', rgb(bgInner));
-    rootEl.style.setProperty('--ink-primary', rgb(ink));
-    rootEl.style.setProperty('--ink-muted', rgb(inkMuted, inkMuted[3]));
+    rootEl.style.setProperty('--bg-inner', rgb(mixRgb(st.bgInner, DARK_TARGET.bgInner, d)));
+    rootEl.style.setProperty('--ink-primary', rgb(mixRgb(st.ink, DARK_TARGET.ink, d)));
+    rootEl.style.setProperty('--ink-muted', rgb(inkM, inkM[3]));
     rootEl.style.setProperty('--surface', rgb(surf, surf[3]));
     rootEl.style.setProperty('--surface-strong', rgb(surfS, surfS[3]));
-    rootEl.style.setProperty('--surface-border', rgb(border, border[3]));
+    rootEl.style.setProperty('--surface-border', rgb(brd, brd[3]));
     rootEl.style.setProperty('--accent', rgb(accent));
     rootEl.style.setProperty('--accent-soft', rgb(accent, st.isDark ? 0.24 : lerp(0.14, 0.22, d)));
     rootEl.style.setProperty('--grain-opacity', (st.isDark ? 0.1 : lerp(0.22, 0.08, d)).toFixed(3));
@@ -563,62 +276,139 @@
     if (themeColorMeta) themeColorMeta.setAttribute('content', hex(bgOuter));
   }
 
-  function buildGrainTile() {
-    const sz = 256;
-    grainCanvas.width = sz;
-    grainCanvas.height = sz;
-    const g = grainCanvas.getContext('2d');
-    const mode = settings.surface;
-    const img = g.createImageData(sz, sz);
-    const buf = img.data;
+  function extractId3Cover(file) {
+    return new Promise((resolve) => {
+      try {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const buf = new Uint8Array(reader.result);
+            if (buf.length < 16 || buf[0] !== 73 || buf[1] !== 68 || buf[2] !== 51) { resolve(null); return; }
+            const ver = buf[3];
+            const tagSize = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f);
+            let pos = 10;
+            const limit = Math.min(buf.length, tagSize + 10);
+            while (pos + 10 < limit) {
+              const id = String.fromCharCode(buf[pos], buf[pos+1], buf[pos+2], buf[pos+3]);
+              if (id.charCodeAt(0) === 0) break;
+              const size = ver === 4
+                ? ((buf[pos+4]&0x7f)<<21)|((buf[pos+5]&0x7f)<<14)|((buf[pos+6]&0x7f)<<7)|(buf[pos+7]&0x7f)
+                : ((buf[pos+4]<<24)>>>0)+(buf[pos+5]<<16)+(buf[pos+6]<<8)+buf[pos+7];
+              if (size <= 0 || pos + 10 + size > buf.length) break;
+              if (id === 'APIC') {
+                const start = pos + 10, end = start + size, enc = buf[start];
+                let p = start + 1, mime = '';
+                while (p < end && buf[p] !== 0) { mime += String.fromCharCode(buf[p]); p++; }
+                p += 2;
+                if (enc === 1 || enc === 2) { while (p + 1 < end && !(buf[p] === 0 && buf[p+1] === 0)) p += 2; p += 2; }
+                else { while (p < end && buf[p] !== 0) p++; p += 1; }
+                if (p < end) { resolve(URL.createObjectURL(new Blob([buf.subarray(p, end)], { type: mime || 'image/jpeg' }))); return; }
+              }
+              pos += 10 + size;
+            }
+          } catch {}
+          resolve(null);
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsArrayBuffer(file.slice(0, 2621440));
+      } catch { resolve(null); }
+    });
+  }
 
+  function applyCoverUrl(url) {
+    if (musicState.coverUrl && musicState.coverUrl !== url) { try { URL.revokeObjectURL(musicState.coverUrl); } catch {} }
+    musicState.coverUrl = url;
+    if (url) {
+      diskCoverImg.src = url; miniDiskImg.src = url;
+      diskCenter.classList.add('has-cover'); miniDisk.classList.add('has-cover');
+    } else {
+      diskCoverImg.removeAttribute('src'); miniDiskImg.removeAttribute('src');
+      diskCenter.classList.remove('has-cover'); miniDisk.classList.remove('has-cover');
+    }
+  }
+
+  function syncDiskVisibility() {
+    musicDisk.classList.toggle('is-hidden', !(settings.showDisk && musicState.hasTrack));
+    const playing = !bgAudio.paused && musicState.hasTrack;
+    musicDisk.classList.toggle('is-playing', playing);
+    musicPlayBtn.classList.toggle('is-playing', playing);
+    if (!playing) { musicState.pulseVal = 0; rootEl.style.setProperty('--disk-pulse', '0'); }
+  }
+
+  function attachLocalAnalyser() {
+    if (!musicState.isLocal) return;
+    try {
+      if (!musicState.analyserCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        musicState.analyserCtx = new AC();
+        musicState.analyser = musicState.analyserCtx.createAnalyser();
+        musicState.analyser.fftSize = 128; musicState.analyser.smoothingTimeConstant = 0.78;
+        musicState.sourceNode = musicState.analyserCtx.createMediaElementSource(bgAudio);
+        musicState.sourceNode.connect(musicState.analyser);
+        musicState.analyser.connect(musicState.analyserCtx.destination);
+        musicState.freqData = new Uint8Array(musicState.analyser.frequencyBinCount);
+      }
+      if (musicState.analyserCtx.state === 'suspended') musicState.analyserCtx.resume().catch(() => {});
+    } catch {}
+  }
+
+  function updateDiskPulse(dt) {
+    if (!settings.diskPulse || !musicState.hasTrack || bgAudio.paused) {
+      if (musicState.pulseVal > 0.005) { musicState.pulseVal = Math.max(0, musicState.pulseVal - dt * 5); rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3)); }
+      return;
+    }
+    let target = 0;
+    if (musicState.isLocal && musicState.analyser && musicState.freqData) {
+      musicState.analyser.getByteFrequencyData(musicState.freqData);
+      let sum = 0; const bins = Math.min(14, musicState.freqData.length);
+      for (let i = 0; i < bins; i++) sum += musicState.freqData[i];
+      target = clamp((sum / (bins * 255)) * 1.35, 0, 1);
+    } else {
+      target = 0.24 + 0.2 * Math.sin(performance.now() * 0.0045);
+    }
+    musicState.pulseVal = lerp(musicState.pulseVal, target, Math.min(1, dt * 11));
+    rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3));
+  }
+
+  function buildGrainTile() {
+    const sz = 256; grainCanvas.width = sz; grainCanvas.height = sz;
+    const g = grainCanvas.getContext('2d'), mode = settings.surface;
+    const img = g.createImageData(sz, sz), buf = img.data;
     for (let i = 0; i < buf.length; i += 4) {
       const spread = mode === 'leather' ? 42 : mode === 'stone' ? 38 : 24;
-      const base = mode === 'stone' ? 210 : 240;
-      const v = clamp(base + (Math.random() - 0.5) * spread, 128, 255);
-      buf[i] = v;
-      buf[i + 1] = clamp(v - 6, 122, 252);
-      buf[i + 2] = clamp(v - 14, 114, 246);
-      buf[i + 3] = 255;
+      const v = clamp((mode === 'stone' ? 210 : 240) + (Math.random() - 0.5) * spread, 128, 255);
+      buf[i] = v; buf[i+1] = clamp(v - 6, 122, 252); buf[i+2] = clamp(v - 14, 114, 246); buf[i+3] = 255;
     }
     g.putImageData(img, 0, 0);
-
     if (mode === 'vellum') {
-      for (let i = 0; i < 420; i++) {
-        const x = Math.random() * sz, y = Math.random() * sz, r = 0.5 + Math.random() * 1.1;
-        g.fillStyle = 'rgba(110,70,48,0.18)';
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-        g.fillStyle = 'rgba(255,246,236,0.34)';
-        g.beginPath(); g.arc(x + 0.6, y + 0.6, r * 0.65, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 400; i++) {
+        const x = Math.random()*sz, y = Math.random()*sz, r = 0.5 + Math.random()*1.1;
+        g.fillStyle = 'rgba(110,70,48,0.18)'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
+        g.fillStyle = 'rgba(255,246,236,0.34)'; g.beginPath(); g.arc(x+0.6,y+0.6,r*0.65,0,Math.PI*2); g.fill();
       }
       g.lineWidth = 0.65;
-      for (let i = 0; i < 62; i++) {
-        const x = Math.random() * sz, y = Math.random() * sz, len = 10 + Math.random() * 24, a = (Math.random() - 0.5) * 0.85;
-        g.strokeStyle = i % 2 === 0 ? 'rgba(104,64,44,0.12)' : 'rgba(255,244,230,0.2)';
-        g.beginPath(); g.moveTo(x, y);
-        g.quadraticCurveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a + 0.45) * 4, x + Math.cos(a) * len, y + Math.sin(a) * len);
-        g.stroke();
+      for (let i = 0; i < 60; i++) {
+        const x = Math.random()*sz, y = Math.random()*sz, len = 10 + Math.random()*24, a = (Math.random()-0.5)*0.85;
+        g.strokeStyle = i%2===0 ? 'rgba(104,64,44,0.12)' : 'rgba(255,244,230,0.2)';
+        g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a)*len*0.5, y+Math.sin(a+0.45)*4, x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke();
       }
     } else if (mode === 'leather') {
       for (let i = 0; i < 340; i++) {
-        const x = Math.random() * sz, y = Math.random() * sz, r = 1.2 + Math.random() * 3;
+        const x = Math.random()*sz, y = Math.random()*sz, r = 1.2 + Math.random()*3;
         g.strokeStyle = 'rgba(66,38,18,0.24)'; g.fillStyle = 'rgba(238,196,152,0.13)'; g.lineWidth = 0.7;
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); g.stroke();
       }
     } else if (mode === 'washi') {
       g.lineCap = 'round';
       for (let i = 0; i < 120; i++) {
-        const x = Math.random() * sz, y = Math.random() * sz, len = 8 + Math.random() * 24, a = Math.random() * Math.PI * 2;
-        g.strokeStyle = i % 3 === 0 ? 'rgba(255,250,242,0.38)' : 'rgba(92,68,46,0.12)';
-        g.lineWidth = 0.5 + Math.random() * 0.7;
-        g.beginPath(); g.moveTo(x, y);
-        g.quadraticCurveTo(x + Math.cos(a + 0.5) * len * 0.5, y + Math.sin(a + 0.5) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len);
-        g.stroke();
+        const x = Math.random()*sz, y = Math.random()*sz, len = 8 + Math.random()*24, a = Math.random()*Math.PI*2;
+        g.strokeStyle = i%3===0 ? 'rgba(255,250,242,0.38)' : 'rgba(92,68,46,0.12)'; g.lineWidth = 0.5 + Math.random()*0.7;
+        g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a+0.5)*len*0.5, y+Math.sin(a+0.5)*len*0.5, x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke();
       }
     } else {
       for (let i = 0; i < 300; i++) {
-        g.fillStyle = i % 2 === 0 ? 'rgba(255,244,234,0.1)' : 'rgba(0,0,0,0.2)';
-        g.fillRect(Math.random() * sz, Math.random() * sz, 1 + Math.random() * 2, 1 + Math.random() * 1.5);
+        g.fillStyle = i%2===0 ? 'rgba(255,244,234,0.1)' : 'rgba(0,0,0,0.2)';
+        g.fillRect(Math.random()*sz, Math.random()*sz, 1+Math.random()*2, 1+Math.random()*1.5);
       }
     }
     paperGrainEl.style.backgroundImage = 'url(' + grainCanvas.toDataURL('image/png') + ')';
@@ -626,93 +416,96 @@
 
   function rebuildPaperCache() {
     if (paperCanvas.width === 0 || paperCanvas.height === 0) return;
-    const w = paperCanvas.width, h = paperCanvas.height;
-    const st = SKIN_COLORS[settings.skinColor];
-
-    const grad = paperCtx.createRadialGradient(w * 0.38, h * 0.28, w * 0.04, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
-    grad.addColorStop(0, st.stops[0]);
-    grad.addColorStop(0.54, st.stops[1]);
-    grad.addColorStop(1, st.stops[2]);
-    paperCtx.fillStyle = grad;
-    paperCtx.fillRect(0, 0, w, h);
-
+    const w = paperCanvas.width, h = paperCanvas.height, st = SKIN_COLORS[settings.skinColor];
+    const grad = paperCtx.createRadialGradient(w*0.38, h*0.28, w*0.04, w*0.5, h*0.5, Math.max(w,h)*0.85);
+    grad.addColorStop(0, st.stops[0]); grad.addColorStop(0.54, st.stops[1]); grad.addColorStop(1, st.stops[2]);
+    paperCtx.fillStyle = grad; paperCtx.fillRect(0, 0, w, h);
     for (let i = 0; i < 10; i++) {
-      const cx = Math.random() * w, cy = Math.random() * h, r = Math.min(w, h) * (0.14 + Math.random() * 0.3);
-      const rg = paperCtx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      rg.addColorStop(0, i % 2 === 0 ? 'rgba(180,108,78,0.08)' : 'rgba(255,238,220,0.1)');
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      paperCtx.fillStyle = rg;
-      paperCtx.fillRect(0, 0, w, h);
+      const cx = Math.random()*w, cy = Math.random()*h, r = Math.min(w,h)*(0.14+Math.random()*0.3);
+      const rg = paperCtx.createRadialGradient(cx,cy,0,cx,cy,r);
+      rg.addColorStop(0, i%2===0 ? 'rgba(180,108,78,0.08)' : 'rgba(255,238,220,0.1)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)'); paperCtx.fillStyle = rg; paperCtx.fillRect(0,0,w,h);
     }
-
     const pat = paperCtx.createPattern(grainCanvas, 'repeat');
     if (pat) {
-      paperCtx.save();
-      paperCtx.globalAlpha = st.isDark ? 0.24 : 0.44;
-      paperCtx.globalCompositeOperation = 'multiply';
-      paperCtx.fillStyle = pat;
-      paperCtx.fillRect(0, 0, w, h);
-      paperCtx.restore();
+      paperCtx.save(); paperCtx.globalAlpha = st.isDark ? 0.24 : 0.44;
+      paperCtx.globalCompositeOperation = 'multiply'; paperCtx.fillStyle = pat; paperCtx.fillRect(0,0,w,h); paperCtx.restore();
     }
-
-    const edge = paperCtx.createRadialGradient(w * 0.5, h * 0.48, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.76);
-    edge.addColorStop(0, 'rgba(0,0,0,0)');
-    edge.addColorStop(1, st.isDark ? 'rgba(0,0,0,0.44)' : 'rgba(52,24,14,0.2)');
-    paperCtx.fillStyle = edge;
-    paperCtx.fillRect(0, 0, w, h);
+    const edge = paperCtx.createRadialGradient(w*0.5, h*0.48, Math.min(w,h)*0.34, w*0.5, h*0.5, Math.max(w,h)*0.76);
+    edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, st.isDark ? 'rgba(0,0,0,0.44)' : 'rgba(52,24,14,0.2)');
+    paperCtx.fillStyle = edge; paperCtx.fillRect(0,0,w,h);
   }
 
   function initMotes() {
     motes = [];
-    for (let i = 0; i < 14; i++) {
-      motes.push({
-        x: Math.random(), y: Math.random(),
-        r: 0.6 + Math.random() * 1.1,
-        vy: -(0.004 + Math.random() * 0.008),
-        vx: (Math.random() - 0.5) * 0.004,
-        phase: Math.random() * Math.PI * 2,
-        alpha: 0.08 + Math.random() * 0.14
-      });
-    }
+    for (let i = 0; i < 14; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 });
   }
 
   function resizeCanvas() {
     const rect = canvasFrame.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
     dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-    const pw = Math.round(rect.width * dpr);
-    const ph = Math.round(rect.height * dpr);
+    const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
     if (canvas.width === pw && canvas.height === ph) return;
-
-    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, dripCanvas].forEach((c) => {
-      c.width = pw; c.height = ph;
-    });
+    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, dripCanvas].forEach((c) => { c.width = pw; c.height = ph; });
     for (let i = 0; i < slashHistory.length; i++) slashHistory[i]._geom = null;
-    rebuildPaperCache();
-    rebuildAllPlanes();
+    rebuildPaperCache(); rebuildAllPlanes();
+  }
+
+  function clipSegmentToEdge(a, b) {
+    let tMin = 1; const dx = b.x - a.x, dy = b.y - a.y;
+    if (dx < -1e-6 && b.x < 0) tMin = Math.min(tMin, -a.x / dx);
+    if (dx > 1e-6 && b.x > 1) tMin = Math.min(tMin, (1 - a.x) / dx);
+    if (dy < -1e-6 && b.y < 0) tMin = Math.min(tMin, -a.y / dy);
+    if (dy > 1e-6 && b.y > 1) tMin = Math.min(tMin, (1 - a.y) / dy);
+    tMin = clamp(tMin, 0, 1);
+    return { x: clamp(a.x + dx * tMin, 0, 1), y: clamp(a.y + dy * tMin, 0, 1) };
+  }
+
+  function splitSmartStroke(rawPts) {
+    if (!settings.smartFix || rawPts.length < 5) return [{ pts: rawPts, widthMul: 1 }];
+    const splitIdx = []; let cumTurn = 0;
+    for (let i = 2; i < rawPts.length - 2; i++) {
+      const v1x = rawPts[i].x - rawPts[i-2].x, v1y = rawPts[i].y - rawPts[i-2].y;
+      const v2x = rawPts[i+2].x - rawPts[i].x, v2y = rawPts[i+2].y - rawPts[i].y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < 0.015 || l2 < 0.015) continue;
+      const ang = Math.acos(clamp((v1x*v2x + v1y*v2y) / (l1*l2), -1, 1));
+      cumTurn += ang;
+      if (ang >= 0.92 && (splitIdx.length === 0 || i - splitIdx[splitIdx.length - 1] >= 4)) splitIdx.push(i);
+    }
+    if (splitIdx.length > 0) {
+      const parts = []; let start = 0;
+      for (let k = 0; k < splitIdx.length; k++) {
+        const end = splitIdx[k]; if (end - start >= 2) parts.push({ pts: rawPts.slice(start, end + 1), widthMul: 0.92 });
+        start = end;
+      }
+      if (rawPts.length - 1 - start >= 2) parts.push({ pts: rawPts.slice(start), widthMul: 0.92 });
+      if (parts.length > 0) return parts;
+    }
+    if (cumTurn >= 2.9 && rawPts.length >= 10) {
+      const segs = cumTurn > 4.8 ? 4 : 3, step = Math.floor((rawPts.length - 1) / segs), parts = [];
+      for (let s = 0; s < segs; s++) {
+        const i0 = s * step, i1 = s === segs - 1 ? rawPts.length - 1 : Math.min(rawPts.length - 1, (s + 1) * step);
+        if (i1 - i0 >= 2) parts.push({ pts: rawPts.slice(i0, i1 + 1), widthMul: 0.78 });
+      }
+      if (parts.length > 0) return parts;
+    }
+    return [{ pts: rawPts, widthMul: 1 }];
   }
 
   function computeSmoothNormals(pxPts) {
-    const count = pxPts.length;
-    const normals = new Array(count);
+    const count = pxPts.length, normals = new Array(count);
     for (let i = 0; i < count; i++) {
-      const i0 = Math.max(0, i - 2);
-      const i1 = Math.min(count - 1, i + 2);
-      const tx = pxPts[i1].x - pxPts[i0].x;
-      const ty = pxPts[i1].y - pxPts[i0].y;
-      const ln = Math.hypot(tx, ty);
-      if (ln < 0.001) {
-        normals[i] = i > 0 ? { x: normals[i - 1].x, y: normals[i - 1].y } : { x: 0, y: -1 };
-      } else {
-        let nx = -ty / ln;
-        let ny = tx / ln;
+      const i0 = Math.max(0, i - 2), i1 = Math.min(count - 1, i + 2);
+      const tx = pxPts[i1].x - pxPts[i0].x, ty = pxPts[i1].y - pxPts[i0].y, ln = Math.hypot(tx, ty);
+      if (ln < 0.001) normals[i] = i > 0 ? { x: normals[i-1].x, y: normals[i-1].y } : { x: 0, y: -1 };
+      else {
+        let nx = -ty / ln, ny = tx / ln;
         if (i > 0) {
-          const prev = normals[i - 1];
-          if (nx * prev.x + ny * prev.y < 0) { nx = -nx; ny = -ny; }
-          nx = prev.x * 0.35 + nx * 0.65;
-          ny = prev.y * 0.35 + ny * 0.65;
-          const nLen = Math.hypot(nx, ny) || 1;
-          nx /= nLen; ny /= nLen;
+          const prev = normals[i-1]; if (nx*prev.x + ny*prev.y < 0) { nx = -nx; ny = -ny; }
+          nx = prev.x*0.35 + nx*0.65; ny = prev.y*0.35 + ny*0.65;
+          const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
         }
         normals[i] = { x: nx, y: ny };
       }
@@ -724,82 +517,51 @@
     if (rawPts.length < 3) return rawPts;
     const cleaned = [rawPts[0]];
     for (let i = 1; i < rawPts.length - 1; i++) {
-      const prev = cleaned[cleaned.length - 1];
-      if (Math.hypot(rawPts[i].x - prev.x, rawPts[i].y - prev.y) >= 0.01) cleaned.push(rawPts[i]);
+      if (Math.hypot(rawPts[i].x - cleaned[cleaned.length-1].x, rawPts[i].y - cleaned[cleaned.length-1].y) >= 0.01) cleaned.push(rawPts[i]);
     }
     const last = rawPts[rawPts.length - 1];
-    if (Math.hypot(last.x - cleaned[cleaned.length - 1].x, last.y - cleaned[cleaned.length - 1].y) >= 0.014) cleaned.push(last);
+    if (Math.hypot(last.x - cleaned[cleaned.length-1].x, last.y - cleaned[cleaned.length-1].y) >= 0.008) cleaned.push(last);
     if (cleaned.length < 3) return cleaned;
-
-    let cur = cleaned.map((p) => ({ x: p.x, y: p.y }));
-    for (let pass = 0; pass < 2; pass++) {
-      const next = [{ x: cur[0].x, y: cur[0].y }];
-      for (let i = 1; i < cur.length - 1; i++) {
-        next.push({
-          x: cur[i - 1].x * 0.24 + cur[i].x * 0.52 + cur[i + 1].x * 0.24,
-          y: cur[i - 1].y * 0.24 + cur[i].y * 0.52 + cur[i + 1].y * 0.24
-        });
-      }
-      next.push({ x: cur[cur.length - 1].x, y: cur[cur.length - 1].y });
-      cur = next;
-    }
-    return cur;
+    const next = [{ x: cleaned[0].x, y: cleaned[0].y }];
+    for (let i = 1; i < cleaned.length - 1; i++) next.push({ x: cleaned[i-1].x*0.2 + cleaned[i].x*0.6 + cleaned[i+1].x*0.2, y: cleaned[i-1].y*0.2 + cleaned[i].y*0.6 + cleaned[i+1].y*0.2 });
+    next.push({ x: cleaned[cleaned.length-1].x, y: cleaned[cleaned.length-1].y });
+    return next;
   }
 
   function calcBBox(pts, pad) {
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     for (let i = 0; i < pts.length; i++) {
-      if (pts[i].x < minX) minX = pts[i].x;
-      if (pts[i].x > maxX) maxX = pts[i].x;
-      if (pts[i].y < minY) minY = pts[i].y;
-      if (pts[i].y > maxY) maxY = pts[i].y;
+      if (pts[i].x < minX) minX = pts[i].x; if (pts[i].x > maxX) maxX = pts[i].x;
+      if (pts[i].y < minY) minY = pts[i].y; if (pts[i].y > maxY) maxY = pts[i].y;
     }
     return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
   }
 
   function segIntersect(a, b, c, d) {
-    const rX = b.x - a.x, rY = b.y - a.y;
-    const sX = d.x - c.x, sY = d.y - c.y;
-    const denom = rX * sY - rY * sX;
+    const rX = b.x - a.x, rY = b.y - a.y, sX = d.x - c.x, sY = d.y - c.y, denom = rX*sY - rY*sX;
     if (Math.abs(denom) < 1e-7) return null;
-    const t = ((c.x - a.x) * sY - (c.y - a.y) * sX) / denom;
-    const u = ((c.x - a.x) * rY - (c.y - a.y) * rX) / denom;
-    if (t >= 0.02 && t <= 0.98 && u >= 0.02 && u <= 0.98) {
-      return { x: a.x + t * rX, y: a.y + t * rY, t };
-    }
-    return null;
+    const t = ((c.x - a.x)*sY - (c.y - a.y)*sX) / denom, u = ((c.x - a.x)*rY - (c.y - a.y)*rX) / denom;
+    return (t >= 0.01 && t <= 0.99 && u >= 0.01 && u <= 0.99) ? { x: a.x + t*rX, y: a.y + t*rY, t } : null;
   }
 
-  // Exact segment-by-segment crossing detection across ALL history (bbox-filtered!)
   function findCrossings(pts, myWidth, bbox) {
     const hits = [];
     for (let sIdx = slashHistory.length - 1; sIdx >= 0; sIdx--) {
-      const other = slashHistory[sIdx];
-      const ob = other.bbox;
+      const other = slashHistory[sIdx], ob = other.bbox;
       if (bbox.maxX < ob.minX || bbox.minX > ob.maxX || bbox.maxY < ob.minY || bbox.minY > ob.maxY) continue;
-      const oPts = other.points;
-      let pairHits = 0;
-      let lastHitT = -1;
+      const oPts = other.points; let pairHits = 0, lastHitT = -1;
       for (let i = 0; i < pts.length - 1 && pairHits < 2; i++) {
         for (let j = 0; j < oPts.length - 1; j++) {
-          const hit = segIntersect(pts[i], pts[i + 1], oPts[j], oPts[j + 1]);
+          const hit = segIntersect(pts[i], pts[i+1], oPts[j], oPts[j+1]);
           if (hit) {
             const normT = (i + hit.t) / (pts.length - 1);
-            if (lastHitT >= 0 && Math.abs(normT - lastHitT) < 0.1) continue;
+            if (lastHitT >= 0 && Math.abs(normT - lastHitT) < 0.09) continue;
             lastHitT = normT;
-            const angA = Math.atan2(pts[i + 1].y - pts[i].y, pts[i + 1].x - pts[i].x);
-            const angB = Math.atan2(oPts[j + 1].y - oPts[j].y, oPts[j + 1].x - oPts[j].x);
-            // Vector-sum bisector avoids +/-180 degree angle wrap bugs!
-            const bx = Math.cos(angA) + Math.cos(angB);
-            const by = Math.sin(angA) + Math.sin(angB);
-            const midA = Math.hypot(bx, by) > 0.01 ? Math.atan2(by, bx) : angA;
-            hits.push({
-              x: hit.x, y: hit.y, t: normT,
-              r: Math.max(myWidth, other.baseW) * 0.9,
-              midA
-            });
-            pairHits += 1;
-            break;
+            const angA = Math.atan2(pts[i+1].y - pts[i].y, pts[i+1].x - pts[i].x);
+            const angB = Math.atan2(oPts[j+1].y - oPts[j].y, oPts[j+1].x - oPts[j].x);
+            const bx = Math.cos(angA) + Math.cos(angB), by = Math.sin(angA) + Math.sin(angB);
+            hits.push({ x: hit.x, y: hit.y, t: normT, r: Math.max(myWidth, other.baseW)*0.9, midA: Math.hypot(bx,by)>0.01 ? Math.atan2(by,bx) : angA });
+            pairHits += 1; break;
           }
         }
       }
@@ -810,46 +572,24 @@
 
   function ensureFullGeom(cut, w, h) {
     if (cut._geom && cut._gw === w && cut._gh === h) return cut._geom;
-    const minDim = Math.min(w, h);
-    const pxPts = cut.points.map((pt) => ({ x: pt.x * w, y: pt.y * h }));
-    const normals = computeSmoothNormals(pxPts);
-    cut._gw = w;
-    cut._gh = h;
-    cut._geom = { pxPts, normals, minDim };
+    const minDim = Math.min(w, h), pxPts = cut.points.map((pt) => ({ x: pt.x * w, y: pt.y * h }));
+    cut._gw = w; cut._gh = h; cut._geom = { pxPts, normals: computeSmoothNormals(pxPts), minDim };
     return cut._geom;
   }
 
   function sliceGeom(cut, progress, openP, w, h) {
-    const full = ensureFullGeom(cut, w, h);
-    const src = full.pxPts;
-    const total = src.length;
+    const full = ensureFullGeom(cut, w, h), src = full.pxPts, total = src.length;
     if (total < 2) return null;
-    const p = clamp(progress, 0, 1);
-    const eased = easeOutQuart(p);
-    const fIdx = eased * (total - 1);
-    const fullCount = Math.floor(fIdx);
-    const frac = fIdx - fullCount;
-
-    const pxPts = [];
-    const normals = [];
-    const wts = [];
-    const rag = [];
-    for (let i = 0; i <= fullCount && i < total; i++) {
-      pxPts.push(src[i]);
-      normals.push(full.normals[i]);
-      wts.push(cut.widths[i]);
-      rag.push(cut.ragged[i]);
-    }
+    const p = clamp(progress, 0, 1), eased = easeOutQuart(p), fIdx = eased * (total - 1);
+    const fullCount = Math.floor(fIdx), frac = fIdx - fullCount;
+    const pxPts = [], normals = [], wts = [], rag = [];
+    for (let i = 0; i <= fullCount && i < total; i++) { pxPts.push(src[i]); normals.push(full.normals[i]); wts.push(cut.widths[i]); rag.push(cut.ragged[i]); }
     if (fullCount < total - 1 && frac > 0.001) {
-      pxPts.push({ x: lerp(src[fullCount].x, src[fullCount + 1].x, frac), y: lerp(src[fullCount].y, src[fullCount + 1].y, frac) });
-      normals.push(full.normals[fullCount]);
-      wts.push(lerp(cut.widths[fullCount], cut.widths[fullCount + 1], frac));
-      rag.push(lerp(cut.ragged[fullCount], cut.ragged[fullCount + 1], frac));
+      pxPts.push({ x: lerp(src[fullCount].x, src[fullCount+1].x, frac), y: lerp(src[fullCount].y, src[fullCount+1].y, frac) });
+      normals.push(full.normals[fullCount]); wts.push(lerp(cut.widths[fullCount], cut.widths[fullCount+1], frac)); rag.push(lerp(cut.ragged[fullCount], cut.ragged[fullCount+1], frac));
     }
     if (pxPts.length < 2) return null;
-
-    const partFactor = 0.25 + 0.75 * easeOutCubic(clamp(openP, 0, 1));
-    const maxHW = cut.baseW * full.minDim * 0.5 * partFactor;
+    const maxHW = cut.baseW * full.minDim * 0.5 * (0.25 + 0.75 * easeOutCubic(clamp(openP, 0, 1)));
     return { p, eased, count: pxPts.length, pxPts, normals, wts, rag, maxHW, minDim: full.minDim };
   }
 
@@ -859,734 +599,423 @@
     for (let i = 0; i < count; i++) {
       const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1;
       const hw = maxHW * wts[i] * scale * tip * (useRagged ? 1 + rag[i] : 1);
-      const x = pxPts[i].x + normals[i].x * hw + offX;
-      const y = pxPts[i].y + normals[i].y * hw + offY;
-      if (i === 0) targetCtx.moveTo(x, y); else targetCtx.lineTo(x, y);
+      if (i === 0) targetCtx.moveTo(pxPts[i].x + normals[i].x*hw + offX, pxPts[i].y + normals[i].y*hw + offY);
+      else targetCtx.lineTo(pxPts[i].x + normals[i].x*hw + offX, pxPts[i].y + normals[i].y*hw + offY);
     }
     for (let i = count - 1; i >= 0; i--) {
       const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1;
       const hw = maxHW * wts[i] * scale * tip * (useRagged ? 1 - rag[i] : 1);
-      targetCtx.lineTo(pxPts[i].x - normals[i].x * hw + offX, pxPts[i].y - normals[i].y * hw + offY);
+      targetCtx.lineTo(pxPts[i].x - normals[i].x*hw + offX, pxPts[i].y - normals[i].y*hw + offY);
     }
     targetCtx.closePath();
   }
 
-  function renderOpticalBead(targetCtx, toneObj, bx, by, rPx, wetness) {
+  function eraseOldBloodInsideCut(cut) {
+    if (dripCanvas.width === 0 || dripCanvas.height === 0) return;
+    const geom = sliceGeom(cut, 1, 1, dripCanvas.width, dripCanvas.height); if (!geom) return;
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.globalAlpha = 1;
+    traceGash(dripCtx, geom, 0.96, 0, 0, true); dripCtx.fill(); dripCtx.restore();
+  }
+
+  function renderOpticalBead(tc, toneObj, bx, by, rPx, wetness) {
     if (rPx < 0.8) return;
-    targetCtx.save();
-    targetCtx.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness * 0.14).toFixed(3) + ')';
-    targetCtx.beginPath();
-    targetCtx.ellipse(bx + rPx * 0.14, by + rPx * 0.32, rPx * 0.98, rPx * 0.92, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    const baseC = mixRgb(toneObj.dried, toneObj.mid, Math.max(0.3, wetness));
-    const brightC = mixRgb(toneObj.dried, toneObj.bright, wetness);
-    const g = targetCtx.createRadialGradient(bx - rPx * 0.28, by - rPx * 0.3, rPx * 0.08, bx, by + rPx * 0.12, rPx * 1.25);
-    g.addColorStop(0, rgb(brightC, 0.96));
-    g.addColorStop(0.58, rgb(baseC, 0.97));
-    g.addColorStop(1, rgb(toneObj.deep, 0.98));
-    targetCtx.fillStyle = g;
-    targetCtx.beginPath();
-    targetCtx.ellipse(bx, by + rPx * 0.1, rPx * 0.95, rPx * 1.1, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    if (wetness > 0.1) {
-      targetCtx.fillStyle = rgb(toneObj.bright, 0.24 + wetness * 0.32);
-      targetCtx.beginPath();
-      targetCtx.ellipse(bx + rPx * 0.06, by + rPx * 0.54, rPx * 0.48, rPx * 0.24, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-    }
-    targetCtx.fillStyle = rgb(toneObj.glint, 0.34 + wetness * 0.52);
-    targetCtx.beginPath();
-    targetCtx.ellipse(bx - rPx * 0.3, by - rPx * 0.28, Math.max(0.65, rPx * 0.32), Math.max(0.45, rPx * 0.18), -0.65, 0, Math.PI * 2);
-    targetCtx.fill();
-    targetCtx.restore();
+    tc.save(); tc.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness*0.14).toFixed(3) + ')';
+    tc.beginPath(); tc.ellipse(bx+rPx*0.14, by+rPx*0.32, rPx*0.98, rPx*0.92, 0, 0, Math.PI*2); tc.fill();
+    const g = tc.createRadialGradient(bx-rPx*0.28, by-rPx*0.3, rPx*0.08, bx, by+rPx*0.12, rPx*1.25);
+    g.addColorStop(0, rgb(mixRgb(toneObj.dried, toneObj.bright, wetness), 0.96));
+    g.addColorStop(0.58, rgb(mixRgb(toneObj.dried, toneObj.mid, Math.max(0.3, wetness)), 0.97));
+    g.addColorStop(1, rgb(toneObj.deep, 0.98)); tc.fillStyle = g;
+    tc.beginPath(); tc.ellipse(bx, by+rPx*0.1, rPx*0.95, rPx*1.1, 0, 0, Math.PI*2); tc.fill();
+    if (wetness > 0.1) { tc.fillStyle = rgb(toneObj.bright, 0.24+wetness*0.32); tc.beginPath(); tc.ellipse(bx+rPx*0.06, by+rPx*0.54, rPx*0.48, rPx*0.24, 0, 0, Math.PI*2); tc.fill(); }
+    tc.fillStyle = rgb(toneObj.glint, 0.34+wetness*0.52); tc.beginPath(); tc.ellipse(bx-rPx*0.3, by-rPx*0.28, Math.max(0.65,rPx*0.32), Math.max(0.45,rPx*0.18), -0.65, 0, Math.PI*2); tc.fill();
+    tc.restore();
   }
 
-  function drawCrossingMerge(targetCtx, cr, fillStyle, alpha, scale, w, h, minDim) {
-    const cx = cr.x * w, cy = cr.y * h;
-    const r = cr.r * minDim * scale;
-    targetCtx.save();
-    targetCtx.globalAlpha = alpha;
-    targetCtx.fillStyle = fillStyle;
-    targetCtx.translate(cx, cy);
-    targetCtx.rotate(cr.midA);
-    targetCtx.beginPath();
-    targetCtx.ellipse(0, 0, r * 0.95, r * 0.68, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-    targetCtx.restore();
+  function drawCrossingMerge(tc, cr, fillStyle, alpha, scale, w, h, minDim) {
+    tc.save(); tc.globalAlpha = alpha; tc.fillStyle = fillStyle;
+    tc.translate(cr.x*w, cr.y*h); tc.rotate(cr.midA);
+    tc.beginPath(); tc.ellipse(0, 0, cr.r*minDim*scale*0.95, cr.r*minDim*scale*0.68, 0, 0, Math.PI*2); tc.fill(); tc.restore();
   }
 
-  // PLANE 1: Bruise + bevel rim + dermis lip (ALWAYS beneath ALL crimson walls!)
-  function drawRimPlane(targetCtx, cut, geom, wetness) {
-    const toneObj = TONES[cut.tone] || TONES.arterial;
-    const midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
-    const surf = SKIN_COLORS[settings.skinColor];
+  function drawRimPlane(tc, cut, geom, wetness) {
+    const toneObj = TONES[cut.tone] || TONES.arterial, midCol = mixRgb(toneObj.dried, toneObj.mid, wetness), surf = SKIN_COLORS[settings.skinColor];
     const { count, pxPts, normals, wts, maxHW } = geom;
-
-    targetCtx.save();
-    targetCtx.globalAlpha = 0.22 * cut.alpha;
-    targetCtx.fillStyle = rgb(toneObj.bruise);
-    traceGash(targetCtx, geom, 1.85, 0, 0, false);
-    targetCtx.fill();
-
-    targetCtx.globalAlpha = (0.24 + wetness * 0.12) * cut.alpha;
-    targetCtx.fillStyle = rgb(midCol);
-    traceGash(targetCtx, geom, 1.32, 0, 0.5 * dpr, true);
-    targetCtx.fill();
-
-    // Pale raised bevel rim strictly on Plane 1 so it NEVER crosses over any existing dark cut!
-    targetCtx.strokeStyle = surf.rimLight;
-    targetCtx.lineWidth = Math.max(1 * dpr, maxHW * 0.2);
-    targetCtx.lineCap = 'round';
-    targetCtx.globalAlpha = (1 - displayDarkness / 150) * 0.8;
-    targetCtx.beginPath();
+    tc.save(); tc.globalAlpha = 0.22 * cut.alpha; tc.fillStyle = rgb(toneObj.bruise);
+    traceGash(tc, geom, 1.85, 0, 0, false); tc.fill();
+    tc.globalAlpha = (0.24 + wetness*0.12) * cut.alpha; tc.fillStyle = rgb(midCol);
+    traceGash(tc, geom, 1.32, 0, 0.5*dpr, true); tc.fill();
+    tc.strokeStyle = surf.rimLight; tc.lineWidth = Math.max(1*dpr, maxHW*0.2); tc.lineCap = 'round';
+    tc.globalAlpha = (1 - displayDarkness/150) * 0.8; tc.beginPath();
     for (let i = 1; i < count - 1; i++) {
-      const hw = maxHW * wts[i] * 1.12;
-      const x = pxPts[i].x + normals[i].x * hw + 0.6 * dpr;
-      const y = pxPts[i].y + normals[i].y * hw + 1.0 * dpr;
-      if (i === 1) targetCtx.moveTo(x, y); else targetCtx.lineTo(x, y);
+      const hw = maxHW*wts[i]*1.12;
+      if (i === 1) tc.moveTo(pxPts[i].x + normals[i].x*hw + 0.6*dpr, pxPts[i].y + normals[i].y*hw + dpr);
+      else tc.lineTo(pxPts[i].x + normals[i].x*hw + 0.6*dpr, pxPts[i].y + normals[i].y*hw + dpr);
     }
-    targetCtx.stroke();
-
-    // Exposed pale inner dermis moved cleanly to Plane 1 too!
+    tc.stroke();
     if (cut.tone !== 'sumi' && displayDarkness < 72) {
-      targetCtx.globalAlpha = 0.62 * cut.alpha;
-      targetCtx.fillStyle = rgb(surf.dermis);
-      traceGash(targetCtx, geom, 1.04, 0, 0, true);
-      targetCtx.fill();
+      tc.globalAlpha = 0.62 * cut.alpha; tc.fillStyle = rgb(surf.dermis); traceGash(tc, geom, 1.04, 0, 0, true); tc.fill();
     }
-    targetCtx.restore();
+    tc.restore();
   }
 
-  // PLANE 2: Unified crimson cavity wall + widened X-crossings
-  function drawCleftPlane(targetCtx, cut, geom, wetness, w, h) {
+  function drawCleftPlane(tc, cut, geom, wetness, w, h) {
     const toneObj = TONES[cut.tone] || TONES.arterial;
-    const wetCol = mixRgb(toneObj.dried, toneObj.fresh, wetness);
-    const midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
-    const { minDim, eased } = geom;
-
-    targetCtx.save();
-    targetCtx.globalAlpha = 0.96 * cut.alpha;
-    targetCtx.fillStyle = rgb(wetCol);
-    traceGash(targetCtx, geom, 0.94, 0, 0, true);
-    targetCtx.fill();
-
-    targetCtx.globalAlpha = 0.85 * cut.alpha;
-    targetCtx.fillStyle = rgb(midCol);
-    traceGash(targetCtx, geom, 0.72, -0.45 * dpr, -0.45 * dpr, true);
-    targetCtx.fill();
-
+    const wetCol = mixRgb(toneObj.dried, toneObj.fresh, wetness), midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
+    tc.save(); tc.globalAlpha = 0.96 * cut.alpha; tc.fillStyle = rgb(wetCol); traceGash(tc, geom, 0.94, 0, 0, true); tc.fill();
+    tc.globalAlpha = 0.85 * cut.alpha; tc.fillStyle = rgb(midCol); traceGash(tc, geom, 0.72, -0.45*dpr, -0.45*dpr, true); tc.fill();
     for (let c = 0; c < cut.crossings.length; c++) {
-      const cr = cut.crossings[c];
-      if (eased < cr.t) continue;
-      const rev = clamp((eased - cr.t) * 5, 0, 1);
-      drawCrossingMerge(targetCtx, cr, rgb(wetCol), 0.95 * rev, 0.85 * rev, w, h, minDim);
+      const cr = cut.crossings[c]; if (geom.eased < cr.t) continue;
+      const rev = clamp((geom.eased - cr.t)*5, 0, 1); drawCrossingMerge(tc, cr, rgb(wetCol), 0.95*rev, 0.85*rev, w, h, geom.minDim);
     }
-    targetCtx.restore();
+    tc.restore();
   }
 
-  // PLANE 3: Unified dark deep interior seam + deep X-pits
-  function drawCorePlane(targetCtx, cut, geom, wetness, w, h) {
-    const toneObj = TONES[cut.tone] || TONES.arterial;
-    const { count, pxPts, normals, wts, maxHW, minDim, p, eased } = geom;
-
-    targetCtx.save();
-    targetCtx.globalAlpha = 0.95 * cut.alpha;
-    targetCtx.fillStyle = rgb(toneObj.deep);
-    traceGash(targetCtx, geom, 0.42, 0, 0, false);
-    targetCtx.fill();
-
-    targetCtx.strokeStyle = 'rgba(5, 1, 2, 0.9)';
-    targetCtx.lineWidth = Math.max(0.75 * dpr, maxHW * 0.085);
-    targetCtx.lineCap = 'round';
-    targetCtx.beginPath();
-    for (let i = 0; i < count; i++) {
-      if (i === 0) targetCtx.moveTo(pxPts[i].x, pxPts[i].y);
-      else targetCtx.lineTo(pxPts[i].x, pxPts[i].y);
-    }
-    targetCtx.stroke();
-
+  function drawCorePlane(tc, cut, geom, wetness, w, h) {
+    const toneObj = TONES[cut.tone] || TONES.arterial, { count, pxPts, normals, wts, maxHW, minDim, p, eased } = geom;
+    tc.save(); tc.globalAlpha = 0.95 * cut.alpha; tc.fillStyle = rgb(toneObj.deep); traceGash(tc, geom, 0.42, 0, 0, false); tc.fill();
+    tc.strokeStyle = 'rgba(5,1,2,0.9)'; tc.lineWidth = Math.max(0.75*dpr, maxHW*0.085); tc.lineCap = 'round'; tc.beginPath();
+    for (let i = 0; i < count; i++) { if (i === 0) tc.moveTo(pxPts[i].x, pxPts[i].y); else tc.lineTo(pxPts[i].x, pxPts[i].y); }
+    tc.stroke();
     for (let c = 0; c < cut.crossings.length; c++) {
-      const cr = cut.crossings[c];
-      if (eased < cr.t) continue;
-      const rev = clamp((eased - cr.t) * 5, 0, 1);
-      drawCrossingMerge(targetCtx, cr, rgb(toneObj.deep), 0.94 * rev, 0.54 * rev, w, h, minDim);
+      const cr = cut.crossings[c]; if (eased < cr.t) continue;
+      const rev = clamp((eased - cr.t)*5, 0, 1); drawCrossingMerge(tc, cr, rgb(toneObj.deep), 0.94*rev, 0.54*rev, w, h, minDim);
     }
-
     if (wetness > 0.08 && count > 4) {
-      targetCtx.strokeStyle = rgb(toneObj.glint, 0.14 + wetness * 0.54);
-      targetCtx.lineWidth = Math.max(0.7 * dpr, maxHW * 0.12);
-      targetCtx.lineCap = 'round';
-      targetCtx.beginPath();
-      const sI = Math.floor(count * 0.14);
-      const eI = Math.max(sI + 1, Math.floor(count * 0.84));
+      tc.strokeStyle = rgb(toneObj.glint, 0.14 + wetness*0.54); tc.lineWidth = Math.max(0.7*dpr, maxHW*0.12); tc.lineCap = 'round'; tc.beginPath();
+      const sI = Math.floor(count*0.14), eI = Math.max(sI+1, Math.floor(count*0.84));
       for (let i = sI; i <= eI; i++) {
-        const hw = maxHW * wts[i] * 0.64;
-        const x = pxPts[i].x + normals[i].x * hw;
-        const y = pxPts[i].y + normals[i].y * hw;
-        if (i === sI) targetCtx.moveTo(x, y); else targetCtx.lineTo(x, y);
+        const hw = maxHW*wts[i]*0.64;
+        if (i === sI) tc.moveTo(pxPts[i].x+normals[i].x*hw, pxPts[i].y+normals[i].y*hw); else tc.lineTo(pxPts[i].x+normals[i].x*hw, pxPts[i].y+normals[i].y*hw);
       }
-      targetCtx.stroke();
+      tc.stroke();
     }
-
     if (p < 0.88 && count >= 3 && !closing) {
-      const tip = pxPts[count - 1];
-      const glowR = Math.max(8 * dpr, maxHW * 1.85);
-      const g = targetCtx.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, glowR);
-      g.addColorStop(0, 'rgba(255,240,234,0.88)');
-      g.addColorStop(0.32, 'rgba(220,48,56,0.42)');
-      g.addColorStop(1, 'rgba(140,12,20,0)');
-      targetCtx.globalAlpha = 1 - p * 0.65;
-      targetCtx.fillStyle = g;
-      targetCtx.beginPath();
-      targetCtx.arc(tip.x, tip.y, glowR, 0, Math.PI * 2);
-      targetCtx.fill();
+      const tip = pxPts[count-1], glowR = Math.max(8*dpr, maxHW*1.85);
+      const g = tc.createRadialGradient(tip.x, tip.y, 0, tip.x, tip.y, glowR);
+      g.addColorStop(0, 'rgba(255,240,234,0.88)'); g.addColorStop(0.32, 'rgba(220,48,56,0.42)'); g.addColorStop(1, 'rgba(140,12,20,0)');
+      tc.globalAlpha = 1 - p*0.65; tc.fillStyle = g; tc.beginPath(); tc.arc(tip.x, tip.y, glowR, 0, Math.PI*2); tc.fill();
     }
-    targetCtx.restore();
+    tc.restore();
   }
 
-  // PLANE 4: Sprays + spaced 3D optical resting beads
-  function drawFluidPlane(targetCtx, cut, geom, wetness, w, h) {
-    const toneObj = TONES[cut.tone] || TONES.arterial;
-    const { minDim, eased } = geom;
-
+  function drawFluidPlane(tc, cut, geom, wetness, w, h) {
+    const toneObj = TONES[cut.tone] || TONES.arterial, { minDim, eased } = geom;
     for (let i = 0; i < cut.sprayDrops.length; i++) {
-      const dr = cut.sprayDrops[i];
-      if (eased < dr.t) continue;
-      const rev = clamp((eased - dr.t) * 6, 0, 1);
-      targetCtx.save();
-      targetCtx.translate(dr.x * w, dr.y * h);
-      targetCtx.rotate(dr.angle);
-      targetCtx.globalAlpha = dr.alpha * rev;
-      targetCtx.fillStyle = rgb(mixRgb(toneObj.dried, i % 3 === 0 ? toneObj.fresh : toneObj.mid, wetness));
-      targetCtx.beginPath();
-      targetCtx.ellipse(0, 0, dr.rx * minDim * rev, dr.ry * minDim * rev, 0, 0, Math.PI * 2);
-      targetCtx.fill();
-      targetCtx.restore();
+      const dr = cut.sprayDrops[i]; if (eased < dr.t) continue; const rev = clamp((eased - dr.t)*6, 0, 1);
+      tc.save(); tc.translate(dr.x*w, dr.y*h); tc.rotate(dr.angle); tc.globalAlpha = dr.alpha*rev;
+      tc.fillStyle = rgb(mixRgb(toneObj.dried, i%3===0 ? toneObj.fresh : toneObj.mid, wetness));
+      tc.beginPath(); tc.ellipse(0, 0, dr.rx*minDim*rev, dr.ry*minDim*rev, 0, 0, Math.PI*2); tc.fill(); tc.restore();
     }
-
     for (let i = 0; i < cut.bleedNodes.length; i++) {
-      const bn = cut.bleedNodes[i];
-      if (bn.r < 0.0008 || (closing && eased < bn.t)) continue;
-      renderOpticalBead(targetCtx, toneObj, bn.x * w, bn.y * h, bn.r * minDim, wetness);
+      const bn = cut.bleedNodes[i]; if (bn.r < 0.0008 || (closing && eased < bn.t)) continue;
+      renderOpticalBead(tc, toneObj, bn.x*w, bn.y*h, bn.r*minDim, wetness);
     }
   }
 
-  function renderBatchedTrail(targetCtx, toneObj, trail, headPt, wetness, w, h) {
+  function renderBatchedTrail(tc, toneObj, trail, headPt, headR, wetness, w, h) {
     if (trail.length === 0) return;
-    const minDim = Math.min(w, h);
-    const bodyCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
-    const avgR = trail[Math.floor(trail.length * 0.5)].r || 0.003;
-    const baseW = Math.max(1.4 * dpr, avgR * 1.9 * minDim);
-
-    targetCtx.save();
-    targetCtx.lineCap = 'round';
-    targetCtx.lineJoin = 'round';
-
-    targetCtx.strokeStyle = rgb(bodyCol, 0.92);
-    targetCtx.lineWidth = baseW;
-    targetCtx.beginPath();
-    targetCtx.moveTo(trail[0].x * w, trail[0].y * h);
-    for (let i = 1; i < trail.length; i++) targetCtx.lineTo(trail[i].x * w, trail[i].y * h);
-    if (headPt) targetCtx.lineTo(headPt.x * w, headPt.y * h);
-    targetCtx.stroke();
-
-    const specOff = baseW * 0.22;
-    targetCtx.strokeStyle = rgb(toneObj.glint, 0.22 + wetness * 0.34);
-    targetCtx.lineWidth = Math.max(0.6 * dpr, baseW * 0.24);
-    targetCtx.beginPath();
-    targetCtx.moveTo(trail[0].x * w - specOff, trail[0].y * h);
-    for (let i = 1; i < trail.length; i++) targetCtx.lineTo(trail[i].x * w - specOff, trail[i].y * h);
-    if (headPt) targetCtx.lineTo(headPt.x * w - specOff, headPt.y * h);
-    targetCtx.stroke();
-    targetCtx.restore();
+    const minDim = Math.min(w, h), bodyCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
+    const baseW = Math.max(1.4*dpr, (trail[Math.floor(trail.length*0.5)].r || headR || 0.003)*1.9*minDim);
+    tc.save(); tc.lineCap = 'round'; tc.lineJoin = 'round';
+    tc.strokeStyle = rgb(bodyCol, 0.92); tc.lineWidth = baseW; tc.beginPath(); tc.moveTo(trail[0].x*w, trail[0].y*h);
+    for (let i = 1; i < trail.length; i++) tc.lineTo(trail[i].x*w, trail[i].y*h);
+    if (headPt) tc.lineTo(headPt.x*w, headPt.y*h); tc.stroke();
+    const specOff = baseW*0.22; tc.strokeStyle = rgb(toneObj.glint, 0.22+wetness*0.34); tc.lineWidth = Math.max(0.6*dpr, baseW*0.24);
+    tc.beginPath(); tc.moveTo(trail[0].x*w-specOff, trail[0].y*h);
+    for (let i = 1; i < trail.length; i++) tc.lineTo(trail[i].x*w-specOff, trail[i].y*h);
+    if (headPt) tc.lineTo(headPt.x*w-specOff, headPt.y*h); tc.stroke(); tc.restore();
   }
 
-  function renderConnectedDropHead(targetCtx, toneObj, hx, hy, rPx) {
-    targetCtx.save();
-    targetCtx.fillStyle = 'rgba(18,2,4,0.42)';
-    targetCtx.beginPath();
-    targetCtx.ellipse(hx + rPx * 0.12, hy + rPx * 0.26, rPx * 1.1, rPx * 1.2, 0, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    const grad = targetCtx.createRadialGradient(hx - rPx * 0.28, hy - rPx * 0.16, rPx * 0.1, hx, hy + rPx * 0.1, rPx * 1.45);
-    grad.addColorStop(0, rgb(toneObj.bright, 0.98));
-    grad.addColorStop(0.56, rgb(toneObj.fresh, 0.98));
-    grad.addColorStop(1, rgb(toneObj.deep, 0.98));
-    targetCtx.fillStyle = grad;
-    targetCtx.beginPath();
-    targetCtx.moveTo(hx - rPx * 0.72, hy - rPx * 1.2);
-    targetCtx.quadraticCurveTo(hx - rPx * 1.26, hy + rPx * 0.2, hx, hy + rPx * 1.16);
-    targetCtx.quadraticCurveTo(hx + rPx * 1.26, hy + rPx * 0.2, hx + rPx * 0.72, hy - rPx * 1.2);
-    targetCtx.closePath();
-    targetCtx.fill();
-
-    targetCtx.fillStyle = rgb(toneObj.glint, 0.85);
-    targetCtx.beginPath();
-    targetCtx.ellipse(hx - rPx * 0.34, hy - rPx * 0.18, Math.max(0.65, rPx * 0.32), Math.max(0.45, rPx * 0.22), -0.55, 0, Math.PI * 2);
-    targetCtx.fill();
-    targetCtx.restore();
+  function renderConnectedDropHead(tc, toneObj, hx, hy, rPx) {
+    tc.save(); tc.fillStyle = 'rgba(18,2,4,0.42)';
+    tc.beginPath(); tc.ellipse(hx+rPx*0.12, hy+rPx*0.26, rPx*1.1, rPx*1.2, 0, 0, Math.PI*2); tc.fill();
+    const grad = tc.createRadialGradient(hx-rPx*0.28, hy-rPx*0.16, rPx*0.1, hx, hy+rPx*0.1, rPx*1.45);
+    grad.addColorStop(0, rgb(toneObj.bright, 0.98)); grad.addColorStop(0.56, rgb(toneObj.fresh, 0.98)); grad.addColorStop(1, rgb(toneObj.deep, 0.98));
+    tc.fillStyle = grad; tc.beginPath(); tc.moveTo(hx-rPx*0.72, hy-rPx*1.2);
+    tc.quadraticCurveTo(hx-rPx*1.26, hy+rPx*0.2, hx, hy+rPx*1.16);
+    tc.quadraticCurveTo(hx+rPx*1.26, hy+rPx*0.2, hx+rPx*0.72, hy-rPx*1.2); tc.closePath(); tc.fill();
+    tc.fillStyle = rgb(toneObj.glint, 0.85); tc.beginPath(); tc.ellipse(hx-rPx*0.34, hy-rPx*0.18, Math.max(0.65,rPx*0.32), Math.max(0.45,rPx*0.22), -0.55, 0, Math.PI*2); tc.fill();
+    tc.restore();
   }
 
   function bakeDrip(drip) {
     const parent = slashHistory.find((s) => s.id === drip.slashId);
-    if (parent && parent.completedDrips.length < 18) {
-      parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
-    }
-    const toneObj = TONES[drip.tone] || TONES.arterial;
-    const w = dripCanvas.width, h = dripCanvas.height;
-    renderBatchedTrail(dripCtx, toneObj, drip.trail, null, 0.32, w, h);
+    if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
+    const toneObj = TONES[drip.tone] || TONES.arterial, w = dripCanvas.width, h = dripCanvas.height;
+    renderBatchedTrail(dripCtx, toneObj, drip.trail, null, drip.r, 0.32, w, h);
     const last = drip.trail[drip.trail.length - 1];
-    if (last && last.y < 0.98) {
-      renderOpticalBead(dripCtx, toneObj, last.x * w, last.y * h, drip.r * 1.1 * Math.min(w, h), 0.34);
-    }
+    if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, drip.r*1.1*Math.min(w,h), 0.34);
   }
-
   function bakeCut(cut) {
-    const w = rimCanvas.width, h = rimCanvas.height;
-    const geom = sliceGeom(cut, 1, 1, w, h);
-    if (!geom) return;
-    drawRimPlane(rimCtx, cut, geom, 0.28);
-    drawCleftPlane(cleftCtx, cut, geom, 0.28, w, h);
-    drawCorePlane(coreCtx, cut, geom, 0.28, w, h);
-    drawFluidPlane(dripCtx, cut, geom, 0.28, w, h);
+    const w = rimCanvas.width, h = rimCanvas.height, geom = sliceGeom(cut, 1, 1, w, h); if (!geom) return;
+    drawRimPlane(rimCtx, cut, geom, 0.28); drawCleftPlane(cleftCtx, cut, geom, 0.28, w, h);
+    drawCorePlane(coreCtx, cut, geom, 0.28, w, h); drawFluidPlane(dripCtx, cut, geom, 0.28, w, h);
     cut.baked = true;
   }
-
   function clearPlanes() {
     const w = rimCanvas.width, h = rimCanvas.height;
-    rimCtx.clearRect(0, 0, w, h);
-    cleftCtx.clearRect(0, 0, w, h);
-    coreCtx.clearRect(0, 0, w, h);
-    dripCtx.clearRect(0, 0, w, h);
+    rimCtx.clearRect(0,0,w,h); cleftCtx.clearRect(0,0,w,h); coreCtx.clearRect(0,0,w,h); dripCtx.clearRect(0,0,w,h);
   }
-
   function rebuildAllPlanes() {
     if (rimCanvas.width === 0 || rimCanvas.height === 0) return;
     clearPlanes();
-    const w = rimCanvas.width, h = rimCanvas.height;
-    const minDim = Math.min(w, h);
+    const w = rimCanvas.width, h = rimCanvas.height, minDim = Math.min(w, h);
     for (let i = 0; i < slashHistory.length; i++) {
-      const s = slashHistory[i];
-      if (s.baked) {
-        const geom = sliceGeom(s, 1, 1, w, h);
-        if (geom) {
-          drawRimPlane(rimCtx, s, geom, 0.28);
-          drawCleftPlane(cleftCtx, s, geom, 0.28, w, h);
-          drawCorePlane(coreCtx, s, geom, 0.28, w, h);
-          drawFluidPlane(dripCtx, s, geom, 0.28, w, h);
-        }
+      const s = slashHistory[i], geom = sliceGeom(s, 1, 1, w, h);
+      if (s.baked && geom) {
+        drawRimPlane(rimCtx, s, geom, 0.28); drawCleftPlane(cleftCtx, s, geom, 0.28, w, h); drawCorePlane(coreCtx, s, geom, 0.28, w, h);
+        dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.globalAlpha = 1;
+        traceGash(dripCtx, geom, 0.96, 0, 0, true); dripCtx.fill(); dripCtx.restore();
+        drawFluidPlane(dripCtx, s, geom, 0.28, w, h);
       }
       if (s.completedDrips) {
         const toneObj = TONES[s.tone] || TONES.arterial;
         for (let d = 0; d < s.completedDrips.length; d++) {
           const item = s.completedDrips[d];
-          renderBatchedTrail(dripCtx, toneObj, item.trail, null, 0.32, w, h);
+          renderBatchedTrail(dripCtx, toneObj, item.trail, null, item.endR, 0.32, w, h);
           const last = item.trail[item.trail.length - 1];
-          if (last && last.y < 0.98) {
-            renderOpticalBead(dripCtx, toneObj, last.x * w, last.y * h, item.endR * 1.1 * minDim, 0.34);
-          }
+          if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, item.endR*1.1*minDim, 0.34);
         }
       }
     }
   }
-
   function hasClearance(list, x, y, minDist) {
-    for (let i = 0; i < list.length; i++) {
-      if (Math.hypot(list[i].x - x, list[i].y - y) < minDist) return false;
-    }
+    for (let i = 0; i < list.length; i++) if (Math.hypot(list[i].x - x, list[i].y - y) < minDist) return false;
     return true;
   }
-
-  function buildCutData(normPoints, style, speedFactor) {
-    const n = normPoints.length;
-    const depth = settings.depthScale;
-    const bias = 0.28 + Math.random() * 0.18;
+  function analyzeCutSlope(pts) {
+    const pS = pts[0], pE = pts[pts.length-1], dy = Math.abs(pE.y - pS.y), dx = Math.abs(pE.x - pS.x);
+    let lowestPt = pts[0], lowestIdx = 0;
+    for (let i = 1; i < pts.length; i++) if (pts[i].y > lowestPt.y) { lowestPt = pts[i]; lowestIdx = i; }
+    return { steepness: dy / (Math.hypot(dx, dy) + 1e-6), slopeDir: pE.y >= pS.y ? 1 : -1, lowestPt, lowestIdx };
+  }
+  function buildCutData(normPoints, style, speedFactor, widthMul) {
+    const n = normPoints.length, depth = settings.depthScale * (widthMul || 1), bias = 0.28 + Math.random()*0.18;
     const taperExp = style === 'scalpel' ? 1.55 : style === 'cleave' ? 1.05 : 1.24;
-    const wobFreq = 11 + Math.random() * 11;
-    const wobPhase = Math.random() * Math.PI * 2;
-
-    const widths = [];
-    const ragged = [];
-    let lenSum = 0;
+    const wobFreq = 11 + Math.random()*11, wobPhase = Math.random()*Math.PI*2;
+    const widths = [], ragged = []; let lenSum = 0;
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i - 1].x, normPoints[i].y - normPoints[i - 1].y);
-      const s = clamp(t < bias ? t / bias : (1 - t) / (1 - bias), 0, 1);
-      const env = Math.sin(t * Math.PI);
-      widths.push(Math.max(0.015, Math.pow(Math.sin((s * Math.PI) / 2), taperExp) * (1 + Math.sin(t * wobFreq + wobPhase) * 0.1 * env)));
-      ragged.push((Math.random() - 0.5) * 0.26 * env);
+      const t = i / (n - 1); if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i-1].x, normPoints[i].y - normPoints[i-1].y);
+      const s = clamp(t < bias ? t/bias : (1-t)/(1-bias), 0, 1), env = Math.sin(t*Math.PI);
+      widths.push(Math.max(0.015, Math.pow(Math.sin(s*Math.PI/2), taperExp) * (1 + Math.sin(t*wobFreq+wobPhase)*0.1*env)));
+      ragged.push((Math.random()-0.5)*0.26*env);
     }
-
-    let baseW = 0.024 + Math.random() * 0.009;
-    if (style === 'scalpel') baseW = 0.0095 + Math.random() * 0.004;
-    else if (style === 'cleave') baseW = 0.038 + Math.random() * 0.015;
-    else if (style === 'claw') baseW = 0.017 + Math.random() * 0.007;
-    baseW *= depth * clamp(1.16 - speedFactor * 0.22, 0.78, 1.3);
-
-    const bbox = calcBBox(normPoints, baseW * 1.8);
-    const crossings = findCrossings(normPoints, baseW, bbox);
-
-    const flowCfg = FLOW_CONFIG[settings.bloodFlow];
-    const sprayDrops = [];
+    let baseW = style === 'scalpel' ? 0.0095+Math.random()*0.004 : style === 'cleave' ? 0.038+Math.random()*0.015 : style === 'claw' ? 0.017+Math.random()*0.007 : 0.024+Math.random()*0.009;
+    baseW *= depth * clamp(1.16 - speedFactor*0.22, 0.78, 1.3);
+    const bbox = calcBBox(normPoints, baseW*1.8), crossings = findCrossings(normPoints, baseW, bbox), slope = analyzeCutSlope(normPoints);
+    const flowCfg = FLOW_CONFIG[settings.bloodFlow], sprayDrops = [];
     if (settings.velocitySpray && flowCfg.sprayMul > 0) {
       const targetS = Math.round((style === 'cleave' ? 12 : style === 'scalpel' ? 4 : 8) * flowCfg.sprayMul);
-      for (let attempt = 0; attempt < targetS * 3 && sprayDrops.length < targetS; attempt++) {
-        const idx = 2 + Math.floor(Math.random() * Math.max(1, n - 4));
-        const p = normPoints[idx];
-        const prev = normPoints[Math.max(0, idx - 1)];
-        const next = normPoints[Math.min(n - 1, idx + 1)];
-        const tx = next.x - prev.x, ty = next.y - prev.y;
-        const ln = Math.hypot(tx, ty) || 1;
-        const nx = -ty / ln, ny = tx / ln;
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const fwd = (Math.random() - 0.15) * 0.08 * clamp(speedFactor, 0.6, 1.5);
-        const lat = side * (0.012 + Math.random() * 0.06);
-        const sx = p.x + (tx / ln) * fwd + nx * lat;
-        const sy = p.y + (ty / ln) * fwd + ny * lat;
-        if (!hasClearance(sprayDrops, sx, sy, 0.018)) continue;
-        sprayDrops.push({
-          t: idx / (n - 1), x: sx, y: sy,
-          angle: Math.atan2(ty * 0.65 + ny * side, tx * 0.65 + nx * side),
-          rx: (0.0022 + Math.random() * 0.005) * (1.2 + Math.random() * 0.7) * Math.sqrt(depth),
-          ry: (0.0017 + Math.random() * 0.0036) * Math.sqrt(depth),
-          alpha: 0.62 + Math.random() * 0.34
-        });
+      for (let a = 0; a < targetS*3 && sprayDrops.length < targetS; a++) {
+        const idx = 2 + Math.floor(Math.random()*Math.max(1, n-4)), p = normPoints[idx];
+        const prev = normPoints[Math.max(0,idx-1)], next = normPoints[Math.min(n-1,idx+1)];
+        const tx = next.x - prev.x, ty = next.y - prev.y, ln = Math.hypot(tx, ty) || 1, side = Math.random()<0.5 ? -1 : 1;
+        const sx = p.x + (tx/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (-ty/ln)*side*(0.012+Math.random()*0.056);
+        const sy = p.y + (ty/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (tx/ln)*side*(0.012+Math.random()*0.056);
+        if (sx < 0.01 || sx > 0.99 || sy < 0.01 || sy > 0.99 || !hasClearance(sprayDrops, sx, sy, 0.02)) continue;
+        sprayDrops.push({ t: idx/(n-1), x: sx, y: sy, angle: Math.atan2(ty*0.65+(tx/ln)*side, tx*0.65+(-ty/ln)*side), rx: (0.0022+Math.random()*0.005)*(1.2+Math.random()*0.7)*Math.sqrt(depth), ry: (0.0017+Math.random()*0.0036)*Math.sqrt(depth), alpha: 0.62+Math.random()*0.34 });
       }
     }
-
-    // Stratified & clearance-checked beads so drops NEVER stack on top of each other!
     const bleedNodes = [];
     if (flowCfg.beads > 0) {
       const bCount = Math.round(flowCfg.beads * (style === 'cleave' ? 1.3 : style === 'scalpel' ? 0.65 : 1));
-      const spanMin = 0.12, spanMax = 0.88;
-      const slotSize = (spanMax - spanMin) / Math.max(1, bCount);
-      for (let i = 0; i < bCount; i++) {
-        const t = spanMin + slotSize * (i + 0.18 + Math.random() * 0.64);
-        const idx = clamp(Math.floor(t * (n - 1)), 1, n - 2);
-        const p = normPoints[idx];
-        const prev = normPoints[idx - 1], next = normPoints[idx + 1];
-        const tx = next.x - prev.x, ty = next.y - prev.y;
-        const ln = Math.hypot(tx, ty) || 1;
-        let nx = -ty / ln, ny = tx / ln;
-        if (ny < 0) { nx = -nx; ny = -ny; }
-        const maxR = (0.004 + Math.random() * 0.0062) * (style === 'cleave' ? 1.25 : style === 'scalpel' ? 0.65 : 1) * Math.sqrt(depth);
-        const bx = p.x + nx * baseW * widths[idx] * 0.28;
-        const by = p.y + ny * baseW * widths[idx] * 0.28;
-        if (!hasClearance(bleedNodes, bx, by, Math.max(0.036, maxR * 4.2))) continue;
-        bleedNodes.push({
-          t, x: bx, y: by, r: 0, maxR,
-          growDelay: 0.06 + Math.random() * 0.36,
-          growRate: (0.7 + Math.random() * 0.45) * flowCfg.speed,
-          willDrip: Math.random() < flowCfg.dripChance,
-          dripped: false
-        });
+      if (slope.steepness >= 0.48) {
+        const ti = clamp(slope.lowestIdx, 0, n-1), tp = normPoints[ti];
+        bleedNodes.push({ t: ti/(n-1), x: tp.x, y: clamp(tp.y,0.02,0.97), r:0, maxR: clamp((0.0072+Math.random()*0.005)*Math.sqrt(depth),0.005,0.014), growDelay: 0.25+Math.random()*0.35, growRate:0.68, willDrip: Math.random()<Math.min(0.95,flowCfg.dripChance+0.25), slideInside:false, dripped:false });
+        const midCount = Math.max(1, bCount-1);
+        for (let i = 0; i < midCount; i++) {
+          const idx = clamp(Math.floor((0.18+(i+0.3)/midCount*0.64)*(n-1)), 1, n-2), p = normPoints[idx];
+          if (!hasClearance(bleedNodes, p.x, p.y, 0.04)) continue;
+          bleedNodes.push({ t: idx/(n-1), x:p.x, y:p.y, r:0, maxR:(0.0038+Math.random()*0.0044)*Math.sqrt(depth), growDelay:0.14+Math.random()*0.4, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance*0.72, slideInside:true, pathIdx:idx, dripped:false });
+        }
+      } else {
+        const slot = 0.76 / Math.max(1, bCount);
+        for (let i = 0; i < bCount; i++) {
+          const t = 0.12 + slot*(i+0.18+Math.random()*0.64), idx = clamp(Math.floor(t*(n-1)), 1, n-2);
+          const p = normPoints[idx], prev = normPoints[idx-1], next = normPoints[idx+1];
+          const tx = next.x - prev.x, ty = next.y - prev.y, ln = Math.hypot(tx, ty) || 1;
+          let nx = -ty/ln, ny = tx/ln; if (ny < 0) { nx = -nx; ny = -ny; }
+          const maxR = (0.004+Math.random()*0.0062)*(style==='cleave'?1.25:style==='scalpel'?0.65:1)*Math.sqrt(depth);
+          const bx = p.x + nx*baseW*widths[idx]*0.28, by = p.y + ny*baseW*widths[idx]*0.28;
+          if (!hasClearance(bleedNodes, bx, by, Math.max(0.038, maxR*4.2))) continue;
+          bleedNodes.push({ t, x:bx, y:by, r:0, maxR, growDelay:0.12+Math.random()*0.45, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance, slideInside:false, dripped:false });
+        }
       }
       for (let c = 0; c < crossings.length; c++) {
-        const cr = crossings[c];
-        const bx = cr.x;
-        const by = cr.y + cr.r * 0.12;
-        if (!hasClearance(bleedNodes, bx, by, 0.03)) continue;
-        bleedNodes.push({
-          t: cr.t, x: bx, y: by, r: 0,
-          maxR: clamp(cr.r * 0.44, 0.0062, 0.013),
-          growDelay: 0.04, growRate: 1.15 * flowCfg.speed,
-          willDrip: Math.random() < Math.min(0.88, flowCfg.dripChance + 0.22),
-          dripped: false
-        });
+        const cr = crossings[c]; if (!hasClearance(bleedNodes, cr.x, cr.y, 0.03)) continue;
+        bleedNodes.push({ t:cr.t, x:cr.x, y:cr.y+cr.r*0.12, r:0, maxR:clamp(cr.r*0.44,0.0062,0.013), growDelay:0.1, growRate:0.78, willDrip:Math.random()<Math.min(0.9,flowCfg.dripChance+0.22), slideInside:false, dripped:false });
       }
     }
-
-    const baseDur = style === 'cleave' ? 0.15 : style === 'scalpel' ? 0.09 : 0.12;
     return {
-      id: nextSlashId++,
-      points: normPoints,
-      widths, ragged, baseW, bbox, crossings,
-      sprayDrops, bleedNodes, completedDrips: [],
-      tone: settings.tone,
-      style,
-      progress: 0, openProgress: 0,
-      duration: clamp(baseDur / settings.speed, 0.055, 0.42),
-      wetness: 1,
-      inkWeight: clamp((lenSum * 1.4 + baseW * 13) * (style === 'cleave' ? 1.25 : 1), 0.55, 2.0),
-      alpha: 0.96,
-      baked: false,
-      _geom: null, _gw: 0, _gh: 0
+      id: nextSlashId++, points: normPoints, widths, ragged, baseW, bbox, crossings, slope,
+      sprayDrops, bleedNodes, completedDrips: [], tone: settings.tone, style, progress: 0, openProgress: 0,
+      duration: style === 'cleave' ? 0.15 : style === 'scalpel' ? 0.09 : 0.12, wetness: 1,
+      inkWeight: clamp((lenSum*1.4 + baseW*13)*(style==='cleave'?1.25:1), 0.55, 2.0),
+      alpha: 0.96, baked: false, _geom: null, _gw: 0, _gh: 0
     };
   }
-
   function spawnDripFromNode(cut, node) {
-    const flowCfg = FLOW_CONFIG[settings.bloodFlow];
-    if (flowCfg.maxLen <= 0) return;
-
-    // Prevent two identical streams launching down the same X column!
-    for (let i = 0; i < activeDrips.length; i++) {
-      const ad = activeDrips[i];
-      if (Math.abs(ad.x - node.x) < 0.028 && Math.abs(ad.y - node.y) < 0.18) {
-        return; // Keep cleanly as a stationary glossy resting bead
-      }
-    }
-    for (let i = 0; i < recentDripLanes.length; i++) {
-      const rl = recentDripLanes[i];
-      if (Math.abs(rl.x - node.x) < 0.026 && Math.abs(rl.y - node.y) < 0.14) {
-        return;
-      }
-    }
-
-    if (activeDrips.length >= MAX_ACTIVE_DRIPS) {
-      bakeDrip(activeDrips.shift());
-    }
-    recentDripLanes.push({ x: node.x, y: node.y });
-    if (recentDripLanes.length > 18) recentDripLanes.shift();
-
-    const startR = Math.max(0.0024, node.maxR * 0.66);
+    const flowCfg = FLOW_CONFIG[settings.bloodFlow]; if (flowCfg.maxLen <= 0) return;
+    for (let i = 0; i < activeDrips.length; i++) if (Math.abs(activeDrips[i].x - node.x) < 0.028 && Math.abs(activeDrips[i].y - node.y) < 0.18) return;
+    for (let i = 0; i < recentDripLanes.length; i++) if (Math.abs(recentDripLanes[i].x - node.x) < 0.026 && Math.abs(recentDripLanes[i].y - node.y) < 0.14) return;
+    if (activeDrips.length >= MAX_ACTIVE_DRIPS) bakeDrip(activeDrips.shift());
+    recentDripLanes.push({ x: node.x, y: node.y }); if (recentDripLanes.length > 18) recentDripLanes.shift();
+    const startR = Math.max(0.0024, node.maxR*0.66);
     activeDrips.push({
-      slashId: cut.id,
-      tone: cut.tone,
-      x: node.x, y: node.y,
-      lastRecX: node.x, lastRecY: node.y,
-      vx: (Math.random() - 0.5) * 0.005,
-      vy: (0.022 + Math.random() * 0.024) * flowCfg.speed,
-      traveled: 0,
-      maxLen: flowCfg.maxLen * (0.35 + Math.random() * 0.72),
-      r: startR, startR,
-      phase: Math.random() * Math.PI * 2,
-      trail: [{ x: node.x, y: node.y, r: startR * 0.85 }]
+      slashId: cut.id, tone: cut.tone, x: node.x, y: node.y, lastRecX: node.x, lastRecY: node.y,
+      vx: (Math.random()-0.5)*0.003, vy: 0.015 + startR*1.85 + Math.random()*0.006,
+      traveled: 0, maxLen: flowCfg.maxLen*(0.35+Math.random()*0.7), r: startR, startR, phase: Math.random()*Math.PI*2,
+      guideCut: node.slideInside ? cut : null, guideIdx: node.slideInside ? node.pathIdx : 0,
+      trail: [{ x: node.x, y: node.y, r: startR*0.85 }]
     });
     if (Math.random() < 0.4) audio.drip();
   }
-
+  function findInterceptingCut(d) {
+    for (let i = slashHistory.length - 1; i >= Math.max(0, slashHistory.length - 20); i--) {
+      const c = slashHistory[i]; if (c.id === d.slashId || c.slope.steepness < 0.18) continue;
+      if (d.x < c.bbox.minX || d.x > c.bbox.maxX || d.y < c.bbox.minY || d.y > c.bbox.maxY) continue;
+      for (let k = 1; k < c.points.length - 2; k++) if (Math.hypot(c.points[k].x - d.x, c.points[k].y - d.y) < Math.max(0.012, c.baseW*0.6)) return { cut: c, idx: k };
+    }
+    return null;
+  }
   function commitCut(cut, playSound) {
-    while (activeSlashes.length >= MAX_ACTIVE_CUTS) {
-      bakeCut(activeSlashes.shift());
-    }
-    activeSlashes.push(cut);
-    slashHistory.push(cut);
+    while (activeSlashes.length >= MAX_ACTIVE_CUTS) bakeCut(activeSlashes.shift());
+    eraseOldBloodInsideCut(cut); activeSlashes.push(cut); slashHistory.push(cut);
     if (slashHistory.length > MAX_HISTORY) slashHistory.shift();
-
-    slashCount += 1;
-    inkEnergy += cut.inkWeight;
-    settings.lifetimeSlashes += 1;
-    saveSettings();
-
-    if (!hasInteracted) {
-      hasInteracted = true;
-      canvasHint.classList.add('is-hidden');
-    }
+    slashCount += 1; inkEnergy += cut.inkWeight; settings.lifetimeSlashes += 1; saveSettings();
+    if (!hasInteracted) { hasInteracted = true; canvasHint.classList.add('is-hidden'); }
     undoBtn.disabled = slashHistory.length === 0;
-    if (playSound) audio.slash(clamp(cut.inkWeight * 0.72, 0.45, 1.25), cut.style, cut.crossings.length > 0);
-
+    if (playSound) audio.slash(clamp(cut.inkWeight*0.72, 0.45, 1.25), cut.style, cut.crossings.length > 0);
     if (settings.darknessPace > 0 && !reachedComplete && getTargetDarkness() >= 100) {
-      reachedComplete = true;
-      completeBadge.classList.add('is-visible');
-      audio.bell(true);
-      haptic([24, 48, 30]);
-      showToast('Total darkness reached');
+      reachedComplete = true; completeBadge.classList.add('is-visible'); audio.bell(true); haptic([24,48,30]); showToast('Total darkness reached');
     }
   }
-
-  function spawnUserStroke(normPoints, speedFactor, isTap) {
-    const style = settings.brushStyle;
-    if (style === 'claw') {
-      const p0 = normPoints[0], pLast = normPoints[normPoints.length - 1];
-      const tx = pLast.x - p0.x, ty = pLast.y - p0.y;
-      const ln = Math.hypot(tx, ty) || 1;
-      const nx = -ty / ln, ny = tx / ln;
-      const gap = 0.048 * Math.sqrt(settings.depthScale);
-      [-1, 0, 1].forEach((offset, idx) => {
-        const shifted = normPoints.map((pt) => ({ x: pt.x + nx * offset * gap, y: pt.y + ny * offset * gap }));
-        const go = () => commitCut(buildCutData(shifted, 'claw', speedFactor), idx === 0);
-        if (idx === 0) go(); else pendingQueue.push({ delay: idx * 0.036, fn: go });
-      });
-      shakeMag = Math.max(shakeMag, 3.0);
-      haptic([12, 22, 16]);
-      return;
-    }
-    const cut = buildCutData(normPoints, style, speedFactor);
-    if (!isTap) cut.duration = Math.min(cut.duration, 0.09);
-    commitCut(cut, true);
-    if (style === 'cleave') shakeMag = Math.max(shakeMag, 4.2);
-    else if (cut.crossings.length > 0) shakeMag = Math.max(shakeMag, 2.0);
-    haptic(style === 'cleave' ? [18, 18, 12] : style === 'scalpel' ? 8 : 12);
+  function spawnUserStroke(rawNormPoints, speedFactor, isTap) {
+    const style = settings.brushStyle, segments = isTap ? [{ pts: rawNormPoints, widthMul: 1 }] : splitSmartStroke(rawNormPoints);
+    segments.forEach((seg, segIdx) => {
+      const smooth = isTap ? seg.pts : resamplePath(smoothRawPath(seg.pts), Math.max(12, Math.min(24, seg.pts.length + 6)));
+      if (style === 'claw') {
+        const p0 = smooth[0], pL = smooth[smooth.length-1], tx = pL.x - p0.x, ty = pL.y - p0.y, ln = Math.hypot(tx, ty) || 1;
+        const nx = -ty/ln, ny = tx/ln, gap = 0.048*Math.sqrt(settings.depthScale);
+        [-1, 0, 1].forEach((off, idx) => {
+          const shifted = smooth.map((pt) => ({ x: clamp(pt.x + nx*off*gap, 0, 1), y: clamp(pt.y + ny*off*gap, 0, 1) }));
+          const go = () => commitCut(buildCutData(shifted, 'claw', speedFactor, seg.widthMul), idx===0 && segIdx===0);
+          if (idx===0 && segIdx===0) go(); else pendingQueue.push({ delay: segIdx*0.045 + idx*0.032, fn: go });
+        });
+        return;
+      }
+      const go = () => commitCut(buildCutData(smooth, style, speedFactor, seg.widthMul), segIdx === 0);
+      if (segIdx === 0) go(); else pendingQueue.push({ delay: segIdx*0.055, fn: go });
+    });
+    if (style === 'claw') { shakeMag = Math.max(shakeMag, 3.0); haptic([12,22,16]); }
+    else if (style === 'cleave') { shakeMag = Math.max(shakeMag, 4.2); haptic([18,18,12]); }
+    else haptic(style === 'scalpel' ? 8 : 12);
   }
-
   function makeAutoLine(origin) {
-    const c = origin || { x: 0.2 + Math.random() * 0.6, y: 0.16 + Math.random() * 0.68 };
-    const ang = (Math.random() < 0.5 ? -1 : 1) * (Math.PI * (0.14 + Math.random() * 0.3));
-    const len = 0.34 + Math.random() * 0.42;
-    const dx = Math.cos(ang) * len * 0.5, dy = Math.sin(ang) * len * 0.5;
-    const curve = (Math.random() - 0.5) * len * 0.18;
-    const p0 = { x: c.x - dx, y: c.y - dy };
-    const p1 = { x: c.x - Math.sin(ang) * curve, y: c.y + Math.cos(ang) * curve };
-    const p2 = { x: c.x + dx, y: c.y + dy };
-    const pts = [];
-    for (let i = 0; i < 24; i++) {
-      const t = i / 23, mt = 1 - t;
-      pts.push({ x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x, y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y });
-    }
+    const c = origin || { x: 0.22+Math.random()*0.56, y: 0.18+Math.random()*0.64 };
+    const ang = (Math.random()<0.5 ? -1 : 1) * Math.PI * (0.14+Math.random()*0.3), len = 0.32+Math.random()*0.36;
+    const dx = Math.cos(ang)*len*0.5, dy = Math.sin(ang)*len*0.5;
+    const p0 = { x: c.x-dx, y: c.y-dy }, p2 = { x: c.x+dx, y: c.y+dy };
+    const c0 = (p0.x<0||p0.x>1||p0.y<0||p0.y>1) ? clipSegmentToEdge(c, p0) : p0;
+    const c2 = (p2.x<0||p2.x>1||p2.y<0||p2.y>1) ? clipSegmentToEdge(c, p2) : p2;
+    const pts = []; for (let i = 0; i < 20; i++) { const t = i/19; pts.push({ x: lerp(c0.x,c2.x,t), y: lerp(c0.y,c2.y,t) }); }
     return pts;
   }
-
-  function getTargetDarkness() {
-    if (settings.darknessPace <= 0) return 0;
-    return clamp((inkEnergy / settings.darknessPace) * 100, 0, 100);
-  }
+  function getTargetDarkness() { return settings.darknessPace <= 0 ? 0 : clamp((inkEnergy / settings.darknessPace)*100, 0, 100); }
 
   function renderComposite(dt) {
     if (canvas.width === 0 || canvas.height === 0) return;
-    const w = canvas.width, h = canvas.height;
-    const dark01 = displayDarkness / 100;
-    const surf = SKIN_COLORS[settings.skinColor];
+    const w = canvas.width, h = canvas.height, dark01 = displayDarkness/100, surf = SKIN_COLORS[settings.skinColor];
+    const rx = shakeMag > 0.05 ? (Math.random()-0.5)*shakeMag*dpr : 0;
+    const ry = shakeMag > 0.05 ? (Math.random()-0.5)*shakeMag*dpr : 0;
+    shakeMag *= Math.exp(-dt*24); if (shakeMag < 0.05) shakeMag = 0;
 
-    const rx = shakeMag > 0.05 ? (Math.random() - 0.5) * shakeMag * dpr : 0;
-    const ry = shakeMag > 0.05 ? (Math.random() - 0.5) * shakeMag * dpr : 0;
-    shakeMag *= Math.exp(-dt * 24);
-    if (shakeMag < 0.05) shakeMag = 0;
-
-    ctx.save();
-    ctx.translate(rx, ry);
-
-    // Base surface
+    ctx.save(); ctx.translate(rx, ry);
     ctx.drawImage(paperCanvas, 0, 0);
-
-    // Darkness wash
     if (dark01 > 0.002) {
-      const wash = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.06, w * 0.5, h * 0.5, Math.max(w, h) * 0.88);
-      wash.addColorStop(0, 'rgba(' + Math.round(lerp(116, 26, dark01)) + ',' + Math.round(lerp(82, 13, dark01)) + ',' + Math.round(lerp(62, 15, dark01)) + ',' + (dark01 * 0.84).toFixed(3) + ')');
-      wash.addColorStop(1, 'rgba(12,6,7,' + (dark01 * 0.94).toFixed(3) + ')');
-      ctx.fillStyle = wash;
-      ctx.fillRect(0, 0, w, h);
+      const wash = ctx.createRadialGradient(w*0.5, h*0.45, w*0.06, w*0.5, h*0.5, Math.max(w,h)*0.88);
+      wash.addColorStop(0, 'rgba('+Math.round(lerp(116,26,dark01))+','+Math.round(lerp(82,13,dark01))+','+Math.round(lerp(62,15,dark01))+','+(dark01*0.84).toFixed(3)+')');
+      wash.addColorStop(1, 'rgba(12,6,7,'+(dark01*0.94).toFixed(3)+')');
+      ctx.fillStyle = wash; ctx.fillRect(0, 0, w, h);
     }
-
-    // Soft ambient motes
     ctx.save();
     for (let i = 0; i < motes.length; i++) {
       const m = motes[i];
       if (!paused) {
-        m.y += m.vy * dt * Math.min(2, settings.speed * 0.5 + 0.5);
-        m.x += (m.vx + Math.sin(m.phase) * 0.0025) * dt;
-        m.phase += dt * 0.85;
+        m.y += m.vy*dt; m.x += (m.vx + Math.sin(m.phase)*0.002)*dt; m.phase += dt*0.85;
         if (m.y < -0.04) { m.y = 1.04; m.x = Math.random(); }
-        if (m.x < -0.04) m.x = 1.04;
-        if (m.x > 1.04) m.x = -0.04;
+        if (m.x < -0.04) m.x = 1.04; if (m.x > 1.04) m.x = -0.04;
       }
-      ctx.globalAlpha = m.alpha * (0.35 + dark01 * 0.65);
-      ctx.fillStyle = dark01 > 0.5 || surf.isDark ? (i % 4 === 0 ? '#E8525E' : '#E8D5BC') : '#8C6E52';
-      ctx.beginPath(); ctx.arc(m.x * w, m.y * h, m.r * dpr, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = m.alpha*(0.35 + dark01*0.65);
+      ctx.fillStyle = dark01 > 0.5 || surf.isDark ? (i%4===0 ? '#E8525E' : '#E8D5BC') : '#8C6E52';
+      ctx.beginPath(); ctx.arc(m.x*w, m.y*h, m.r*dpr, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
 
     if (closing) {
       const t = clamp(closeElapsed / CLOSE_DURATION, 0, 1);
-      const fadeOld = Math.max(0, 1 - easeInOutCubic(t * 1.15));
-      if (slashHistory.length > MAX_CLOSING_CUTS) {
-        ctx.save();
-        ctx.globalAlpha = fadeOld;
-        ctx.drawImage(rimCanvas, 0, 0);
-        ctx.drawImage(cleftCanvas, 0, 0);
-        ctx.drawImage(coreCanvas, 0, 0);
-        ctx.drawImage(dripCanvas, 0, 0);
-        ctx.restore();
-      } else {
-        ctx.save();
-        ctx.globalAlpha = fadeOld;
-        ctx.drawImage(dripCanvas, 0, 0);
-        ctx.restore();
-      }
-
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - easeInOutCubic(t*1.15));
+      if (slashHistory.length > MAX_CLOSING_CUTS) { ctx.drawImage(rimCanvas,0,0); ctx.drawImage(cleftCanvas,0,0); ctx.drawImage(coreCanvas,0,0); }
+      ctx.drawImage(dripCanvas, 0, 0); ctx.restore();
       const revList = [];
       for (let i = 0; i < closingCuts.length; i++) {
-        const c = closingCuts[i];
-        const stagger = (i / Math.max(1, closingCuts.length)) * 0.22;
-        const localT = clamp((t - stagger) / (1 - 0.22), 0, 1);
-        const revP = 1 - easeInOutCubic(localT);
-        if (revP <= 0.015) continue;
-        revList.push({ s: c, g: sliceGeom(c, revP, Math.min(1, revP * 1.15), w, h), revP });
+        const c = closingCuts[i], stagger = (i/Math.max(1,closingCuts.length))*0.22;
+        const revP = 1 - easeInOutCubic(clamp((t - stagger)/0.78, 0, 1)); if (revP <= 0.015) continue;
+        revList.push({ s:c, g:sliceGeom(c, revP, Math.min(1, revP*1.15), w, h), revP });
       }
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawRimPlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP);
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCleftPlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, w, h);
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCorePlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, w, h);
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawFluidPlane(ctx, revList[i].s, revList[i].g, 0.45 * revList[i].revP, w, h);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawRimPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCleftPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCorePlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
+      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawFluidPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
     } else {
-      // Precompute active cut geometries once for global plane interleaving!
       const geoms = [];
       for (let i = 0; i < activeSlashes.length; i++) {
-        const s = activeSlashes[i];
-        const g = sliceGeom(s, s.progress, s.openProgress, w, h);
+        const s = activeSlashes[i], g = sliceGeom(s, s.progress, s.openProgress, w, h);
         if (g) geoms.push({ s, g });
       }
-
-      // GLOBAL PASS 1: ALL rims (settled + active)
       ctx.drawImage(rimCanvas, 0, 0);
       for (let i = 0; i < geoms.length; i++) drawRimPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness);
-
-      // GLOBAL PASS 2: ALL crimson walls (settled + active)
       ctx.drawImage(cleftCanvas, 0, 0);
-      for (let i = 0; i < geoms.length; i++) drawCleftPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
-
-      // GLOBAL PASS 3: ALL dark abyss cores & seams (settled + active)
       ctx.drawImage(coreCanvas, 0, 0);
+      ctx.drawImage(dripCanvas, 0, 0);
+      for (let i = 0; i < geoms.length; i++) drawCleftPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
       for (let i = 0; i < geoms.length; i++) drawCorePlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
 
-      // GLOBAL PASS 4: ALL sprays, beads, dried drips & pools (settled + active)
-      ctx.drawImage(dripCanvas, 0, 0);
       if (bottomPool.length > 0) {
-        const minDim = Math.min(w, h);
-        ctx.save();
+        const minDim = Math.min(w, h); ctx.save();
         for (let i = 0; i < bottomPool.length; i++) {
-          const p = bottomPool[i];
-          const tObj = TONES[p.tone] || TONES.arterial;
-          ctx.fillStyle = rgb(tObj.mid, 0.88);
-          ctx.beginPath();
-          ctx.ellipse(p.x * w, h - p.r * minDim * 0.16, p.r * minDim * 2.2, p.r * minDim * 0.82, 0, 0, Math.PI * 2);
-          ctx.fill();
+          const p = bottomPool[i], tObj = TONES[p.tone] || TONES.arterial;
+          ctx.fillStyle = rgb(tObj.mid, 0.88); ctx.beginPath(); ctx.ellipse(p.x*w, h - p.r*minDim*0.16, p.r*minDim*2.2, p.r*minDim*0.82, 0, 0, Math.PI*2); ctx.fill();
         }
         ctx.restore();
       }
       for (let i = 0; i < geoms.length; i++) drawFluidPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
-
-      // Live flowing gravity drips
       if (activeDrips.length > 0) {
         const minDim = Math.min(w, h);
         for (let i = 0; i < activeDrips.length; i++) {
-          const d = activeDrips[i];
-          const toneObj = TONES[d.tone] || TONES.arterial;
-          renderBatchedTrail(ctx, toneObj, d.trail, { x: d.x, y: d.y }, 0.92, w, h);
-          renderConnectedDropHead(ctx, toneObj, d.x * w, d.y * h, d.r * 1.12 * minDim);
+          const d = activeDrips[i], tObj = TONES[d.tone] || TONES.arterial;
+          renderBatchedTrail(ctx, tObj, d.trail, { x:d.x, y:d.y }, d.r, 0.92, w, h);
+          renderConnectedDropHead(ctx, tObj, d.x*w, d.y*h, d.r*1.12*minDim);
         }
       }
     }
 
-    // Live drag hairline
     if (pointer.active && pointer.points.length >= 2) {
       const toneObj = TONES[settings.tone];
-      const baseW = (settings.brushStyle === 'cleave' ? 8 : settings.brushStyle === 'scalpel' ? 2.2 : 4.5) * dpr * settings.depthScale;
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = rgb(toneObj.bright, 0.72);
-      ctx.lineWidth = Math.max(1.4 * dpr, baseW * 0.65);
-      ctx.beginPath();
-      ctx.moveTo(pointer.points[0].x * w, pointer.points[0].y * h);
-      for (let i = 1; i < pointer.points.length; i++) ctx.lineTo(pointer.points[i].x * w, pointer.points[i].y * h);
-      ctx.stroke();
-      ctx.restore();
+      const baseW = (settings.brushStyle==='cleave' ? 8 : settings.brushStyle==='scalpel' ? 2.2 : 4.5)*dpr*settings.depthScale;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgb(toneObj.bright, 0.72); ctx.lineWidth = Math.max(1.4*dpr, baseW*0.65);
+      ctx.beginPath(); ctx.moveTo(pointer.points[0].x*w, pointer.points[0].y*h);
+      for (let i = 1; i < pointer.points.length; i++) ctx.lineTo(pointer.points[i].x*w, pointer.points[i].y*h);
+      ctx.stroke(); ctx.restore();
     }
-
     ctx.restore();
   }
 
   function updateStatsDOM() {
-    if (slashCount !== lastShownCount) {
-      lastShownCount = slashCount;
-      slashCountEl.textContent = slashCount.toLocaleString();
-    }
+    if (slashCount !== lastShownCount) { lastShownCount = slashCount; slashCountEl.textContent = slashCount.toLocaleString(); }
     const rDark = Math.round(displayDarkness);
-    if (rDark !== lastShownDark) {
-      lastShownDark = rDark;
-      darknessValueEl.innerHTML = rDark + '<small>%</small>';
-    }
+    if (rDark !== lastShownDark) { lastShownDark = rDark; darknessValueEl.innerHTML = rDark + '<small>%</small>'; }
     lifetimeCountEl.textContent = settings.lifetimeSlashes.toLocaleString();
   }
 
@@ -1595,19 +1024,13 @@
       const a = activeDrips[i];
       for (let j = i - 1; j >= 0; j--) {
         const b = activeDrips[j];
-        const minGap = (a.r + b.r) * 1.85 + 0.008;
-        if (Math.hypot(a.x - b.x, a.y - b.y) < minGap) {
-          // Physically merge upper drop into lower drop!
-          const keep = a.y >= b.y ? a : b;
-          const drop = a.y >= b.y ? b : a;
-          const dropIdx = a.y >= b.y ? j : i;
-          keep.r = Math.min(0.0135, Math.hypot(keep.r, drop.r) * 0.86);
+        if (Math.hypot(a.x - b.x, a.y - b.y) < (a.r + b.r)*1.85 + 0.008) {
+          const keep = a.y >= b.y ? a : b, drop = a.y >= b.y ? b : a, di = a.y >= b.y ? j : i;
+          keep.r = Math.min(0.0135, Math.hypot(keep.r, drop.r)*0.86);
           keep.startR = Math.max(keep.startR, keep.r);
-          keep.maxLen = Math.min(0.86, keep.maxLen + drop.maxLen * 0.25);
-          keep.vy = Math.min(0.085, Math.max(keep.vy, drop.vy) * 1.12);
-          bakeDrip(drop);
-          activeDrips.splice(dropIdx, 1);
-          if (dropIdx === i) break;
+          keep.maxLen = Math.min(0.86, keep.maxLen + drop.maxLen*0.25);
+          keep.vy = Math.min(0.055, Math.max(keep.vy, drop.vy)*1.15);
+          bakeDrip(drop); activeDrips.splice(di, 1); if (di === i) break;
         }
       }
     }
@@ -1616,516 +1039,310 @@
   function tick(now) {
     requestAnimationFrame(tick);
     if (!lastFrameTime) lastFrameTime = now;
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime)/1000));
     lastFrameTime = now;
+    updateDiskPulse(dt);
 
     if (closing) {
       if (!paused) {
-        closeElapsed += dt * clamp(0.75 + settings.speed * 0.25, 0.7, 1.45);
-        const t = clamp(closeElapsed / CLOSE_DURATION, 0, 1);
-        inkEnergy = closeStartEnergy * (1 - easeInOutCubic(t));
+        closeElapsed += dt; inkEnergy = closeStartEnergy * (1 - easeInOutCubic(clamp(closeElapsed/CLOSE_DURATION, 0, 1)));
         if (closeElapsed >= CLOSE_DURATION) {
-          closing = false; closeElapsed = 0; closingCuts = [];
-          slashHistory = []; activeSlashes = []; activeDrips = [];
-          recentDripLanes = []; bottomPool = []; pendingQueue = [];
+          closing = false; closeElapsed = 0; closingCuts = []; slashHistory = []; activeSlashes = [];
+          activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
           slashCount = 0; inkEnergy = 0; reachedComplete = false;
-          completeBadge.classList.remove('is-visible');
-          undoBtn.disabled = true;
-          clearPlanes();
+          completeBadge.classList.remove('is-visible'); undoBtn.disabled = true; clearPlanes();
         }
       }
     } else {
-      for (let i = pendingQueue.length - 1; i >= 0; i--) {
-        pendingQueue[i].delay -= dt;
-        if (pendingQueue[i].delay <= 0) pendingQueue.splice(i, 1)[0].fn();
-      }
-
+      for (let i = pendingQueue.length - 1; i >= 0; i--) { pendingQueue[i].delay -= dt; if (pendingQueue[i].delay <= 0) pendingQueue.splice(i,1)[0].fn(); }
       if (!paused && settings.autoSlash) {
-        autoTimer -= dt;
-        if (autoTimer <= 0) {
-          spawnUserStroke(makeAutoLine(), 0.85, true);
-          autoTimer = clamp((0.85 + Math.random() * 0.75) / settings.speed, 0.28, 2.5);
-        }
+        autoTimer -= dt; if (autoTimer <= 0) { spawnUserStroke(makeAutoLine(), 0.85, true); autoTimer = 1.1 + Math.random()*0.7; }
       }
-
       for (let i = activeSlashes.length - 1; i >= 0; i--) {
         const s = activeSlashes[i];
         if (!paused || s.progress < 1) {
-          if (s.progress < 1) {
-            s.progress = Math.min(1, s.progress + dt / s.duration);
-          } else {
-            s.openProgress = Math.min(1, s.openProgress + dt * 4.2 * settings.speed);
-            if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 0.55);
-          }
-
-          let anyPendingBead = false;
+          if (s.progress < 1) s.progress = Math.min(1, s.progress + dt/s.duration);
+          else { s.openProgress = Math.min(1, s.openProgress + dt*4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt*0.55); }
+          let anyPending = false;
           if (!paused && s.progress >= 0.7) {
             for (let b = 0; b < s.bleedNodes.length; b++) {
               const bn = s.bleedNodes[b];
-              if (bn.growDelay > 0) { bn.growDelay -= dt; anyPendingBead = true; continue; }
-              if (bn.r < bn.maxR) {
-                bn.r = Math.min(bn.maxR, bn.r + bn.maxR * bn.growRate * dt);
-                anyPendingBead = true;
-              } else if (bn.willDrip && !bn.dripped) {
-                bn.dripped = true;
-                spawnDripFromNode(s, bn);
-              }
+              if (bn.growDelay > 0) { bn.growDelay -= dt; anyPending = true; continue; }
+              if (bn.r < bn.maxR) { bn.r = Math.min(bn.maxR, bn.r + bn.maxR*bn.growRate*dt); anyPending = true; }
+              else if (bn.willDrip && !bn.dripped) { bn.dripped = true; spawnDripFromNode(s, bn); }
             }
           }
-
-          if (s.progress >= 1 && s.openProgress >= 1 && s.wetness <= 0.29 && !anyPendingBead) {
-            bakeCut(s);
-            activeSlashes.splice(i, 1);
-          }
+          if (s.progress >= 1 && s.openProgress >= 1 && s.wetness <= 0.29 && !anyPending) { bakeCut(s); activeSlashes.splice(i, 1); }
         }
       }
-
       if (!paused) {
-        const flowCfg = FLOW_CONFIG[settings.bloodFlow];
         for (let i = activeDrips.length - 1; i >= 0; i--) {
-          const d = activeDrips[i];
-          const timeScale = Math.min(2.2, settings.speed * 0.65 + 0.35);
-          const subSteps = clamp(Math.ceil((d.vy * dt * timeScale) / 0.005), 1, 5);
-          const subDt = dt / subSteps;
+          const d = activeDrips[i], subSteps = clamp(Math.ceil((d.vy*dt)/0.005), 1, 4), subDt = dt/subSteps;
           let finished = false;
           for (let st = 0; st < subSteps; st++) {
-            d.phase += subDt * 4.5;
-            const slip = 0.42 + 0.58 * Math.pow(Math.sin(d.phase) * 0.5 + 0.5, 1.45);
-            const stepY = d.vy * slip * subDt * timeScale;
-            d.vx += (Math.random() - 0.5) * 0.005 * subDt * 10;
-            d.vx *= 0.92;
-            d.x = clamp(d.x + d.vx * subDt * 4, 0.02, 0.98);
-            d.y += stepY;
-            d.traveled += stepY;
-            d.r = d.startR * (1 - clamp(d.traveled / d.maxLen, 0, 1) * 0.4);
-            if (Math.hypot(d.x - d.lastRecX, d.y - d.lastRecY) >= 0.006) {
-              d.lastRecX = d.x; d.lastRecY = d.y;
-              d.trail.push({ x: d.x, y: d.y, r: d.r });
+            d.phase += subDt*3.8;
+            const slip = 0.36 + 0.64*Math.pow(Math.sin(d.phase)*0.5 + 0.5, 1.6);
+            if (d.guideCut) {
+              const gCut = d.guideCut, ni = d.guideIdx + gCut.slope.slopeDir;
+              if (ni >= 0 && ni < gCut.points.length) {
+                const tp = gCut.points[ni], dx = tp.x - d.x, dy = tp.y - d.y, dist = Math.hypot(dx, dy), mv = d.vy*1.15*subDt;
+                if (dist <= mv) { d.x = tp.x; d.y = tp.y; d.guideIdx = ni; } else { d.x += (dx/dist)*mv; d.y += (dy/dist)*mv; }
+                d.traveled += mv*0.45;
+              } else d.guideCut = null;
+            } else {
+              const stepY = d.vy*slip*subDt;
+              d.vx += (Math.random()-0.5)*0.004*subDt*8; d.vx *= 0.92;
+              d.x = clamp(d.x + d.vx*subDt*3.5, 0.02, 0.98); d.y += stepY; d.traveled += stepY;
+              const hit = findInterceptingCut(d); if (hit) { d.guideCut = hit.cut; d.guideIdx = hit.idx; d.slashId = hit.cut.id; }
             }
+            d.r = d.startR*(1 - clamp(d.traveled/d.maxLen, 0, 1)*0.38);
+            if (Math.hypot(d.x - d.lastRecX, d.y - d.lastRecY) >= 0.0055) { d.lastRecX = d.x; d.lastRecY = d.y; d.trail.push({ x:d.x, y:d.y, r:d.r }); }
             if (d.y >= 0.982) {
-              d.trail.push({ x: d.x, y: 0.982, r: d.r });
-              // Merge into existing bottom pool instead of stacking duplicates!
+              d.trail.push({ x:d.x, y:0.982, r:d.r });
               let merged = false;
-              for (let p = 0; p < bottomPool.length; p++) {
-                if (Math.abs(bottomPool[p].x - d.x) < 0.036) {
-                  bottomPool[p].r = Math.min(0.024, bottomPool[p].r + d.startR * 0.35);
-                  merged = true;
-                  break;
-                }
-              }
-              if (!merged) {
-                bottomPool.push({ x: d.x, r: d.startR * 1.15, tone: d.tone });
-                if (bottomPool.length > 30) bottomPool.shift();
-              }
-              if (flowCfg.speed > 0 && Math.random() < 0.3) audio.drip();
-              finished = true;
-              break;
+              for (let p = 0; p < bottomPool.length; p++) if (Math.abs(bottomPool[p].x - d.x) < 0.036) { bottomPool[p].r = Math.min(0.024, bottomPool[p].r + d.startR*0.35); merged = true; break; }
+              if (!merged) { bottomPool.push({ x:d.x, r:d.startR*1.15, tone:d.tone }); if (bottomPool.length > 30) bottomPool.shift(); }
+              if (Math.random() < 0.3) audio.drip(); finished = true; break;
             }
-            if (d.traveled >= d.maxLen) {
-              d.trail.push({ x: d.x, y: d.y, r: d.r });
-              finished = true;
-              break;
-            }
+            if (d.traveled >= d.maxLen) { d.trail.push({ x:d.x, y:d.y, r:d.r }); finished = true; break; }
           }
-          if (finished) {
-            bakeDrip(d);
-            activeDrips.splice(i, 1);
-          }
+          if (finished) { bakeDrip(d); activeDrips.splice(i, 1); }
         }
         if (activeDrips.length >= 2) mergeNearbyDrips();
       }
     }
-
     const targetDark = getTargetDarkness();
-    displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (closing ? 8 : 3.2)));
+    displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt*(closing ? 8 : 3.2)));
     if (Math.abs(displayDarkness - targetDark) < 0.05) displayDarkness = targetDark;
-
-    applyTheme(displayDarkness / 100);
-    updateStatsDOM();
-    renderComposite(dt);
+    applyTheme(displayDarkness/100); updateStatsDOM(); renderComposite(dt);
   }
 
-  function showToast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('is-visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2000);
-  }
-
+  function showToast(msg) { toastEl.textContent = msg; toastEl.classList.add('is-visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2000); }
   function undoLastCut() {
     if (closing || slashHistory.length === 0) return;
-    const removed = slashHistory.pop();
-    activeSlashes = activeSlashes.filter((s) => s.id !== removed.id);
-    activeDrips = activeDrips.filter((d) => d.slashId !== removed.id);
-    slashCount = Math.max(0, slashCount - 1);
-    inkEnergy = Math.max(0, inkEnergy - removed.inkWeight);
+    const rem = slashHistory.pop();
+    activeSlashes = activeSlashes.filter((s) => s.id !== rem.id); activeDrips = activeDrips.filter((d) => d.slashId !== rem.id);
+    slashCount = Math.max(0, slashCount - 1); inkEnergy = Math.max(0, inkEnergy - rem.inkWeight);
     reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
-    completeBadge.classList.toggle('is-visible', reachedComplete);
-    undoBtn.disabled = slashHistory.length === 0;
-    rebuildAllPlanes();
-    audio.click();
-    haptic(8);
+    completeBadge.classList.toggle('is-visible', reachedComplete); undoBtn.disabled = slashHistory.length === 0;
+    rebuildAllPlanes(); audio.click(); haptic(8);
   }
-
   function clearSlashes() {
     if (closing) return;
-    if (slashCount === 0 && activeSlashes.length === 0 && activeDrips.length === 0) {
-      audio.click(); showToast('Surface is clean'); return;
-    }
+    if (slashCount === 0 && activeSlashes.length === 0 && activeDrips.length === 0) { audio.click(); showToast('Surface is clean'); return; }
     pendingQueue = []; activeDrips = []; recentDripLanes = []; bottomPool = [];
-    closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy;
-    closingCuts = slashHistory.slice(-MAX_CLOSING_CUTS);
-    activeSlashes = [];
-    audio.sealClose();
-    haptic([12, 24, 10]);
+    closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy; closingCuts = slashHistory.slice(-MAX_CLOSING_CUTS); activeSlashes = [];
+    audio.sealClose(); haptic([12,24,10]);
   }
-
   function resetExperience() {
-    settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 };
-    saveSettings();
-    paused = false; closing = false; closeElapsed = 0; closingCuts = [];
-    hasInteracted = false; slashHistory = []; activeSlashes = [];
-    activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
+    settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 }; saveSettings();
+    paused = false; closing = false; closeElapsed = 0; closingCuts = []; hasInteracted = false;
+    slashHistory = []; activeSlashes = []; activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
     slashCount = 0; inkEnergy = 0; displayDarkness = 0; reachedComplete = false;
-    lastThemeKey = ''; lastShownCount = -1; lastShownDark = -1;
-    undoBtn.disabled = true;
-
+    lastThemeKey = ''; lastShownCount = -1; lastShownDark = -1; undoBtn.disabled = true;
     buildGrainTile(); rebuildPaperCache(); clearPlanes();
-    completeBadge.classList.remove('is-visible');
-    canvasHint.classList.remove('is-hidden');
-    applyTheme(0); syncUI(); updateStatsDOM();
-    audio.setVolume(settings.volume); audio.bell(false);
-    haptic([14, 28, 14]);
-    showToast('Experience reset');
+    completeBadge.classList.remove('is-visible'); canvasHint.classList.remove('is-hidden');
+    applyTheme(0); syncUI(); updateStatsDOM(); requestAnimationFrame(() => resizeCanvas());
+    audio.setVolume(settings.volume); audio.bell(false); haptic([14,28,14]); showToast('Experience reset');
   }
-
   function saveSnapshot() {
-    try {
-      const a = document.createElement('a');
-      a.href = canvas.toDataURL('image/png');
-      a.download = 'crimson-slash-' + Date.now() + '.png';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      audio.click(); showToast('Snapshot saved');
-    } catch { showToast('Could not save snapshot'); }
+    try { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'crimson-slash-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); audio.click(); showToast('Snapshot saved'); }
+    catch { showToast('Could not save snapshot'); }
   }
-
-  function setPaused(next) {
-    paused = next;
-    pauseBtn.classList.toggle('is-paused', paused);
-    pauseBtn.setAttribute('aria-pressed', String(paused));
-    pausedPill.classList.toggle('is-visible', paused);
-    audio.click(); haptic(10);
-  }
-
-  function syncCustomSelect(selectEl, valStr) {
-    selectEl.dataset.value = valStr;
-    const jpEl = selectEl.querySelector('.custom-select-trigger .cs-jp');
-    const swEl = selectEl.querySelector('.custom-select-trigger .cs-swatch');
-    const lblEl = selectEl.querySelector('.custom-select-trigger .cs-label');
-    selectEl.querySelectorAll('.custom-select-option').forEach((opt) => {
-      const match = opt.dataset.value === valStr;
-      opt.classList.toggle('is-selected', match);
-      opt.setAttribute('aria-selected', String(match));
-      if (match) {
-        if (jpEl && opt.dataset.jp) jpEl.textContent = opt.dataset.jp;
-        if (swEl && opt.dataset.swatch) swEl.style.background = opt.dataset.swatch;
-        lblEl.textContent = opt.dataset.label;
-      }
+  function setPaused(next) { paused = next; pauseBtn.classList.toggle('is-paused', paused); pauseBtn.setAttribute('aria-pressed', String(paused)); pausedPill.classList.toggle('is-visible', paused); audio.click(); haptic(10); }
+  function syncCustomSelect(sel, valStr) {
+    sel.dataset.value = valStr;
+    const jpEl = sel.querySelector('.custom-select-trigger .cs-jp'), swEl = sel.querySelector('.custom-select-trigger .cs-swatch'), lblEl = sel.querySelector('.custom-select-trigger .cs-label');
+    sel.querySelectorAll('.custom-select-option').forEach((opt) => {
+      const m = opt.dataset.value === valStr; opt.classList.toggle('is-selected', m); opt.setAttribute('aria-selected', String(m));
+      if (m) { if (jpEl && opt.dataset.jp) jpEl.textContent = opt.dataset.jp; if (swEl && opt.dataset.swatch) swEl.style.background = opt.dataset.swatch; lblEl.textContent = opt.dataset.label; }
     });
   }
-
   function syncUI() {
     brandSubEl.textContent = SKIN_COLORS[settings.skinColor].name + ' · ' + BLADE_NAMES[settings.brushStyle];
-    quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle];
-    flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label;
-    depthSlider.value = String(settings.depthScale);
-    depthReadout.textContent = settings.depthScale.toFixed(2) + '×';
-    speedSlider.value = String(settings.speed);
-    speedReadout.textContent = settings.speed.toFixed(2) + '×';
-    volSlider.value = String(settings.volume);
-    volReadout.textContent = Math.round(settings.volume * 100) + '%';
-
+    quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle]; flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label;
+    depthSlider.value = String(settings.depthScale); depthReadout.textContent = settings.depthScale.toFixed(2) + '×';
+    volSlider.value = String(settings.volume); volReadout.textContent = Math.round(settings.volume*100) + '%';
     flowPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.flow === settings.bloodFlow));
-    speedPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', Math.abs(Number(b.dataset.speed) - settings.speed) < 0.04));
-
-    syncCustomSelect(skinColorSelect, settings.skinColor);
-    syncCustomSelect(surfaceSelect, settings.surface);
-    syncCustomSelect(styleSelect, settings.brushStyle);
-    syncCustomSelect(toneSelect, settings.tone);
-    syncCustomSelect(paceSelect, String(settings.darknessPace));
-    syncCustomSelect(audioProfileSelect, settings.audioProfile);
-
-    soundToggleBtn.setAttribute('aria-pressed', String(settings.soundEnabled));
-    soundSheetToggle.setAttribute('aria-checked', String(settings.soundEnabled));
-    hapticToggle.setAttribute('aria-checked', String(settings.hapticsEnabled));
-    sprayToggle.setAttribute('aria-checked', String(settings.velocitySpray));
-    autoSlashToggle.setAttribute('aria-checked', String(settings.autoSlash));
-    pauseBtn.classList.toggle('is-auto', settings.autoSlash);
+    syncCustomSelect(skinColorSelect, settings.skinColor); syncCustomSelect(surfaceSelect, settings.surface);
+    syncCustomSelect(styleSelect, settings.brushStyle); syncCustomSelect(toneSelect, settings.tone);
+    syncCustomSelect(paceSelect, String(settings.darknessPace)); syncCustomSelect(audioProfileSelect, settings.audioProfile);
+    statsRowEl.classList.toggle('is-hidden', !settings.showStats);
+    smartFixToggle.setAttribute('aria-checked', String(settings.smartFix)); showStatsToggle.setAttribute('aria-checked', String(settings.showStats));
+    soundToggleBtn.setAttribute('aria-pressed', String(settings.soundEnabled)); soundSheetToggle.setAttribute('aria-checked', String(settings.soundEnabled));
+    hapticToggle.setAttribute('aria-checked', String(settings.hapticsEnabled)); sprayToggle.setAttribute('aria-checked', String(settings.velocitySpray));
+    autoSlashToggle.setAttribute('aria-checked', String(settings.autoSlash)); pauseBtn.classList.toggle('is-auto', settings.autoSlash);
+    bgAudio.volume = settings.musicMuted ? 0 : settings.musicVolume; bgAudio.loop = settings.musicLoop;
+    musicVolSlider.value = String(settings.musicVolume); musicVolReadout.textContent = Math.round(settings.musicVolume*100) + '%';
+    musicLoopBtn.setAttribute('aria-pressed', String(settings.musicLoop)); showDiskToggle.setAttribute('aria-checked', String(settings.showDisk));
+    diskPulseToggle.setAttribute('aria-checked', String(settings.diskPulse)); musicMuteToggle.setAttribute('aria-checked', String(settings.musicMuted));
+    syncDiskVisibility();
   }
-
   function closeAllSelects(except) {
-    [skinColorSelect, surfaceSelect, styleSelect, toneSelect, paceSelect, audioProfileSelect].forEach((sel) => {
-      if (sel === except) return;
-      sel.classList.remove('is-open');
-      sel.querySelector('.custom-select-trigger').setAttribute('aria-expanded', 'false');
+    [skinColorSelect, surfaceSelect, styleSelect, toneSelect, paceSelect, audioProfileSelect].forEach((s) => {
+      if (s === except) return; s.classList.remove('is-open'); s.querySelector('.custom-select-trigger').setAttribute('aria-expanded', 'false');
     });
   }
-
   function wireSelect(sel, onChange) {
     const trig = sel.querySelector('.custom-select-trigger');
-    trig.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = !sel.classList.contains('is-open');
-      closeAllSelects(sel);
-      sel.classList.toggle('is-open', open);
-      trig.setAttribute('aria-expanded', String(open));
-      audio.click();
-    });
+    trig.addEventListener('click', (e) => { e.stopPropagation(); const open = !sel.classList.contains('is-open'); closeAllSelects(sel); sel.classList.toggle('is-open', open); trig.setAttribute('aria-expanded', String(open)); audio.click(); });
     sel.querySelectorAll('.custom-select-option').forEach((opt) => {
-      opt.addEventListener('click', () => {
-        const val = opt.dataset.value;
-        syncCustomSelect(sel, val);
-        sel.classList.remove('is-open');
-        trig.setAttribute('aria-expanded', 'false');
-        audio.click(); haptic(8); onChange(val);
-      });
+      opt.addEventListener('click', () => { const v = opt.dataset.value; syncCustomSelect(sel, v); sel.classList.remove('is-open'); trig.setAttribute('aria-expanded', 'false'); audio.click(); haptic(8); onChange(v); });
     });
   }
-
-  function openSheet() {
-    sheetBackdrop.classList.add('is-open');
-    settingsSheet.classList.add('is-open');
-    sheetBackdrop.setAttribute('aria-hidden', 'false');
-    settingsSheet.setAttribute('aria-hidden', 'false');
-    tuneToggleBtn.setAttribute('aria-expanded', 'true');
-    audio.click();
+  function switchTab(which) {
+    const m = which === 'music';
+    tabStudio.classList.toggle('is-active', !m); tabStudio.setAttribute('aria-selected', String(!m));
+    tabMusic.classList.toggle('is-active', m); tabMusic.setAttribute('aria-selected', String(m));
+    panelStudio.classList.toggle('is-hidden', m); panelMusic.classList.toggle('is-hidden', !m); closeAllSelects();
   }
-
-  function closeSheet() {
-    sheetBackdrop.classList.remove('is-open');
-    settingsSheet.classList.remove('is-open');
-    sheetBackdrop.setAttribute('aria-hidden', 'true');
-    settingsSheet.setAttribute('aria-hidden', 'true');
-    tuneToggleBtn.setAttribute('aria-expanded', 'false');
-    closeAllSelects();
-  }
-
-  function getNormPoint(e) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: clamp((e.clientX - rect.left) / rect.width, -0.18, 1.18),
-      y: clamp((e.clientY - rect.top) / rect.height, -0.18, 1.18)
-    };
-  }
-
+  function openSheet(t) { switchTab(t||'studio'); sheetBackdrop.classList.add('is-open'); settingsSheet.classList.add('is-open'); sheetBackdrop.setAttribute('aria-hidden','false'); settingsSheet.setAttribute('aria-hidden','false'); tuneToggleBtn.setAttribute('aria-expanded','true'); audio.click(); }
+  function closeSheet() { sheetBackdrop.classList.remove('is-open'); settingsSheet.classList.remove('is-open'); sheetBackdrop.setAttribute('aria-hidden','true'); settingsSheet.setAttribute('aria-hidden','true'); tuneToggleBtn.setAttribute('aria-expanded','false'); closeAllSelects(); }
+  function getNormPointRaw(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left)/r.width, y: (e.clientY - r.top)/r.height }; }
   function resamplePath(raw, targetCount) {
-    if (raw.length < 2) return raw;
-    const dists = [0]; let total = 0;
-    for (let i = 1; i < raw.length; i++) { total += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].y - raw[i - 1].y); dists.push(total); }
-    if (total < 0.0001) return raw;
-    const out = []; let seg = 0;
+    if (raw.length < 2) return raw; const dists = [0]; let total = 0;
+    for (let i = 1; i < raw.length; i++) { total += Math.hypot(raw[i].x - raw[i-1].x, raw[i].y - raw[i-1].y); dists.push(total); }
+    if (total < 0.0001) return raw; const out = []; let seg = 0;
     for (let i = 0; i < targetCount; i++) {
-      const target = (i / (targetCount - 1)) * total;
-      while (seg < dists.length - 2 && dists[seg + 1] < target) seg++;
-      const span = dists[seg + 1] - dists[seg] || 1;
-      const t = clamp((target - dists[seg]) / span, 0, 1);
-      out.push({ x: lerp(raw[seg].x, raw[seg + 1].x, t), y: lerp(raw[seg].y, raw[seg + 1].y, t) });
+      const target = (i/(targetCount-1))*total; while (seg < dists.length-2 && dists[seg+1] < target) seg++;
+      const t = clamp((target - dists[seg])/(dists[seg+1] - dists[seg] || 1), 0, 1);
+      out.push({ x: lerp(raw[seg].x, raw[seg+1].x, t), y: lerp(raw[seg].y, raw[seg+1].y, t) });
     }
     return out;
   }
-
+  function finishPointerCut() {
+    const pts = pointer.points.slice(), dist = pointer.totalDist, maxSpd = pointer.maxSpeed;
+    pointer.active = false; pointer.id = null; pointer.points = [];
+    if (closing || pts.length === 0) return;
+    if (dist < 0.055) spawnUserStroke(makeAutoLine(pts[0]), 0.9, true);
+    else spawnUserStroke(smoothRawPath(pts), clamp(maxSpd*0.42, 0.3, 1.8), false);
+  }
+  function bindMusicEvents() {
+    audioFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      if (musicState.audioUrl && musicState.isLocal) { try { URL.revokeObjectURL(musicState.audioUrl); } catch {} }
+      const url = URL.createObjectURL(file); musicState.hasTrack = true; musicState.isLocal = true; musicState.audioUrl = url;
+      bgAudio.src = url; bgAudio.load(); attachLocalAnalyser();
+      musicTitleEl.textContent = file.name.replace(/\.[^.]+$/, ''); musicSubtitleEl.textContent = 'Phone audio · offline';
+      const cover = await extractId3Cover(file); if (cover) applyCoverUrl(cover);
+      syncDiskVisibility(); bgAudio.play().catch(() => {}); showToast('Track loaded'); e.target.value = '';
+    });
+    coverFileInput.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; applyCoverUrl(URL.createObjectURL(f)); showToast('Disk cover updated'); e.target.value = ''; });
+    loadUrlBtn.addEventListener('click', () => {
+      const url = (audioUrlInput.value || '').trim(); if (!url) return;
+      if (/open\.spotify\.com/i.test(url)) { showToast('Spotify links blocked by DRM — use phone file or MP3 URL'); return; }
+      if (musicState.audioUrl && musicState.isLocal) { try { URL.revokeObjectURL(musicState.audioUrl); } catch {} }
+      musicState.hasTrack = true; musicState.isLocal = false; musicState.audioUrl = url; bgAudio.src = url; bgAudio.load();
+      musicTitleEl.textContent = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Audio Stream');
+      musicSubtitleEl.textContent = 'Direct audio URL'; syncDiskVisibility(); bgAudio.play().catch(() => showToast('Could not play URL'));
+    });
+    const toggleMusicPlay = () => {
+      if (!musicState.hasTrack) { openSheet('music'); return; }
+      if (bgAudio.paused) { if (musicState.isLocal) attachLocalAnalyser(); bgAudio.play().catch(() => showToast('Tap Play again')); } else bgAudio.pause();
+    };
+    musicPlayBtn.addEventListener('click', toggleMusicPlay);
+    musicRestartBtn.addEventListener('click', () => { if (!musicState.hasTrack) return; bgAudio.currentTime = 0; audio.click(); });
+    musicLoopBtn.addEventListener('click', () => { settings.musicLoop = !settings.musicLoop; saveSettings(); syncUI(); audio.click(); });
+    musicVolSlider.addEventListener('input', () => { settings.musicVolume = clamp(Number(musicVolSlider.value), 0, 1); saveSettings(); syncUI(); });
+    showDiskToggle.addEventListener('click', () => { settings.showDisk = !settings.showDisk; saveSettings(); syncUI(); audio.click(); });
+    diskPulseToggle.addEventListener('click', () => { settings.diskPulse = !settings.diskPulse; saveSettings(); syncUI(); audio.click(); });
+    musicMuteToggle.addEventListener('click', () => { settings.musicMuted = !settings.musicMuted; saveSettings(); syncUI(); audio.click(); });
+    musicRemoveBtn.addEventListener('click', () => {
+      bgAudio.pause(); bgAudio.removeAttribute('src'); bgAudio.load();
+      if (musicState.audioUrl && musicState.isLocal) { try { URL.revokeObjectURL(musicState.audioUrl); } catch {} }
+      musicState.hasTrack = false; musicState.audioUrl = null; musicState.isLocal = false; applyCoverUrl(null);
+      musicTitleEl.textContent = 'No track loaded'; musicSubtitleEl.textContent = 'Pick a phone file or direct audio URL';
+      musicSeekSlider.value = '0'; musicTimeCur.textContent = '0:00'; musicTimeDur.textContent = '0:00'; syncDiskVisibility(); showToast('Track removed');
+    });
+    bgAudio.addEventListener('play', syncDiskVisibility); bgAudio.addEventListener('pause', syncDiskVisibility); bgAudio.addEventListener('ended', syncDiskVisibility);
+    bgAudio.addEventListener('loadedmetadata', () => { musicTimeDur.textContent = formatTime(bgAudio.duration); });
+    bgAudio.addEventListener('timeupdate', () => { if (musicState.seeking || !bgAudio.duration) return; musicTimeCur.textContent = formatTime(bgAudio.currentTime); musicSeekSlider.value = String((bgAudio.currentTime/bgAudio.duration)*100); });
+    bgAudio.addEventListener('error', () => { if (musicState.hasTrack) showToast('Audio could not be played'); });
+    musicSeekSlider.addEventListener('input', () => { musicState.seeking = true; });
+    musicSeekSlider.addEventListener('change', () => { if (bgAudio.duration) bgAudio.currentTime = (Number(musicSeekSlider.value)/100)*bgAudio.duration; musicState.seeking = false; });
+    musicDisk.addEventListener('pointerdown', (e) => { e.stopPropagation(); const r = musicDisk.getBoundingClientRect(); diskDrag = { active:true, id:e.pointerId, startX:e.clientX, startY:e.clientY, origL:r.left, origT:r.top, moved:false }; try { musicDisk.setPointerCapture(e.pointerId); } catch {} });
+    musicDisk.addEventListener('pointermove', (e) => {
+      if (!diskDrag.active || e.pointerId !== diskDrag.id) return; e.stopPropagation();
+      const dx = e.clientX - diskDrag.startX, dy = e.clientY - diskDrag.startY; if (Math.hypot(dx, dy) >= 6) diskDrag.moved = true; if (!diskDrag.moved) return;
+      musicDisk.style.right = 'auto'; musicDisk.style.bottom = 'auto';
+      musicDisk.style.left = clamp(diskDrag.origL+dx, 8, window.innerWidth-musicDisk.offsetWidth-8) + 'px';
+      musicDisk.style.top = clamp(diskDrag.origT+dy, 8, window.innerHeight-musicDisk.offsetHeight-8) + 'px';
+    });
+    const endDisk = (e) => { if (!diskDrag.active || e.pointerId !== diskDrag.id) return; e.stopPropagation(); const tap = !diskDrag.moved; diskDrag.active = false; if (tap) toggleMusicPlay(); };
+    musicDisk.addEventListener('pointerup', endDisk); musicDisk.addEventListener('pointercancel', endDisk);
+  }
   function bindEvents() {
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== undefined && e.button !== 0) return;
-      if (closing) return;
-      audio.unlock();
-      const p = getNormPoint(e);
-      pointer.active = true; pointer.id = e.pointerId;
-      pointer.points = [p]; pointer.lastTime = performance.now();
-      pointer.totalDist = 0; pointer.maxSpeed = 0; pointer.lastLiveSound = 0;
+      if ((e.button !== undefined && e.button !== 0) || closing) return;
+      const p = getNormPointRaw(e); if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
+      audio.unlock(); pointer = { active:true, id:e.pointerId, points:[p], lastTime:performance.now(), totalDist:0, maxSpeed:0, lastLiveSound:0 };
       try { canvas.setPointerCapture(e.pointerId); } catch {}
     });
-
     canvas.addEventListener('pointermove', (e) => {
       if (!pointer.active || e.pointerId !== pointer.id) return;
-      const now = performance.now(), raw = getNormPointRaw(e);
-      const prev = pointer.points[pointer.points.length - 1];
+      const now = performance.now(), raw = getNormPointRaw(e), prev = pointer.points[pointer.points.length-1];
       if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
-        const edge = clipSegmentToEdge(prev, raw);
-        const dEdge = Math.hypot(edge.x - prev.x, edge.y - prev.y);
-        if (dEdge >= 0.002) {
-          pointer.points.push(edge);
-          pointer.totalDist += dEdge;
-        }
-        finishPointerCut();
-        return;
+        const edge = clipSegmentToEdge(prev, raw), dE = Math.hypot(edge.x-prev.x, edge.y-prev.y);
+        if (dE >= 0.002) { pointer.points.push(edge); pointer.totalDist += dE; } finishPointerCut(); return;
       }
-      const d = Math.hypot(raw.x - prev.x, raw.y - prev.y);
-      if (d < 0.006) return;
-      const dt = Math.max(0.004, (now - pointer.lastTime) / 1000);
-      const spd = d / dt;
-      pointer.totalDist += d;
-      if (spd > pointer.maxSpeed) pointer.maxSpeed = spd;
-      pointer.lastTime = now;
-      pointer.points.push(raw);
+      const d = Math.hypot(raw.x-prev.x, raw.y-prev.y); if (d < 0.006) return;
+      const spd = d / Math.max(0.004, (now - pointer.lastTime)/1000);
+      pointer.totalDist += d; if (spd > pointer.maxSpeed) pointer.maxSpeed = spd; pointer.lastTime = now; pointer.points.push(raw);
       if (pointer.points.length > 72) pointer.points.shift();
       if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
     });
-
-    const endPtr = (e) => {
-      if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return;
-      finishPointerCut();
-    };
-    canvas.addEventListener('pointerup', endPtr);
-    canvas.addEventListener('pointercancel', endPtr);
+    const endPtr = (e) => { if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return; finishPointerCut(); };
+    canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 
     undoBtn.addEventListener('click', () => { audio.unlock(); undoLastCut(); });
     pauseBtn.addEventListener('click', () => { audio.unlock(); setPaused(!paused); });
-    soundToggleBtn.addEventListener('click', () => {
-      settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI();
-      if (settings.soundEnabled) { audio.unlock(); audio.click(); showToast('Sound enabled'); }
-      else showToast('Sound muted');
-      haptic(8);
-    });
-    tuneToggleBtn.addEventListener('click', () => {
-      audio.unlock();
-      if (settingsSheet.classList.contains('is-open')) closeSheet(); else openSheet('studio');
-    });
-    closeSheetBtn.addEventListener('click', () => { audio.click(); closeSheet(); });
-    sheetBackdrop.addEventListener('click', closeSheet);
-    tabStudio.addEventListener('click', () => { audio.click(); switchTab('studio'); });
-    tabMusic.addEventListener('click', () => { audio.click(); switchTab('music'); });
+    soundToggleBtn.addEventListener('click', () => { settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI(); if (settings.soundEnabled) { audio.unlock(); audio.click(); showToast('Sound enabled'); } else showToast('Sound muted'); haptic(8); });
+    tuneToggleBtn.addEventListener('click', () => { audio.unlock(); if (settingsSheet.classList.contains('is-open')) closeSheet(); else openSheet('studio'); });
+    closeSheetBtn.addEventListener('click', () => { audio.click(); closeSheet(); }); sheetBackdrop.addEventListener('click', closeSheet);
+    tabStudio.addEventListener('click', () => { audio.click(); switchTab('studio'); }); tabMusic.addEventListener('click', () => { audio.click(); switchTab('music'); });
     clearBtn.addEventListener('click', () => { audio.unlock(); clearSlashes(); });
-
-    quickBladeBtn.addEventListener('click', () => {
-      audio.unlock();
-      settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle) + 1) % BLADE_CYCLE.length];
-      saveSettings(); syncUI(); audio.click(); haptic(8);
-      showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]);
-    });
+    quickBladeBtn.addEventListener('click', () => { audio.unlock(); settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle)+1)%BLADE_CYCLE.length]; saveSettings(); syncUI(); audio.click(); haptic(8); showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]); });
     quickMusicBtn.addEventListener('click', () => { audio.unlock(); openSheet('music'); });
-
     resetBtn.addEventListener('click', () => {
-      audio.unlock();
-      if (!resetBtn.classList.contains('is-confirming')) {
-        resetBtn.classList.add('is-confirming'); resetBtn.textContent = 'Confirm?'; audio.click();
-        clearTimeout(resetConfirmTimer);
-        resetConfirmTimer = setTimeout(() => { resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; }, 3000);
-        return;
-      }
-      clearTimeout(resetConfirmTimer);
-      resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset';
-      resetExperience();
+      audio.unlock(); if (!resetBtn.classList.contains('is-confirming')) { resetBtn.classList.add('is-confirming'); resetBtn.textContent = 'Confirm?'; audio.click(); clearTimeout(resetConfirmTimer); resetConfirmTimer = setTimeout(() => { resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; }, 3000); return; }
+      clearTimeout(resetConfirmTimer); resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; resetExperience();
     });
-
     sheetResetBtn.addEventListener('click', () => {
-      audio.unlock();
-      if (!sheetResetBtn.classList.contains('is-confirming')) {
-        sheetResetBtn.classList.add('is-confirming'); sheetResetBtn.textContent = 'Confirm?'; audio.click();
-        clearTimeout(sheetResetConfirmTimer);
-        sheetResetConfirmTimer = setTimeout(() => { sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All'; }, 3000);
-        return;
-      }
-      clearTimeout(sheetResetConfirmTimer);
-      sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All';
-      closeSheet(); resetExperience();
+      audio.unlock(); if (!sheetResetBtn.classList.contains('is-confirming')) { sheetResetBtn.classList.add('is-confirming'); sheetResetBtn.textContent = 'Confirm?'; audio.click(); clearTimeout(sheetResetConfirmTimer); sheetResetConfirmTimer = setTimeout(() => { sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All'; }, 3000); return; }
+      clearTimeout(sheetResetConfirmTimer); sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All'; closeSheet(); resetExperience();
     });
-
     saveImgBtn.addEventListener('click', () => { audio.unlock(); saveSnapshot(); });
-
-    wireSelect(skinColorSelect, (val) => {
-      settings.skinColor = val; lastThemeKey = ''; saveSettings();
-      rebuildPaperCache(); rebuildAllPlanes(); syncUI(); applyTheme(displayDarkness / 100);
-      showToast('Surface: ' + SKIN_COLORS[val].name);
-    });
-    wireSelect(surfaceSelect, (val) => {
-      settings.surface = val; saveSettings();
-      buildGrainTile(); rebuildPaperCache(); syncUI();
-    });
-    wireSelect(styleSelect, (val) => {
-      settings.brushStyle = val; saveSettings(); syncUI();
-      showToast('Blade: ' + BLADE_NAMES[val]);
-    });
-    wireSelect(toneSelect, (val) => {
-      settings.tone = val; lastThemeKey = ''; saveSettings(); syncUI(); applyTheme(displayDarkness / 100);
-      showToast('Color: ' + TONE_NAMES[val]);
-    });
-    wireSelect(paceSelect, (val) => {
-      settings.darknessPace = Number(val); saveSettings();
-      reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
-      completeBadge.classList.toggle('is-visible', reachedComplete);
-    });
-    wireSelect(audioProfileSelect, (val) => {
-      settings.audioProfile = val; saveSettings(); audio.unlock(); audio.slash(0.75, settings.brushStyle, false);
-    });
-
-    flowPresets.querySelectorAll('.seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.unlock(); settings.bloodFlow = btn.dataset.flow; saveSettings(); syncUI(); audio.click(); haptic(8);
-      });
-    });
-    depthSlider.addEventListener('input', () => {
-      settings.depthScale = clamp(Number(depthSlider.value), 0.55, 1.9); saveSettings(); syncUI();
-    });
-    volSlider.addEventListener('input', () => {
-      settings.volume = clamp(Number(volSlider.value), 0.1, 1); audio.setVolume(settings.volume); saveSettings(); syncUI();
-    });
-
-    smartFixToggle.addEventListener('click', () => {
-      audio.unlock(); settings.smartFix = !settings.smartFix; saveSettings(); syncUI(); audio.click();
-      showToast(settings.smartFix ? 'Fixed angles enabled' : 'Freehand corners');
-    });
-    showStatsToggle.addEventListener('click', () => {
-      audio.unlock(); settings.showStats = !settings.showStats; saveSettings(); syncUI();
-      requestAnimationFrame(() => resizeCanvas());
-      audio.click();
-    });
-    soundSheetToggle.addEventListener('click', () => {
-      settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI();
-      if (settings.soundEnabled) { audio.unlock(); audio.click(); }
-      haptic(8);
-    });
-    hapticToggle.addEventListener('click', () => {
-      settings.hapticsEnabled = !settings.hapticsEnabled; saveSettings(); syncUI(); audio.click();
-      if (settings.hapticsEnabled) haptic(14);
-    });
-    sprayToggle.addEventListener('click', () => {
-      audio.unlock(); settings.velocitySpray = !settings.velocitySpray; saveSettings(); syncUI(); audio.click();
-    });
-    autoSlashToggle.addEventListener('click', () => {
-      audio.unlock(); settings.autoSlash = !settings.autoSlash; autoTimer = 0.6; saveSettings(); syncUI(); audio.click();
-      showToast(settings.autoSlash ? 'Auto-Slash enabled' : 'Manual touch only');
-    });
-
+    wireSelect(skinColorSelect, (v) => { settings.skinColor = v; lastThemeKey = ''; saveSettings(); rebuildPaperCache(); rebuildAllPlanes(); syncUI(); applyTheme(displayDarkness/100); showToast('Surface: ' + SKIN_COLORS[v].name); });
+    wireSelect(surfaceSelect, (v) => { settings.surface = v; saveSettings(); buildGrainTile(); rebuildPaperCache(); syncUI(); });
+    wireSelect(styleSelect, (v) => { settings.brushStyle = v; saveSettings(); syncUI(); showToast('Blade: ' + BLADE_NAMES[v]); });
+    wireSelect(toneSelect, (v) => { settings.tone = v; lastThemeKey = ''; saveSettings(); syncUI(); applyTheme(displayDarkness/100); showToast('Color: ' + TONE_NAMES[v]); });
+    wireSelect(paceSelect, (v) => { settings.darknessPace = Number(v); saveSettings(); reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100; completeBadge.classList.toggle('is-visible', reachedComplete); });
+    wireSelect(audioProfileSelect, (v) => { settings.audioProfile = v; saveSettings(); audio.unlock(); audio.slash(0.75, settings.brushStyle, false); });
+    flowPresets.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => { audio.unlock(); settings.bloodFlow = b.dataset.flow; saveSettings(); syncUI(); audio.click(); haptic(8); }));
+    depthSlider.addEventListener('input', () => { settings.depthScale = clamp(Number(depthSlider.value), 0.55, 1.9); saveSettings(); syncUI(); });
+    volSlider.addEventListener('input', () => { settings.volume = clamp(Number(volSlider.value), 0.1, 1); audio.setVolume(settings.volume); saveSettings(); syncUI(); });
+    smartFixToggle.addEventListener('click', () => { audio.unlock(); settings.smartFix = !settings.smartFix; saveSettings(); syncUI(); audio.click(); showToast(settings.smartFix ? 'Fixed angles enabled' : 'Freehand corners'); });
+    showStatsToggle.addEventListener('click', () => { audio.unlock(); settings.showStats = !settings.showStats; saveSettings(); syncUI(); requestAnimationFrame(() => resizeCanvas()); audio.click(); });
+    soundSheetToggle.addEventListener('click', () => { settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI(); if (settings.soundEnabled) { audio.unlock(); audio.click(); } haptic(8); });
+    hapticToggle.addEventListener('click', () => { settings.hapticsEnabled = !settings.hapticsEnabled; saveSettings(); syncUI(); audio.click(); if (settings.hapticsEnabled) haptic(14); });
+    sprayToggle.addEventListener('click', () => { audio.unlock(); settings.velocitySpray = !settings.velocitySpray; saveSettings(); syncUI(); audio.click(); });
+    autoSlashToggle.addEventListener('click', () => { audio.unlock(); settings.autoSlash = !settings.autoSlash; autoTimer = 0.6; saveSettings(); syncUI(); audio.click(); showToast(settings.autoSlash ? 'Auto-Slash enabled' : 'Manual touch only'); });
     document.addEventListener('click', (e) => { if (!e.target.closest('.custom-select')) closeAllSelects(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && settingsSheet.classList.contains('is-open')) closeSheet(); });
-
-    if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(canvasFrame);
-    else window.addEventListener('resize', resizeCanvas);
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { lastFrameTime = 0; saveSettings(); }
-    });
+    if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(canvasFrame); else window.addEventListener('resize', resizeCanvas);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { lastFrameTime = 0; saveSettings(); } });
   }
-
   function registerSW() {
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=6.1').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
+  }
+  function boot() {
+    try {
+      buildGrainTile(); initMotes(); resizeCanvas(); applyTheme(0);
+      syncUI(); updateStatsDOM(); bindMusicEvents(); bindEvents();
+      registerSW(); requestAnimationFrame(tick);
+    } catch (err) {
+      if (canvasHint) { canvasHint.textContent = 'Init error: ' + (err && err.message ? err.message : err); canvasHint.classList.remove('is-hidden'); }
     }
   }
-
-  function boot() {
-    buildGrainTile();
-    initMotes();
-    resizeCanvas();
-    applyTheme(0);
-    syncUI();
-    updateStatsDOM();
-    bindMusicEvents();
-    bindEvents();
-    registerSW();
-    requestAnimationFrame(tick);
-  }
-
   boot();
 })();
