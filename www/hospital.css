@@ -1,0 +1,313 @@
+/* Abandoned 2D Operating Room Theme & Interactive Instrument Tray */
+.or-backdrop,
+.or-lamp-wrap,
+.or-dark-veil,
+.or-tray,
+.or-hand {
+  display: none;
+}
+
+body.mode-hospital {
+  background: #141B19;
+  color: #DDE5DF;
+}
+
+body.mode-hospital .paper-grain {
+  opacity: 0.1;
+  mix-blend-mode: overlay;
+}
+
+/* Grimy aged ceramic operating room wall */
+body.mode-hospital .or-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 85% 55% at 42% 16%, rgba(188, 214, 200, 0.19) 0%, rgba(44, 62, 58, 0.08) 46%, rgba(10, 14, 13, 0.88) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.24) 0px, rgba(0, 0, 0, 0.24) 1px, transparent 1px, transparent 54px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0px, rgba(0, 0, 0, 0.22) 1px, transparent 1px, transparent 54px),
+    linear-gradient(180deg, #273330 0%, #1C2623 56%, #131917 100%);
+}
+
+/* Subtle rust/damp grunge wall streaks */
+body.mode-hospital .or-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 12% 84%, rgba(62, 34, 22, 0.42) 0%, transparent 28%),
+    radial-gradient(circle at 86% 18%, rgba(56, 36, 20, 0.34) 0%, transparent 26%),
+    radial-gradient(circle at 28% 22%, rgba(0, 0, 0, 0.28) 0%, transparent 20%),
+    linear-gradient(180deg, rgba(8, 12, 11, 0.38) 0%, transparent 28%, rgba(12, 10, 8, 0.45) 100%);
+}
+
+/* Overhead broken fluorescent surgical lamp */
+body.mode-hospital .or-lamp-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: fixed;
+  top: 0;
+  left: 42%;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.or-lamp-cord {
+  width: 3px;
+  height: max(12px, env(safe-area-inset-top));
+  background: linear-gradient(90deg, #0D100F, #3B4440, #0D100F);
+}
+
+.or-lamp-fixture {
+  width: min(14rem, 52vw);
+  height: 0.72rem;
+  border-radius: 0 0 0.7rem 0.7rem;
+  background: linear-gradient(180deg, #2B3330 0%, #55615C 48%, #1F2624 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  position: relative;
+}
+
+.or-lamp-bulb {
+  position: absolute;
+  left: 0.55rem;
+  right: 0.55rem;
+  bottom: -0.18rem;
+  height: 0.26rem;
+  border-radius: 999px;
+  background: #E8F8EC;
+  box-shadow: 0 0 18px rgba(206, 240, 222, 0.85), 0 0 48px rgba(176, 226, 206, 0.45);
+  transition: opacity 0.06s linear;
+}
+
+.or-lamp-cone {
+  width: min(26rem, 96vw);
+  height: 55vh;
+  background: linear-gradient(180deg, rgba(206, 238, 222, 0.14) 0%, rgba(168, 212, 196, 0.04) 52%, transparent 100%);
+  clip-path: polygon(26% 0%, 74% 0%, 100% 100%, 0% 100%);
+  margin-top: -0.05rem;
+  transition: opacity 0.06s linear;
+}
+
+/* Darkness flicker overlay (cheap GPU opacity only -> zero phone heat!) */
+body.mode-hospital .or-dark-veil {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: #050707;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.07s linear;
+}
+
+body.mode-hospital.lamp-dim .or-lamp-bulb,
+body.mode-hospital.lamp-dim .or-lamp-cone {
+  opacity: 0.32;
+}
+body.mode-hospital.lamp-dim .or-dark-veil {
+  opacity: 0.36;
+}
+body.mode-hospital.lamp-off .or-lamp-bulb,
+body.mode-hospital.lamp-off .or-lamp-cone {
+  opacity: 0.04;
+}
+body.mode-hospital.lamp-off .or-dark-veil {
+  opacity: 0.72;
+}
+
+/* Bigger Slab layout in Operating Room mode */
+body.mode-hospital .app-shell {
+  max-width: 100%;
+  padding-top: max(0.55rem, env(safe-area-inset-top));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  padding-left: max(0.55rem, env(safe-area-inset-left));
+  padding-right: max(0.45rem, env(safe-area-inset-right));
+  gap: 0.55rem;
+  z-index: 5;
+}
+
+body.mode-hospital .top-bar {
+  padding-right: 0.15rem;
+}
+
+body.mode-hospital .stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.9rem;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "slab tray"
+    "stats stats"
+    "actions actions";
+  gap: 0.52rem;
+  align-items: stretch;
+}
+
+body.mode-hospital .canvas-frame {
+  grid-area: slab;
+  min-height: clamp(22rem, 66dvh, 48rem);
+  border-radius: 1.05rem;
+  border: 1.5px solid rgba(154, 174, 164, 0.28);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+body.mode-hospital .stats-row { grid-area: stats; background: rgba(20, 28, 25, 0.72); border-color: rgba(168, 192, 180, 0.18); color: #DDE6DF; }
+body.mode-hospital .action-bar { grid-area: actions; }
+body.mode-hospital .btn-clear { background: #26322E; color: #E4ECE6; border-color: rgba(182, 206, 194, 0.22); }
+body.mode-hospital .icon-btn { background: rgba(24, 34, 31, 0.78); color: #DDE6DF; border-color: rgba(168, 192, 180, 0.2); }
+body.mode-hospital .icon-btn--pause { background: #DCE6DE; color: #161E1C; }
+body.mode-hospital .brand-sub { color: rgba(202, 218, 208, 0.68); }
+
+/* Right-side Brushed Stainless Steel Instrument Tray */
+body.mode-hospital .or-tray {
+  grid-area: tray;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.42rem;
+  padding: 0.42rem 0.28rem;
+  border-radius: 0.9rem;
+  border: 1.5px solid rgba(196, 210, 204, 0.34);
+  background:
+    repeating-linear-gradient(108deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 2px, transparent 2px, transparent 5px),
+    linear-gradient(160deg, #525B58 0%, #3A423F 36%, #282F2D 76%, #3A413E 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -4px 10px rgba(0, 0, 0, 0.42), 0 10px 26px rgba(0, 0, 0, 0.52);
+  position: relative;
+  z-index: 12;
+  touch-action: manipulation;
+}
+
+.or-tray-head {
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  color: rgba(226, 236, 230, 0.66);
+  padding-bottom: 0.14rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.or-tool-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 3.4rem;
+  border-radius: 0.58rem;
+  border: 1px solid rgba(220, 234, 226, 0.16);
+  background: linear-gradient(180deg, rgba(16, 20, 19, 0.58) 0%, rgba(28, 34, 32, 0.4) 100%);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  padding: 0.22rem 0.1rem;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+
+.or-tool-slot.is-hover {
+  border-color: rgba(240, 212, 168, 0.68);
+  box-shadow: inset 0 0 12px rgba(240, 212, 168, 0.22), 0 0 0 1px rgba(240, 212, 168, 0.28);
+}
+
+.or-tool-slot.is-equipped {
+  border-color: rgba(214, 52, 62, 0.78);
+  box-shadow: inset 0 0 14px rgba(182, 24, 34, 0.28), 0 0 10px rgba(182, 24, 34, 0.25);
+}
+
+.or-tool-slot.is-equipped .or-slot-svg {
+  opacity: 0.24;
+  transform: scale(0.9);
+}
+
+.or-slot-svg {
+  width: 3.55rem;
+  height: 2.15rem;
+  display: block;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.or-slot-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(226, 236, 230, 0.76);
+  pointer-events: none;
+}
+
+.or-tray-hint {
+  font-size: 0.5rem;
+  line-height: 1.25;
+  text-align: center;
+  color: rgba(222, 234, 226, 0.5);
+  padding-top: 0.1rem;
+}
+
+.or-grab-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid #E24C56;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.or-tool-slot.is-flash .or-grab-ring {
+  animation: grabPulse 0.42s ease-out forwards;
+}
+
+@keyframes grabPulse {
+  0% { opacity: 0.95; transform: scale(0.86); }
+  100% { opacity: 0; transform: scale(1.16); }
+}
+
+/* Interactive Gloved Hand Pointer holding the selected tool */
+body.mode-hospital .or-hand {
+  display: block;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 5.4rem;
+  height: 5.4rem;
+  z-index: 32;
+  pointer-events: none;
+  transform: translate3d(-120px, -120px, 0);
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+body.mode-hospital .or-hand.is-visible {
+  opacity: 1;
+}
+
+.or-hand-tool {
+  position: absolute;
+  left: -2.9rem;
+  top: -1.1rem;
+  width: 5.1rem;
+  height: 3.1rem;
+  transform-origin: 78% 52%;
+  transform: rotate(-28deg);
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55));
+}
+
+.or-hand-glove {
+  position: absolute;
+  left: -0.75rem;
+  top: -0.6rem;
+  width: 4.3rem;
+  height: 4.3rem;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.48));
+}
+
+/* Bigger Classic Slab tweak when stats hidden */
+body:not(.mode-hospital) .canvas-frame {
+  min-height: clamp(20rem, 60dvh, 48rem);
+}

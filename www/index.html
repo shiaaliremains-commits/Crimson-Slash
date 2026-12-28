@@ -7,10 +7,18 @@
   <meta name="description" content="Interactive tactile crimson slash slab with realistic gravity fluid physics, smart corner splitting, and rotating vinyl music player.">
   <title>Crimson Slash</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./styles.css?v=6.3">
+  <link rel="stylesheet" href="./styles.css?v=7.0">
+  <link rel="stylesheet" href="./hospital.css?v=7.0">
 </head>
 <body>
   <div class="paper-grain" id="paperGrain" aria-hidden="true"></div>
+  <div class="or-backdrop" id="orBackdrop" aria-hidden="true"></div>
+  <div class="or-lamp-wrap" id="orLamp" aria-hidden="true">
+    <div class="or-lamp-cord"></div>
+    <div class="or-lamp-fixture"><div class="or-lamp-bulb"></div></div>
+    <div class="or-lamp-cone"></div>
+  </div>
+  <div class="or-dark-veil" id="orDarkVeil" aria-hidden="true"></div>
 
   <div class="app-shell">
     <header class="top-bar">
@@ -83,6 +91,8 @@
         <p class="canvas-hint" id="canvasHint">Tap or swipe inside the slab</p>
       </div>
 
+      <aside class="or-tray" id="orTray" aria-label="Surgical instrument tray"></aside>
+
       <section class="stats-row" id="statsRow" aria-label="Canvas statistics">
         <div class="stat-card">
           <span class="stat-label">Slash Count</span>
@@ -135,6 +145,8 @@
     </div>
   </div>
 
+  <div class="or-hand" id="orHand" aria-hidden="true"><div class="or-hand-tool" id="orHandTool"></div><div class="or-hand-glove" id="orHandGlove"></div></div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <div class="sheet-backdrop" id="sheetBackdrop" aria-hidden="true"></div>
@@ -159,6 +171,17 @@
     </div>
 
     <div class="sheet-body" id="panelStudio" role="tabpanel" aria-labelledby="tabStudio">
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">Room Mode</span>
+          <span class="control-readout" id="roomModeReadout">Classic</span>
+        </div>
+        <div class="segmented segmented--2" id="roomModePresets" role="group" aria-label="Room mode">
+          <button type="button" class="seg-btn is-active" data-room="classic">Classic</button>
+          <button type="button" class="seg-btn" data-room="hospital">Operating Room</button>
+        </div>
+      </div>
+
       <div class="control-block">
         <span class="control-label">Surface Color</span>
         <div class="custom-select" id="skinColorSelect" data-value="beige">
@@ -260,6 +283,10 @@
             </button>
             <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="scalpel" data-jp="針" data-label="Scalpel — Thin surgical">
               <span class="cs-opt-left"><span class="cs-jp">針</span><span><strong>Scalpel</strong><small>Sharp thin incision with fine beads</small></span></span>
+              <span class="cs-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="knife" data-jp="短" data-label="Knife — Precision blade">
+              <span class="cs-opt-left"><span class="cs-jp">短</span><span><strong>Small Knife</strong><small>Short agile blade with crisp slice</small></span></span>
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
             <button type="button" class="custom-select-option" role="option" aria-selected="false" data-value="cleave" data-jp="斬" data-label="Heavy Cleave — Wide gash">
@@ -570,13 +597,14 @@
   <audio id="bgAudio" preload="metadata"></audio>
     <script>
     try {
-      if (localStorage.getItem("cs_sw_clean") !== "6.3") {
-        localStorage.setItem("cs_sw_clean", "6.3");
+      if (localStorage.getItem("cs_sw_clean") !== "7.0") {
+        localStorage.setItem("cs_sw_clean", "7.0");
         if ("caches" in window) caches.keys().then(function(k){ return Promise.all(k.map(function(n){ return caches.delete(n); })); });
         if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); });
       }
     } catch (e) {}
   </script>
-  <script src="./app.js?v=6.3"></script>
+  <script src="./app.js?v=7.0"></script>
+  <script src="./hospital.js?v=7.0"></script>
 </body>
 </html>

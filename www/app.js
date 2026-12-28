@@ -7,7 +7,7 @@
   const MAX_ACTIVE_DRIPS = 24;
   const MAX_CLOSING_CUTS = 28;
   const CLOSE_DURATION = 0.72;
-  const BLADE_CYCLE = ['katana', 'scalpel', 'cleave', 'claw'];
+  const BLADE_CYCLE = ['scalpel', 'knife', 'katana', 'cleave', 'claw'];
 
   const DEFAULT_SETTINGS = {
     skinColor: 'beige', surface: 'vellum', brushStyle: 'katana', tone: 'arterial',
@@ -17,7 +17,7 @@
     carveMode: 'release', musicVolume: 0.7, musicLoop: true, musicMuted: false, showDisk: true, diskPulse: true
   };
 
-  const BLADE_NAMES = { katana: 'Katana', scalpel: 'Scalpel', cleave: 'Cleave', claw: 'Claw' };
+  const BLADE_NAMES = { scalpel: 'Scalpel', knife: 'Knife', katana: 'Katana', cleave: 'Cleave', claw: 'Claw' };
   const TONE_NAMES = { arterial: 'Arterial Crimson', venous: 'Venous Burgundy', clot: 'Clot Dark', ember: 'Vermilion Lacquer', sumi: 'Sumi Ink' };
   const FLOW_CONFIG = {
     none:   { label: 'None',   beads: 0, dripChance: 0,    maxLen: 0,    sprayMul: 0 },
@@ -165,7 +165,7 @@
         const dur = style==='cleave' ? 0.28+pwr*0.12 : style==='scalpel' ? 0.14+pwr*0.07 : 0.2+pwr*0.1;
         const wh = this.ctx.createBufferSource(); wh.buffer = this.noisePink;
         const wf = this.ctx.createBiquadFilter(); wf.type = 'bandpass';
-        const f0 = style==='scalpel' ? 1950 : style==='cleave' ? 400 : 900;
+        const f0 = style==='scalpel' ? 1950 : style==='knife' ? 1320 : style==='cleave' ? 400 : 900;
         wf.frequency.setValueAtTime(f0, now); wf.frequency.exponentialRampToValueAtTime(f0*2.5, now+dur*0.25);
         wf.frequency.exponentialRampToValueAtTime(Math.max(180, f0*0.44), now+dur); wf.Q.value = prof==='zen'?1.1:1.95;
         const wg = this.ctx.createGain(); wg.gain.setValueAtTime(0.0001, now);
@@ -173,7 +173,7 @@
         wg.gain.exponentialRampToValueAtTime(0.0001, now+dur);
         wh.connect(wf); wf.connect(wg); wg.connect(this.master); wh.start(now, Math.random()*0.4, dur+0.04);
         if (prof==='realistic' || prof==='blade') {
-          const bH = style==='scalpel'?3200:style==='cleave'?1400:2120;
+          const bH = style==='scalpel'?3200:style==='knife'?2650:style==='cleave'?1400:2120;
           [1,1.5,2.14].forEach((r, idx) => {
             const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
             osc.type = idx===0?'triangle':'sine'; const fq = bH*r*(0.96+Math.random()*0.08);
@@ -864,7 +864,7 @@
       widths.push(Math.max(0.015, Math.pow(Math.sin(s*Math.PI/2), taperExp) * (1 + Math.sin(t*wobFreq+wobPhase)*0.1*env)));
       ragged.push((Math.random()-0.5)*0.26*env);
     }
-    let baseW = style === 'scalpel' ? 0.0095+Math.random()*0.004 : style === 'cleave' ? 0.038+Math.random()*0.015 : style === 'claw' ? 0.017+Math.random()*0.007 : 0.024+Math.random()*0.009;
+    let baseW = style === 'scalpel' ? 0.0095+Math.random()*0.004 : style === 'knife' ? 0.0165+Math.random()*0.006 : style === 'cleave' ? 0.038+Math.random()*0.015 : style === 'claw' ? 0.017+Math.random()*0.007 : 0.024+Math.random()*0.009;
     baseW *= depth * clamp(1.16 - speedFactor*0.22, 0.78, 1.3);
     const bbox = calcBBox(normPoints, baseW*1.8), crossings = findCrossings(normPoints, baseW, bbox), slope = analyzeCutSlope(normPoints);
     const flowCfg = FLOW_CONFIG[settings.bloodFlow], sprayDrops = [];
@@ -913,7 +913,7 @@
     return {
       id: nextSlashId++, points: normPoints, widths, ragged, baseW, bbox, crossings, slope,
       sprayDrops, bleedNodes, completedDrips: [], tone: settings.tone, style, progress: 0, openProgress: 0,
-      duration: style === 'cleave' ? 0.15 : style === 'scalpel' ? 0.09 : 0.12, wetness: 1,
+      duration: style === 'cleave' ? 0.15 : style === 'scalpel' ? 0.09 : style === 'knife' ? 0.105 : 0.12, wetness: 1,
       inkWeight: clamp((lenSum*1.4 + baseW*13)*(style==='cleave'?1.25:1), 0.55, 2.0),
       alpha: 0.96, baked: false, _geom: null, _gw: 0, _gh: 0
     };
@@ -1361,8 +1361,10 @@
       cut.widths = new Array(n); cut.ragged = new Array(n);
       for (let i = 0; i < n; i++) {
         const t = n <= 1 ? 0.5 : i / (n - 1);
-        const s = clamp(t < 0.34 ? t / 0.34 : (1 - t) / 0.66, 0, 1);
-        cut.widths[i] = Math.max(0.08, Math.pow(Math.sin((s * Math.PI) / 2), 1.2));
+        const body = Math.pow(Math.sin(clamp(t < 0.34 ? t / 0.34 : (1 - t) / 0.66, 0, 1) * Math.PI / 2), 1.22);
+        const distFromTip = (n - 1 - i) / Math.max(5, n * 0.55);
+        const gradOpen = 0.14 + 0.86 * Math.pow(clamp(distFromTip, 0, 1), 0.85);
+        cut.widths[i] = Math.max(0.04, body * gradOpen);
         cut.ragged[i] = 0;
       }
       cut.bbox = calcBBox(cut.points, cut.baseW * 1.8);
@@ -1382,7 +1384,7 @@
         segs.forEach((seg, si) => {
           const rs = resamplePath(smoothRawPath(seg.pts), Math.max(12, Math.min(24, seg.pts.length + 6)));
           const c = buildCutData(rs, settings.brushStyle === 'claw' ? 'katana' : settings.brushStyle, clamp(maxSpd * 0.42, 0.3, 1.8), seg.widthMul);
-          c.progress = 1; c.openProgress = 0.65; c.wetness = 1;
+          c.progress = 1; c.openProgress = 0.28; c.wetness = 1;
           commitCut(c, si === 0);
         });
       }
@@ -1390,12 +1392,13 @@
     }
     canvas.addEventListener('pointerdown', (e) => {
       if ((e.button !== undefined && e.button !== 0) || closing) return;
+      if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.isGauze && window.__OR_HOSPITAL__.isGauze()) return;
       const p = getNormPointRaw(e); if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
       audio.unlock(); pointer = { active: true, id: e.pointerId, points: [p], lastTime: performance.now(), totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
       try { canvas.setPointerCapture(e.pointerId); } catch {}
       if (settings.carveMode === 'live') {
-        const bw = (settings.brushStyle === 'scalpel' ? 0.01 : settings.brushStyle === 'cleave' ? 0.04 : 0.025) * settings.depthScale;
-        liveCut = { id: -999, isLive: true, points: [p, { x: p.x + 0.002, y: p.y }], widths: [0.3, 0.3], ragged: [0, 0], baseW: bw, bbox: calcBBox([p], bw * 2), crossings: [], sprayDrops: [], bleedNodes: [], completedDrips: [], tone: settings.tone, style: settings.brushStyle, progress: 1, openProgress: 0.72, wetness: 1, alpha: 0.96, _geom: null, _gw: 0, _gh: 0 };
+        const bw = (settings.brushStyle === 'scalpel' ? 0.01 : settings.brushStyle === 'knife' ? 0.017 : settings.brushStyle === 'cleave' ? 0.04 : 0.025) * settings.depthScale;
+        liveCut = { id: -999, isLive: true, points: [p, { x: p.x + 0.002, y: p.y }], widths: [0.3, 0.3], ragged: [0, 0], baseW: bw, bbox: calcBBox([p], bw * 2), crossings: [], sprayDrops: [], bleedNodes: [], completedDrips: [], tone: settings.tone, style: settings.brushStyle, progress: 1, openProgress: 0.38, wetness: 1, alpha: 0.96, _geom: null, _gw: 0, _gh: 0 };
         activeSlashes.push(liveCut);
         haptic(8);
       }
@@ -1465,7 +1468,7 @@
     document.addEventListener('visibilitychange', () => { isPageHidden = document.hidden; if (isPageHidden) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastFrameTime = 0; saveSettings(); } else { lastFrameTime = 0; markDirty(); } });
   }
   function registerSW() {
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=6.3').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=7.0').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
   }
   function boot() {
     try {
@@ -1476,5 +1479,27 @@
       if (canvasHint) { canvasHint.textContent = 'Init error: ' + (err && err.message ? err.message : err); canvasHint.classList.remove('is-hidden'); }
     }
   }
+  window.__CS_BRIDGE__ = {
+    setBlade(id) {
+      if (!BLADE_CYCLE.includes(id)) return;
+      settings.brushStyle = id; saveSettings(); syncUI(); markDirty();
+    },
+    clear() { audio.unlock(); clearSlashes(); },
+    resize() { resizeCanvas(); markDirty(); },
+    notify(msg) { showToast(msg); },
+    playPickup() {
+      audio.unlock(); haptic(9);
+      if (!settings.soundEnabled || !audio.ctx || audio.ctx.state !== "running") return;
+      try {
+        const now = audio.ctx.currentTime;
+        [1680, 2740].forEach((hz, idx) => {
+          const o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+          o.type = "triangle"; o.frequency.setValueAtTime(hz, now); o.frequency.exponentialRampToValueAtTime(hz * 0.88, now + 0.08);
+          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(idx === 0 ? 0.08 : 0.04, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+          o.connect(g); g.connect(audio.master); o.start(now); o.stop(now + 0.1);
+        });
+      } catch {}
+    }
+  };
   boot();
 })();
