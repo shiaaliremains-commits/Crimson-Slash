@@ -444,7 +444,7 @@
 
   function markDirty() {
     needsDraw = true;
-    if (!isPageHidden && !rafId) rafId = markDirty();
+    if (!isPageHidden && !rafId) rafId = requestAnimationFrame(tick);
   }
   function markSettledDirty() { settledDirty = true; markDirty(); }
   function rebuildSettledComposite() {
@@ -1465,13 +1465,13 @@
     document.addEventListener('visibilitychange', () => { isPageHidden = document.hidden; if (isPageHidden) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastFrameTime = 0; saveSettings(); } else { lastFrameTime = 0; markDirty(); } });
   }
   function registerSW() {
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=6.1').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=6.3').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
   }
   function boot() {
     try {
       buildGrainTile(); initMotes(); resizeCanvas(); applyTheme(0);
       syncUI(); updateStatsDOM(); bindMusicEvents(); bindEvents();
-      registerSW(); requestAnimationFrame(tick);
+      registerSW(); markDirty();
     } catch (err) {
       if (canvasHint) { canvasHint.textContent = 'Init error: ' + (err && err.message ? err.message : err); canvasHint.classList.remove('is-hidden'); }
     }
