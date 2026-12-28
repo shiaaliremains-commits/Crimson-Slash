@@ -44,9 +44,9 @@ body.mode-hospital .or-tray{grid-area:tray;display:flex;flex-direction:column;ga
 .or-grab-ring{position:absolute;inset:0;border:2px solid #FF626A;opacity:0;pointer-events:none}
 .or-tool-slot.is-flash .or-grab-ring{animation:grabPulse .28s ease-out forwards}
 @keyframes grabPulse{0%{opacity:.95;transform:scale(.88)}100%{opacity:0;transform:scale(1.1)}}
-body.mode-hospital .or-hand{display:block;position:fixed;left:0;top:0;width:84px;height:96px;z-index:22;pointer-events:none;transform:translate3d(-260px,-260px,0);will-change:transform;opacity:0;transition:opacity .14s ease}
+body.mode-hospital .or-hand{display:block;position:fixed;left:0;top:0;width:92px;height:96px;z-index:22;pointer-events:none;transform:translate3d(-260px,-260px,0);will-change:transform;opacity:0;transition:opacity .14s ease}
 body.mode-hospital .or-hand.is-visible{opacity:1}
-.or-hand-back,.or-hand-front{position:absolute;inset:0;width:84px;height:96px;pointer-events:none}
+.or-hand-back,.or-hand-front{position:absolute;inset:0;width:92px;height:96px;pointer-events:none}
 .or-hand-back{z-index:1}
 .or-hand-tool{position:absolute;z-index:2;pointer-events:none}
 .or-hand-tool svg,.or-hand-back svg,.or-hand-front svg{width:100%;height:100%;display:block;overflow:visible}
@@ -67,3 +67,6 @@ body.mode-hospital .or-hand.is-holding .or-hand-grab{cursor:grabbing}
 .or-tip-dot{position:fixed;left:0;top:0;width:9px;height:9px;border-radius:999px;border:1.5px solid #FFFFFF;background:rgba(200,32,44,.75);box-shadow:0 0 0 1px rgba(0,0,0,.55);z-index:25;pointer-events:none;opacity:0;will-change:transform,opacity;transform:translate3d(-40px,-40px,0);transition:opacity .12s ease}
 .or-tip-dot.is-visible{opacity:1}
 .or-tip-dot.is-wipe{background:rgba(47,136,142,.8)}
+
+.or-hand-img{position:absolute;object-fit:contain;image-rendering:pixelated;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.or-slot-svg img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none;user-select:none}
