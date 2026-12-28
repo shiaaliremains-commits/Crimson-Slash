@@ -7,7 +7,7 @@
   <meta name="description" content="Interactive tactile crimson slash slab with realistic gravity fluid physics, smart corner splitting, and rotating vinyl music player.">
   <title>Crimson Slash</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./styles.css?v=6.1">
+  <link rel="stylesheet" href="./styles.css?v=6.2">
 </head>
 <body>
   <div class="paper-grain" id="paperGrain" aria-hidden="true"></div>
@@ -271,6 +271,17 @@
               <span class="cs-check" aria-hidden="true">✓</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      <div class="control-block">
+        <div class="control-head">
+          <span class="control-label">Carve Mode</span>
+          <span class="control-readout" id="carveModeReadout">On Release</span>
+        </div>
+        <div class="segmented segmented--2" id="carveModePresets" role="group" aria-label="Carve mode">
+          <button type="button" class="seg-btn is-active" data-mode="release">On Release</button>
+          <button type="button" class="seg-btn" data-mode="live">Instant Live</button>
         </div>
       </div>
 
@@ -559,13 +570,13 @@
   <audio id="bgAudio" preload="metadata"></audio>
     <script>
     try {
-      if (localStorage.getItem("cs_sw_clean") !== "6.1") {
-        localStorage.setItem("cs_sw_clean", "6.1");
+      if (localStorage.getItem("cs_sw_clean") !== "6.2") {
+        localStorage.setItem("cs_sw_clean", "6.2");
         if ("caches" in window) caches.keys().then(function(k){ return Promise.all(k.map(function(n){ return caches.delete(n); })); });
         if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); });
       }
     } catch (e) {}
   </script>
-  <script src="./app.js?v=6.1"></script>
+  <script src="./app.js?v=6.2"></script>
 </body>
 </html>

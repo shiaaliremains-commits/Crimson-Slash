@@ -14,7 +14,7 @@
     bloodFlow: 'real', depthScale: 1, darknessPace: 90, audioProfile: 'realistic',
     volume: 0.82, smartFix: true, showStats: true, velocitySpray: true,
     soundEnabled: true, hapticsEnabled: true, autoSlash: false, lifetimeSlashes: 0,
-    musicVolume: 0.7, musicLoop: true, musicMuted: false, showDisk: true, diskPulse: true
+    carveMode: 'release', musicVolume: 0.7, musicLoop: true, musicMuted: false, showDisk: true, diskPulse: true
   };
 
   const BLADE_NAMES = { katana: 'Katana', scalpel: 'Scalpel', cleave: 'Cleave', claw: 'Claw' };
@@ -60,7 +60,7 @@
   const tabStudio = $('tabStudio'), tabMusic = $('tabMusic'), panelStudio = $('panelStudio'), panelMusic = $('panelMusic');
   const skinColorSelect = $('skinColorSelect'), surfaceSelect = $('surfaceSelect'), styleSelect = $('styleSelect');
   const toneSelect = $('toneSelect'), paceSelect = $('paceSelect'), audioProfileSelect = $('audioProfileSelect');
-  const flowPresets = $('flowPresets'), flowReadout = $('flowReadout'), depthSlider = $('depthSlider'), depthReadout = $('depthReadout');
+  const carveModePresets = $('carveModePresets'), carveModeReadout = $('carveModeReadout'), flowPresets = $('flowPresets'), flowReadout = $('flowReadout'), depthSlider = $('depthSlider'), depthReadout = $('depthReadout');
   const volSlider = $('volSlider'), volReadout = $('volReadout'), smartFixToggle = $('smartFixToggle'), showStatsToggle = $('showStatsToggle');
   const soundSheetToggle = $('soundSheetToggle'), hapticToggle = $('hapticToggle'), sprayToggle = $('sprayToggle');
   const autoSlashToggle = $('autoSlashToggle'), lifetimeCountEl = $('lifetimeCount'), saveImgBtn = $('saveImgBtn'), sheetResetBtn = $('sheetResetBtn');
@@ -74,16 +74,16 @@
 
   const grainCanvas = document.createElement('canvas'), paperCanvas = document.createElement('canvas');
   const rimCanvas = document.createElement('canvas'), cleftCanvas = document.createElement('canvas');
-  const coreCanvas = document.createElement('canvas'), dripCanvas = document.createElement('canvas');
+  const coreCanvas = document.createElement('canvas'), dripCanvas = document.createElement('canvas'), settledCompCanvas = document.createElement('canvas');
   const paperCtx = paperCanvas.getContext('2d'), rimCtx = rimCanvas.getContext('2d');
-  const cleftCtx = cleftCanvas.getContext('2d'), coreCtx = coreCanvas.getContext('2d'), dripCtx = dripCanvas.getContext('2d');
+  const cleftCtx = cleftCanvas.getContext('2d'), coreCtx = coreCanvas.getContext('2d'), dripCtx = dripCanvas.getContext('2d'), settledCompCtx = settledCompCanvas.getContext('2d');
 
   let settings = loadSettings(), paused = false, slashCount = 0, inkEnergy = 0, displayDarkness = 0;
   let lastThemeKey = '', lastShownCount = -1, lastShownDark = -1;
   let reachedComplete = false, hasInteracted = false, nextSlashId = 1, shakeMag = 0, dpr = 1;
   let slashHistory = [], activeSlashes = [], activeDrips = [], recentDripLanes = [], pendingQueue = [], motes = [], bottomPool = [];
   let closing = false, closeElapsed = 0, closingCuts = [], closeStartEnergy = 0;
-  let autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0, lastDripSoundTime = 0;
+  let rafId = 0, needsDraw = true, settledDirty = true, isPageHidden = false, liveCut = null, liveLastSegT = 0, autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0, lastDripSoundTime = 0;
   let pointer = { active: false, id: null, points: [], lastTime: 0, totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
   let musicState = { hasTrack: false, isLocal: false, audioUrl: null, coverUrl: null, analyserCtx: null, analyser: null, sourceNode: null, freqData: null, pulseVal: 0, seeking: false };
   let diskDrag = { active: false, id: null, startX: 0, startY: 0, origL: 0, origT: 0, moved: false };
@@ -125,6 +125,7 @@
         musicLoop: typeof p.musicLoop === 'boolean' ? p.musicLoop : true,
         musicMuted: p.musicMuted === true,
         showDisk: typeof p.showDisk === 'boolean' ? p.showDisk : true,
+        carveMode: p.carveMode === 'live' ? 'live' : 'release',
         diskPulse: typeof p.diskPulse === 'boolean' ? p.diskPulse : true
       };
     } catch { return { ...DEFAULT_SETTINGS }; }
@@ -441,15 +442,30 @@
     for (let i = 0; i < 14; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 });
   }
 
+  function markDirty() {
+    needsDraw = true;
+    if (!isPageHidden && !rafId) rafId = markDirty();
+  }
+  function markSettledDirty() { settledDirty = true; markDirty(); }
+  function rebuildSettledComposite() {
+    if (!settledDirty || settledCompCanvas.width === 0 || settledCompCanvas.height === 0) return;
+    settledDirty = false;
+    const w = settledCompCanvas.width, h = settledCompCanvas.height;
+    settledCompCtx.clearRect(0, 0, w, h);
+    settledCompCtx.drawImage(rimCanvas, 0, 0);
+    settledCompCtx.drawImage(cleftCanvas, 0, 0);
+    settledCompCtx.drawImage(coreCanvas, 0, 0);
+    settledCompCtx.drawImage(dripCanvas, 0, 0);
+  }
   function resizeCanvas() {
     const rect = canvasFrame.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
     if (canvas.width === pw && canvas.height === ph) return;
-    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, dripCanvas].forEach((c) => { c.width = pw; c.height = ph; });
+    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, dripCanvas, settledCompCanvas].forEach((c) => { c.width = pw; c.height = ph; });
     for (let i = 0; i < slashHistory.length; i++) slashHistory[i]._geom = null;
-    rebuildPaperCache(); rebuildAllPlanes();
+    rebuildPaperCache(); rebuildAllPlanes(); markSettledDirty();
   }
 
   function clipSegmentToEdge(a, b) {
@@ -613,8 +629,48 @@
   function eraseOldBloodInsideCut(cut) {
     if (dripCanvas.width === 0 || dripCanvas.height === 0) return;
     const geom = sliceGeom(cut, 1, 1, dripCanvas.width, dripCanvas.height); if (!geom) return;
-    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.globalAlpha = 1;
+    dripCtx.save(); dripCtx.globalCompositeOperation = "destination-out"; dripCtx.globalAlpha = 1;
     traceGash(dripCtx, geom, 0.96, 0, 0, true); dripCtx.fill(); dripCtx.restore();
+    markSettledDirty();
+  }
+  function severActiveDripsBySegment(a, b, cutObj) {
+    const spawned = [];
+    for (let i = activeDrips.length - 1; i >= 0; i--) {
+      const d = activeDrips[i];
+      if (cutObj && d.slashId === cutObj.id) continue;
+      const full = d.trail.concat([{ x: d.x, y: d.y, r: d.r }]);
+      for (let k = 0; k < full.length - 1; k++) {
+        const hit = segIntersect(a, b, full[k], full[k + 1]);
+        if (!hit) continue;
+        const upper = full.slice(0, k + 1).concat([{ x: hit.x, y: hit.y, r: full[k].r }]);
+        if (upper.length >= 2) {
+          const parent = slashHistory.find((s) => s.id === d.slashId);
+          if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: upper, endR: full[k].r });
+          renderBatchedTrail(dripCtx, TONES[d.tone] || TONES.arterial, upper, null, full[k].r, 0.36, dripCanvas.width, dripCanvas.height);
+        }
+        const padY = Math.max(0.012, (cutObj ? cutObj.baseW : 0.022) * 0.58);
+        const below = full.slice(k + 1).filter((pt) => pt.y > hit.y + padY * 0.4);
+        const tailStart = { x: hit.x, y: Math.min(0.98, hit.y + padY), r: d.r };
+        if (d.y > hit.y + padY * 0.5) {
+          d.trail = [tailStart].concat(below);
+          d.lastRecX = d.x; d.lastRecY = d.y;
+          d.guideCut = null;
+          d.slashId = -1;
+        } else {
+          activeDrips.splice(i, 1);
+        }
+        if (cutObj && hasClearance(cutObj.bleedNodes, hit.x, hit.y, 0.028)) {
+          cutObj.bleedNodes.push({ t: 0.5, x: hit.x, y: hit.y, r: d.r * 0.9, maxR: Math.max(d.r * 1.15, 0.0065), growDelay: 0.1, growRate: 0.85, willDrip: true, slideInside: false, dripped: false });
+        }
+        markSettledDirty();
+        break;
+      }
+    }
+    return spawned;
+  }
+  function severActiveDripsByCut(cutObj) {
+    const pts = cutObj.points;
+    for (let i = 0; i < pts.length - 1; i++) severActiveDripsBySegment(pts[i], pts[i + 1], cutObj);
   }
 
   function renderOpticalBead(tc, toneObj, bx, by, rPx, wetness) {
@@ -632,9 +688,14 @@
   }
 
   function drawCrossingMerge(tc, cr, fillStyle, alpha, scale, w, h, minDim) {
-    tc.save(); tc.globalAlpha = alpha; tc.fillStyle = fillStyle;
-    tc.translate(cr.x*w, cr.y*h); tc.rotate(cr.midA);
-    tc.beginPath(); tc.ellipse(0, 0, cr.r*minDim*scale*0.95, cr.r*minDim*scale*0.68, 0, 0, Math.PI*2); tc.fill(); tc.restore();
+    const cx = cr.x * w, cy = cr.y * h, r = Math.max(2, cr.r * minDim * scale * 0.82);
+    tc.save(); tc.translate(cx, cy); tc.rotate(cr.midA);
+    tc.scale(1.12, 0.76);
+    const rg = tc.createRadialGradient(0, 0, r * 0.15, 0, 0, r);
+    rg.addColorStop(0, fillStyle); rg.addColorStop(0.62, fillStyle); rg.addColorStop(1, "rgba(0,0,0,0)");
+    tc.globalAlpha = alpha * 0.9; tc.fillStyle = rg;
+    tc.beginPath(); tc.arc(0, 0, r, 0, Math.PI * 2); tc.fill();
+    tc.restore();
   }
 
   function drawRimPlane(tc, cut, geom, wetness) {
@@ -745,16 +806,19 @@
     renderBatchedTrail(dripCtx, toneObj, drip.trail, null, drip.r, 0.32, w, h);
     const last = drip.trail[drip.trail.length - 1];
     if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, drip.r*1.1*Math.min(w,h), 0.34);
+    markSettledDirty();
   }
   function bakeCut(cut) {
     const w = rimCanvas.width, h = rimCanvas.height, geom = sliceGeom(cut, 1, 1, w, h); if (!geom) return;
     drawRimPlane(rimCtx, cut, geom, 0.28); drawCleftPlane(cleftCtx, cut, geom, 0.28, w, h);
     drawCorePlane(coreCtx, cut, geom, 0.28, w, h); drawFluidPlane(dripCtx, cut, geom, 0.28, w, h);
     cut.baked = true;
+    markSettledDirty();
   }
   function clearPlanes() {
     const w = rimCanvas.width, h = rimCanvas.height;
     rimCtx.clearRect(0,0,w,h); cleftCtx.clearRect(0,0,w,h); coreCtx.clearRect(0,0,w,h); dripCtx.clearRect(0,0,w,h);
+    markSettledDirty();
   }
   function rebuildAllPlanes() {
     if (rimCanvas.width === 0 || rimCanvas.height === 0) return;
@@ -880,7 +944,7 @@
   }
   function commitCut(cut, playSound) {
     while (activeSlashes.length >= MAX_ACTIVE_CUTS) bakeCut(activeSlashes.shift());
-    eraseOldBloodInsideCut(cut); activeSlashes.push(cut); slashHistory.push(cut);
+    severActiveDripsByCut(cut); eraseOldBloodInsideCut(cut); activeSlashes.push(cut); markDirty(); slashHistory.push(cut);
     if (slashHistory.length > MAX_HISTORY) slashHistory.shift();
     slashCount += 1; inkEnergy += cut.inkWeight; settings.lifetimeSlashes += 1; saveSettings();
     if (!hasInteracted) { hasInteracted = true; canvasHint.classList.add('is-hidden'); }
@@ -973,11 +1037,9 @@
         const s = activeSlashes[i], g = sliceGeom(s, s.progress, s.openProgress, w, h);
         if (g) geoms.push({ s, g });
       }
-      ctx.drawImage(rimCanvas, 0, 0);
+      rebuildSettledComposite();
       for (let i = 0; i < geoms.length; i++) drawRimPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness);
-      ctx.drawImage(cleftCanvas, 0, 0);
-      ctx.drawImage(coreCanvas, 0, 0);
-      ctx.drawImage(dripCanvas, 0, 0);
+      ctx.drawImage(settledCompCanvas, 0, 0);
       for (let i = 0; i < geoms.length; i++) drawCleftPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
       for (let i = 0; i < geoms.length; i++) drawCorePlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
 
@@ -1037,74 +1099,82 @@
   }
 
   function tick(now) {
-    requestAnimationFrame(tick);
+    rafId = 0;
+    if (isPageHidden) return;
     if (!lastFrameTime) lastFrameTime = now;
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime)/1000));
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
-    updateDiskPulse(dt);
-
+    const musicPulsing = Boolean(settings.diskPulse && musicState.hasTrack && !bgAudio.paused);
+    if (musicPulsing) updateDiskPulse(dt);
+    let activeWork = false;
     if (closing) {
       if (!paused) {
-        closeElapsed += dt; inkEnergy = closeStartEnergy * (1 - easeInOutCubic(clamp(closeElapsed/CLOSE_DURATION, 0, 1)));
+        activeWork = true;
+        closeElapsed += dt; inkEnergy = closeStartEnergy * (1 - easeInOutCubic(clamp(closeElapsed / CLOSE_DURATION, 0, 1)));
         if (closeElapsed >= CLOSE_DURATION) {
           closing = false; closeElapsed = 0; closingCuts = []; slashHistory = []; activeSlashes = [];
           activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
-          slashCount = 0; inkEnergy = 0; reachedComplete = false;
-          completeBadge.classList.remove('is-visible'); undoBtn.disabled = true; clearPlanes();
+          slashCount = 0; inkEnergy = 0; reachedComplete = false; liveCut = null;
+          completeBadge.classList.remove("is-visible"); undoBtn.disabled = true; clearPlanes();
         }
       }
     } else {
-      for (let i = pendingQueue.length - 1; i >= 0; i--) { pendingQueue[i].delay -= dt; if (pendingQueue[i].delay <= 0) pendingQueue.splice(i,1)[0].fn(); }
+      if (pendingQueue.length > 0) activeWork = true;
+      for (let i = pendingQueue.length - 1; i >= 0; i--) { pendingQueue[i].delay -= dt; if (pendingQueue[i].delay <= 0) pendingQueue.splice(i, 1)[0].fn(); }
       if (!paused && settings.autoSlash) {
-        autoTimer -= dt; if (autoTimer <= 0) { spawnUserStroke(makeAutoLine(), 0.85, true); autoTimer = 1.1 + Math.random()*0.7; }
+        activeWork = true;
+        autoTimer -= dt; if (autoTimer <= 0) { spawnUserStroke(makeAutoLine(), 0.85, true); autoTimer = 1.1 + Math.random() * 0.7; }
       }
       for (let i = activeSlashes.length - 1; i >= 0; i--) {
         const s = activeSlashes[i];
+        if (s.isLive) { activeWork = true; continue; }
         if (!paused || s.progress < 1) {
-          if (s.progress < 1) s.progress = Math.min(1, s.progress + dt/s.duration);
-          else { s.openProgress = Math.min(1, s.openProgress + dt*4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt*0.55); }
+          activeWork = true;
+          if (s.progress < 1) s.progress = Math.min(1, s.progress + dt / s.duration);
+          else { s.openProgress = Math.min(1, s.openProgress + dt * 4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 0.55); }
           let anyPending = false;
           if (!paused && s.progress >= 0.7) {
             for (let b = 0; b < s.bleedNodes.length; b++) {
               const bn = s.bleedNodes[b];
               if (bn.growDelay > 0) { bn.growDelay -= dt; anyPending = true; continue; }
-              if (bn.r < bn.maxR) { bn.r = Math.min(bn.maxR, bn.r + bn.maxR*bn.growRate*dt); anyPending = true; }
+              if (bn.r < bn.maxR) { bn.r = Math.min(bn.maxR, bn.r + bn.maxR * bn.growRate * dt); anyPending = true; }
               else if (bn.willDrip && !bn.dripped) { bn.dripped = true; spawnDripFromNode(s, bn); }
             }
           }
           if (s.progress >= 1 && s.openProgress >= 1 && s.wetness <= 0.29 && !anyPending) { bakeCut(s); activeSlashes.splice(i, 1); }
         }
       }
-      if (!paused) {
+      if (!paused && activeDrips.length > 0) {
+        activeWork = true;
         for (let i = activeDrips.length - 1; i >= 0; i--) {
-          const d = activeDrips[i], subSteps = clamp(Math.ceil((d.vy*dt)/0.005), 1, 4), subDt = dt/subSteps;
+          const d = activeDrips[i], subSteps = clamp(Math.ceil((d.vy * dt) / 0.005), 1, 4), subDt = dt / subSteps;
           let finished = false;
           for (let st = 0; st < subSteps; st++) {
-            d.phase += subDt*3.8;
-            const slip = 0.36 + 0.64*Math.pow(Math.sin(d.phase)*0.5 + 0.5, 1.6);
+            d.phase += subDt * 3.8;
+            const slip = 0.36 + 0.64 * Math.pow(Math.sin(d.phase) * 0.5 + 0.5, 1.6);
             if (d.guideCut) {
               const gCut = d.guideCut, ni = d.guideIdx + gCut.slope.slopeDir;
               if (ni >= 0 && ni < gCut.points.length) {
-                const tp = gCut.points[ni], dx = tp.x - d.x, dy = tp.y - d.y, dist = Math.hypot(dx, dy), mv = d.vy*1.15*subDt;
-                if (dist <= mv) { d.x = tp.x; d.y = tp.y; d.guideIdx = ni; } else { d.x += (dx/dist)*mv; d.y += (dy/dist)*mv; }
-                d.traveled += mv*0.45;
+                const tp = gCut.points[ni], dx = tp.x - d.x, dy = tp.y - d.y, dist = Math.hypot(dx, dy), mv = d.vy * 1.15 * subDt;
+                if (dist <= mv) { d.x = tp.x; d.y = tp.y; d.guideIdx = ni; } else { d.x += (dx / dist) * mv; d.y += (dy / dist) * mv; }
+                d.traveled += mv * 0.45;
               } else d.guideCut = null;
             } else {
-              const stepY = d.vy*slip*subDt;
-              d.vx += (Math.random()-0.5)*0.004*subDt*8; d.vx *= 0.92;
-              d.x = clamp(d.x + d.vx*subDt*3.5, 0.02, 0.98); d.y += stepY; d.traveled += stepY;
+              const stepY = d.vy * slip * subDt;
+              d.vx += (Math.random() - 0.5) * 0.004 * subDt * 8; d.vx *= 0.92;
+              d.x = clamp(d.x + d.vx * subDt * 3.5, 0.02, 0.98); d.y += stepY; d.traveled += stepY;
               const hit = findInterceptingCut(d); if (hit) { d.guideCut = hit.cut; d.guideIdx = hit.idx; d.slashId = hit.cut.id; }
             }
-            d.r = d.startR*(1 - clamp(d.traveled/d.maxLen, 0, 1)*0.38);
-            if (Math.hypot(d.x - d.lastRecX, d.y - d.lastRecY) >= 0.0055) { d.lastRecX = d.x; d.lastRecY = d.y; d.trail.push({ x:d.x, y:d.y, r:d.r }); }
+            d.r = d.startR * (1 - clamp(d.traveled / d.maxLen, 0, 1) * 0.38);
+            if (Math.hypot(d.x - d.lastRecX, d.y - d.lastRecY) >= 0.0055) { d.lastRecX = d.x; d.lastRecY = d.y; d.trail.push({ x: d.x, y: d.y, r: d.r }); }
             if (d.y >= 0.982) {
-              d.trail.push({ x:d.x, y:0.982, r:d.r });
+              d.trail.push({ x: d.x, y: 0.982, r: d.r });
               let merged = false;
-              for (let p = 0; p < bottomPool.length; p++) if (Math.abs(bottomPool[p].x - d.x) < 0.036) { bottomPool[p].r = Math.min(0.024, bottomPool[p].r + d.startR*0.35); merged = true; break; }
-              if (!merged) { bottomPool.push({ x:d.x, r:d.startR*1.15, tone:d.tone }); if (bottomPool.length > 30) bottomPool.shift(); }
+              for (let p = 0; p < bottomPool.length; p++) if (Math.abs(bottomPool[p].x - d.x) < 0.036) { bottomPool[p].r = Math.min(0.024, bottomPool[p].r + d.startR * 0.35); merged = true; break; }
+              if (!merged) { bottomPool.push({ x: d.x, r: d.startR * 1.15, tone: d.tone }); if (bottomPool.length > 30) bottomPool.shift(); }
               if (Math.random() < 0.3) audio.drip(); finished = true; break;
             }
-            if (d.traveled >= d.maxLen) { d.trail.push({ x:d.x, y:d.y, r:d.r }); finished = true; break; }
+            if (d.traveled >= d.maxLen) { d.trail.push({ x: d.x, y: d.y, r: d.r }); finished = true; break; }
           }
           if (finished) { bakeDrip(d); activeDrips.splice(i, 1); }
         }
@@ -1112,9 +1182,20 @@
       }
     }
     const targetDark = getTargetDarkness();
-    displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt*(closing ? 8 : 3.2)));
-    if (Math.abs(displayDarkness - targetDark) < 0.05) displayDarkness = targetDark;
-    applyTheme(displayDarkness/100); updateStatsDOM(); renderComposite(dt);
+    if (Math.abs(displayDarkness - targetDark) > 0.06) {
+      displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (closing ? 8 : 3.2)));
+      activeWork = true;
+    } else { displayDarkness = targetDark; }
+    if (shakeMag > 0.05 || pointer.active) activeWork = true;
+    if (needsDraw || activeWork) {
+      needsDraw = false;
+      applyTheme(displayDarkness / 100); updateStatsDOM(); renderComposite(dt);
+    }
+    if (!isPageHidden && (activeWork || musicPulsing)) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      lastFrameTime = 0;
+    }
   }
 
   function showToast(msg) { toastEl.textContent = msg; toastEl.classList.add('is-visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2000); }
@@ -1125,14 +1206,14 @@
     slashCount = Math.max(0, slashCount - 1); inkEnergy = Math.max(0, inkEnergy - rem.inkWeight);
     reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
     completeBadge.classList.toggle('is-visible', reachedComplete); undoBtn.disabled = slashHistory.length === 0;
-    rebuildAllPlanes(); audio.click(); haptic(8);
+    rebuildAllPlanes(); markSettledDirty(); audio.click(); haptic(8);
   }
   function clearSlashes() {
     if (closing) return;
     if (slashCount === 0 && activeSlashes.length === 0 && activeDrips.length === 0) { audio.click(); showToast('Surface is clean'); return; }
     pendingQueue = []; activeDrips = []; recentDripLanes = []; bottomPool = [];
     closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy; closingCuts = slashHistory.slice(-MAX_CLOSING_CUTS); activeSlashes = [];
-    audio.sealClose(); haptic([12,24,10]);
+    liveCut = null; audio.sealClose(); haptic([12,24,10]); markDirty();
   }
   function resetExperience() {
     settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 }; saveSettings();
@@ -1149,7 +1230,7 @@
     try { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'crimson-slash-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); audio.click(); showToast('Snapshot saved'); }
     catch { showToast('Could not save snapshot'); }
   }
-  function setPaused(next) { paused = next; pauseBtn.classList.toggle('is-paused', paused); pauseBtn.setAttribute('aria-pressed', String(paused)); pausedPill.classList.toggle('is-visible', paused); audio.click(); haptic(10); }
+  function setPaused(next) { paused = next; markDirty(); pauseBtn.classList.toggle('is-paused', paused); pauseBtn.setAttribute('aria-pressed', String(paused)); pausedPill.classList.toggle('is-visible', paused); audio.click(); haptic(10); }
   function syncCustomSelect(sel, valStr) {
     sel.dataset.value = valStr;
     const jpEl = sel.querySelector('.custom-select-trigger .cs-jp'), swEl = sel.querySelector('.custom-select-trigger .cs-swatch'), lblEl = sel.querySelector('.custom-select-trigger .cs-label');
@@ -1160,9 +1241,12 @@
   }
   function syncUI() {
     brandSubEl.textContent = SKIN_COLORS[settings.skinColor].name + ' · ' + BLADE_NAMES[settings.brushStyle];
-    quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle]; flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label;
+    quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle]; carveModeReadout.textContent = settings.carveMode === 'live' ? 'Instant Live' : 'On Release';
+    carveModePresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.mode === settings.carveMode));
+    flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label;
     depthSlider.value = String(settings.depthScale); depthReadout.textContent = settings.depthScale.toFixed(2) + '×';
     volSlider.value = String(settings.volume); volReadout.textContent = Math.round(settings.volume*100) + '%';
+    carveModePresets.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => { audio.unlock(); settings.carveMode = b.dataset.mode; saveSettings(); syncUI(); audio.click(); haptic(8); showToast(settings.carveMode === 'live' ? 'Instant Live carving' : 'Carve on release'); }));
     flowPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.flow === settings.bloodFlow));
     syncCustomSelect(skinColorSelect, settings.skinColor); syncCustomSelect(surfaceSelect, settings.surface);
     syncCustomSelect(styleSelect, settings.brushStyle); syncCustomSelect(toneSelect, settings.tone);
@@ -1254,7 +1338,7 @@
       musicTitleEl.textContent = 'No track loaded'; musicSubtitleEl.textContent = 'Pick a phone file or direct audio URL';
       musicSeekSlider.value = '0'; musicTimeCur.textContent = '0:00'; musicTimeDur.textContent = '0:00'; syncDiskVisibility(); showToast('Track removed');
     });
-    bgAudio.addEventListener('play', syncDiskVisibility); bgAudio.addEventListener('pause', syncDiskVisibility); bgAudio.addEventListener('ended', syncDiskVisibility);
+    bgAudio.addEventListener('play', () => { syncDiskVisibility(); markDirty(); }); bgAudio.addEventListener('pause', syncDiskVisibility); bgAudio.addEventListener('ended', syncDiskVisibility);
     bgAudio.addEventListener('loadedmetadata', () => { musicTimeDur.textContent = formatTime(bgAudio.duration); });
     bgAudio.addEventListener('timeupdate', () => { if (musicState.seeking || !bgAudio.duration) return; musicTimeCur.textContent = formatTime(bgAudio.currentTime); musicSeekSlider.value = String((bgAudio.currentTime/bgAudio.duration)*100); });
     bgAudio.addEventListener('error', () => { if (musicState.hasTrack) showToast('Audio could not be played'); });
@@ -1272,26 +1356,74 @@
     musicDisk.addEventListener('pointerup', endDisk); musicDisk.addEventListener('pointercancel', endDisk);
   }
   function bindEvents() {
+    function updateLiveCutGeometry(cut) {
+      const n = cut.points.length;
+      cut.widths = new Array(n); cut.ragged = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const t = n <= 1 ? 0.5 : i / (n - 1);
+        const s = clamp(t < 0.34 ? t / 0.34 : (1 - t) / 0.66, 0, 1);
+        cut.widths[i] = Math.max(0.08, Math.pow(Math.sin((s * Math.PI) / 2), 1.2));
+        cut.ragged[i] = 0;
+      }
+      cut.bbox = calcBBox(cut.points, cut.baseW * 1.8);
+      cut._geom = null;
+    }
+    function finalizeLiveCut() {
+      const lc = liveCut; liveCut = null;
+      const dist = pointer.totalDist, maxSpd = pointer.maxSpeed, pts = pointer.points.slice();
+      pointer.active = false; pointer.id = null; pointer.points = [];
+      if (!lc || closing) return;
+      activeSlashes = activeSlashes.filter((s) => s !== lc);
+      if (dist < 0.045) {
+        spawnUserStroke(makeAutoLine(pts[0]), 0.9, true);
+      } else {
+        const smooth = smoothRawPath(pts);
+        const segs = splitSmartStroke(smooth);
+        segs.forEach((seg, si) => {
+          const rs = resamplePath(smoothRawPath(seg.pts), Math.max(12, Math.min(24, seg.pts.length + 6)));
+          const c = buildCutData(rs, settings.brushStyle === 'claw' ? 'katana' : settings.brushStyle, clamp(maxSpd * 0.42, 0.3, 1.8), seg.widthMul);
+          c.progress = 1; c.openProgress = 0.65; c.wetness = 1;
+          commitCut(c, si === 0);
+        });
+      }
+      markDirty();
+    }
     canvas.addEventListener('pointerdown', (e) => {
       if ((e.button !== undefined && e.button !== 0) || closing) return;
       const p = getNormPointRaw(e); if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
-      audio.unlock(); pointer = { active:true, id:e.pointerId, points:[p], lastTime:performance.now(), totalDist:0, maxSpeed:0, lastLiveSound:0 };
+      audio.unlock(); pointer = { active: true, id: e.pointerId, points: [p], lastTime: performance.now(), totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
       try { canvas.setPointerCapture(e.pointerId); } catch {}
+      if (settings.carveMode === 'live') {
+        const bw = (settings.brushStyle === 'scalpel' ? 0.01 : settings.brushStyle === 'cleave' ? 0.04 : 0.025) * settings.depthScale;
+        liveCut = { id: -999, isLive: true, points: [p, { x: p.x + 0.002, y: p.y }], widths: [0.3, 0.3], ragged: [0, 0], baseW: bw, bbox: calcBBox([p], bw * 2), crossings: [], sprayDrops: [], bleedNodes: [], completedDrips: [], tone: settings.tone, style: settings.brushStyle, progress: 1, openProgress: 0.72, wetness: 1, alpha: 0.96, _geom: null, _gw: 0, _gh: 0 };
+        activeSlashes.push(liveCut);
+        haptic(8);
+      }
+      markDirty();
     });
     canvas.addEventListener('pointermove', (e) => {
       if (!pointer.active || e.pointerId !== pointer.id) return;
-      const now = performance.now(), raw = getNormPointRaw(e), prev = pointer.points[pointer.points.length-1];
+      const now = performance.now(), raw = getNormPointRaw(e), prev = pointer.points[pointer.points.length - 1];
       if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
-        const edge = clipSegmentToEdge(prev, raw), dE = Math.hypot(edge.x-prev.x, edge.y-prev.y);
-        if (dE >= 0.002) { pointer.points.push(edge); pointer.totalDist += dE; } finishPointerCut(); return;
+        const edge = clipSegmentToEdge(prev, raw), dE = Math.hypot(edge.x - prev.x, edge.y - prev.y);
+        if (dE >= 0.002) { pointer.points.push(edge); pointer.totalDist += dE; if (liveCut) { liveCut.points.push(edge); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, edge, liveCut); eraseOldBloodInsideCut(liveCut); } }
+        if (liveCut) finalizeLiveCut(); else finishPointerCut();
+        return;
       }
-      const d = Math.hypot(raw.x-prev.x, raw.y-prev.y); if (d < 0.006) return;
-      const spd = d / Math.max(0.004, (now - pointer.lastTime)/1000);
+      const d = Math.hypot(raw.x - prev.x, raw.y - prev.y); if (d < 0.006) return;
+      const spd = d / Math.max(0.004, (now - pointer.lastTime) / 1000);
       pointer.totalDist += d; if (spd > pointer.maxSpeed) pointer.maxSpeed = spd; pointer.lastTime = now; pointer.points.push(raw);
       if (pointer.points.length > 72) pointer.points.shift();
+      if (liveCut) {
+        liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift();
+        updateLiveCutGeometry(liveCut);
+        severActiveDripsBySegment(prev, raw, liveCut);
+        eraseOldBloodInsideCut(liveCut);
+      }
       if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
+      markDirty();
     });
-    const endPtr = (e) => { if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return; finishPointerCut(); };
+    const endPtr = (e) => { if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return; if (liveCut) finalizeLiveCut(); else finishPointerCut(); markDirty(); };
     canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 
     undoBtn.addEventListener('click', () => { audio.unlock(); undoLastCut(); });
@@ -1330,7 +1462,7 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('.custom-select')) closeAllSelects(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && settingsSheet.classList.contains('is-open')) closeSheet(); });
     if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(canvasFrame); else window.addEventListener('resize', resizeCanvas);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { lastFrameTime = 0; saveSettings(); } });
+    document.addEventListener('visibilitychange', () => { isPageHidden = document.hidden; if (isPageHidden) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastFrameTime = 0; saveSettings(); } else { lastFrameTime = 0; markDirty(); } });
   }
   function registerSW() {
     if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=6.1').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
