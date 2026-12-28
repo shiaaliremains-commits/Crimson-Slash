@@ -1,4 +1,3 @@
-/* Abandoned 2D Operating Room Theme & Interactive Instrument Tray */
 .or-backdrop,
 .or-lamp-wrap,
 .or-dark-veil,
@@ -8,49 +7,66 @@
 }
 
 body.mode-hospital {
-  background: #141B19;
-  color: #DDE5DF;
+  background: #141414;
+  color: #E0E2E0;
 }
 
 body.mode-hospital .paper-grain {
-  opacity: 0.1;
+  opacity: 0.08;
   mix-blend-mode: overlay;
 }
 
-/* Grimy aged ceramic operating room wall */
+/* Dark checkered operating room floor + grime + overhead steel pipes */
 body.mode-hospital .or-backdrop {
   display: block;
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 85% 55% at 42% 16%, rgba(188, 214, 200, 0.19) 0%, rgba(44, 62, 58, 0.08) 46%, rgba(10, 14, 13, 0.88) 100%),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.24) 0px, rgba(0, 0, 0, 0.24) 1px, transparent 1px, transparent 54px),
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0px, rgba(0, 0, 0, 0.22) 1px, transparent 1px, transparent 54px),
-    linear-gradient(180deg, #273330 0%, #1C2623 56%, #131917 100%);
+  background-color: #1A1A1A;
+  background-image:
+    radial-gradient(ellipse 90% 60% at 38% 22%, rgba(200, 206, 202, 0.14) 0%, rgba(12, 12, 12, 0.72) 100%),
+    conic-gradient(#2E2E2E 90deg, #161616 90deg 180deg, #2E2E2E 180deg 270deg, #161616 270deg);
+  background-size: 100% 100%, 56px 56px;
 }
 
-/* Subtle rust/damp grunge wall streaks */
+/* Subtle aging grime & faint dark crimson ambient streaks */
 body.mode-hospital .or-backdrop::before {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 12% 84%, rgba(62, 34, 22, 0.42) 0%, transparent 28%),
-    radial-gradient(circle at 86% 18%, rgba(56, 36, 20, 0.34) 0%, transparent 26%),
-    radial-gradient(circle at 28% 22%, rgba(0, 0, 0, 0.28) 0%, transparent 20%),
-    linear-gradient(180deg, rgba(8, 12, 11, 0.38) 0%, transparent 28%, rgba(12, 10, 8, 0.45) 100%);
+    radial-gradient(circle at 15% 78%, rgba(68, 28, 24, 0.28) 0%, transparent 26%),
+    radial-gradient(circle at 76% 32%, rgba(56, 22, 18, 0.24) 0%, transparent 24%),
+    repeating-linear-gradient(90deg, transparent 0px, transparent 18px, rgba(0, 0, 0, 0.16) 18px, rgba(0, 0, 0, 0.16) 19px);
+  opacity: 0.65;
 }
 
-/* Overhead broken fluorescent surgical lamp */
+/* Overhead metallic industrial conduit pipes along top */
+body.mode-hospital .or-backdrop::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: max(2.2rem, calc(env(safe-area-inset-top) + 1.4rem));
+  background:
+    linear-gradient(180deg, #555958 0%, #7C817F 28%, #2E3130 68%, #161717 100%);
+  background-size: 100% 0.68rem;
+  background-repeat: no-repeat;
+  background-position: 0 0.25rem;
+  opacity: 0.55;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+/* Overhead flickering fluorescent lamp */
 body.mode-hospital .or-lamp-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
   position: fixed;
   top: 0;
-  left: 42%;
+  left: 38%;
   transform: translateX(-50%);
   z-index: 2;
   pointer-events: none;
@@ -58,226 +74,259 @@ body.mode-hospital .or-lamp-wrap {
 
 .or-lamp-cord {
   width: 3px;
-  height: max(12px, env(safe-area-inset-top));
-  background: linear-gradient(90deg, #0D100F, #3B4440, #0D100F);
+  height: max(8px, env(safe-area-inset-top));
+  background: linear-gradient(90deg, #0D0E0E, #464A48, #0D0E0E);
 }
 
 .or-lamp-fixture {
-  width: min(14rem, 52vw);
-  height: 0.72rem;
-  border-radius: 0 0 0.7rem 0.7rem;
-  background: linear-gradient(180deg, #2B3330 0%, #55615C 48%, #1F2624 100%);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  width: min(12rem, 48vw);
+  height: 0.62rem;
+  border-radius: 0 0 0.55rem 0.55rem;
+  background: linear-gradient(180deg, #2D302F 0%, #686E6C 48%, #202221 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
   position: relative;
 }
 
 .or-lamp-bulb {
   position: absolute;
-  left: 0.55rem;
-  right: 0.55rem;
-  bottom: -0.18rem;
-  height: 0.26rem;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: -0.16rem;
+  height: 0.22rem;
   border-radius: 999px;
-  background: #E8F8EC;
-  box-shadow: 0 0 18px rgba(206, 240, 222, 0.85), 0 0 48px rgba(176, 226, 206, 0.45);
+  background: #EDF3EE;
+  box-shadow: 0 0 16px rgba(220, 232, 224, 0.78), 0 0 40px rgba(190, 206, 198, 0.36);
   transition: opacity 0.06s linear;
 }
 
 .or-lamp-cone {
-  width: min(26rem, 96vw);
-  height: 55vh;
-  background: linear-gradient(180deg, rgba(206, 238, 222, 0.14) 0%, rgba(168, 212, 196, 0.04) 52%, transparent 100%);
+  width: min(24rem, 90vw);
+  height: 52vh;
+  background: linear-gradient(180deg, rgba(224, 232, 226, 0.1) 0%, transparent 100%);
   clip-path: polygon(26% 0%, 74% 0%, 100% 100%, 0% 100%);
-  margin-top: -0.05rem;
   transition: opacity 0.06s linear;
 }
 
-/* Darkness flicker overlay (cheap GPU opacity only -> zero phone heat!) */
 body.mode-hospital .or-dark-veil {
   display: block;
   position: fixed;
   inset: 0;
-  z-index: 25;
-  background: #050707;
+  z-index: 24;
+  background: #050505;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.07s linear;
 }
-
 body.mode-hospital.lamp-dim .or-lamp-bulb,
-body.mode-hospital.lamp-dim .or-lamp-cone {
-  opacity: 0.32;
-}
-body.mode-hospital.lamp-dim .or-dark-veil {
-  opacity: 0.36;
-}
+body.mode-hospital.lamp-dim .or-lamp-cone { opacity: 0.32; }
+body.mode-hospital.lamp-dim .or-dark-veil { opacity: 0.34; }
 body.mode-hospital.lamp-off .or-lamp-bulb,
-body.mode-hospital.lamp-off .or-lamp-cone {
-  opacity: 0.04;
-}
-body.mode-hospital.lamp-off .or-dark-veil {
-  opacity: 0.72;
-}
+body.mode-hospital.lamp-off .or-lamp-cone { opacity: 0.04; }
+body.mode-hospital.lamp-off .or-dark-veil { opacity: 0.72; }
 
-/* Bigger Slab layout in Operating Room mode */
+/* Expanded Slab & Steel Operating Room Grid */
 body.mode-hospital .app-shell {
   max-width: 100%;
-  padding-top: max(0.55rem, env(safe-area-inset-top));
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
-  padding-left: max(0.55rem, env(safe-area-inset-left));
-  padding-right: max(0.45rem, env(safe-area-inset-right));
-  gap: 0.55rem;
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+  padding-left: max(0.48rem, env(safe-area-inset-left));
+  padding-right: max(0.42rem, env(safe-area-inset-right));
+  gap: 0.48rem;
   z-index: 5;
-}
-
-body.mode-hospital .top-bar {
-  padding-right: 0.15rem;
 }
 
 body.mode-hospital .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.9rem;
+  grid-template-columns: minmax(0, 1fr) 6.35rem;
   grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
     "slab tray"
     "stats stats"
     "actions actions";
-  gap: 0.52rem;
+  gap: 0.46rem;
   align-items: stretch;
 }
 
+/* Brushed metallic operating table border around our Slab */
 body.mode-hospital .canvas-frame {
   grid-area: slab;
-  min-height: clamp(22rem, 66dvh, 48rem);
-  border-radius: 1.05rem;
-  border: 1.5px solid rgba(154, 174, 164, 0.28);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  min-height: clamp(23rem, 67dvh, 50rem);
+  border-radius: 0.65rem;
+  border: 6px solid #6E7270;
+  outline: 1.5px solid #232524;
+  box-shadow:
+    inset 0 0 0 2px #363938,
+    inset 0 0 18px rgba(0, 0, 0, 0.35),
+    0 14px 32px rgba(0, 0, 0, 0.62);
 }
 
-body.mode-hospital .stats-row { grid-area: stats; background: rgba(20, 28, 25, 0.72); border-color: rgba(168, 192, 180, 0.18); color: #DDE6DF; }
-body.mode-hospital .action-bar { grid-area: actions; }
-body.mode-hospital .btn-clear { background: #26322E; color: #E4ECE6; border-color: rgba(182, 206, 194, 0.22); }
-body.mode-hospital .icon-btn { background: rgba(24, 34, 31, 0.78); color: #DDE6DF; border-color: rgba(168, 192, 180, 0.2); }
-body.mode-hospital .icon-btn--pause { background: #DCE6DE; color: #161E1C; }
-body.mode-hospital .brand-sub { color: rgba(202, 218, 208, 0.68); }
+/* Retro gray metal LCD stats monitor (our Slash Count & Darkness % only) */
+body.mode-hospital .stats-row {
+  grid-area: stats;
+  border-radius: 0.45rem;
+  border: 3px solid #646866;
+  outline: 1px solid #1C1E1D;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0px, rgba(0, 0, 0, 0.08) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, #8A8E89 0%, #6D726D 100%);
+  color: #1F241F;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32), 0 4px 12px rgba(0, 0, 0, 0.48);
+}
 
-/* Right-side Brushed Stainless Steel Instrument Tray */
+body.mode-hospital .stat-label { color: rgba(24, 30, 24, 0.78); font-weight: 700; }
+body.mode-hospital .stat-divider { background: rgba(24, 30, 24, 0.25); }
+body.mode-hospital .action-bar { grid-area: actions; }
+body.mode-hospital .btn-clear {
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, #5A5F5D, #323635);
+  color: #EAECE9;
+  border: 1px solid #8A908D;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+body.mode-hospital .icon-btn { background: rgba(44, 47, 46, 0.88); color: #E2E5E2; border-color: rgba(154, 160, 156, 0.36); }
+body.mode-hospital .icon-btn--pause { background: #C8CDCA; color: #161817; }
+body.mode-hospital .brand-sub { color: rgba(210, 214, 210, 0.68); }
+body.mode-hospital .micro-actions,
+body.mode-hospital .btn-micro { color: rgba(210, 214, 210, 0.7); }
+
+/* Right-side brushed steel instrument panel with muted dusty-rose slots (matching reference style) */
 body.mode-hospital .or-tray {
   grid-area: tray;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 0.42rem;
-  padding: 0.42rem 0.28rem;
-  border-radius: 0.9rem;
-  border: 1.5px solid rgba(196, 210, 204, 0.34);
+  gap: 0.34rem;
+  padding: 0.38rem 0.28rem;
+  border-radius: 0.35rem;
+  border: 2px solid #8D918E;
+  outline: 1px solid #1C1E1D;
   background:
-    repeating-linear-gradient(108deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 2px, transparent 2px, transparent 5px),
-    linear-gradient(160deg, #525B58 0%, #3A423F 36%, #282F2D 76%, #3A413E 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -4px 10px rgba(0, 0, 0, 0.42), 0 10px 26px rgba(0, 0, 0, 0.52);
+    linear-gradient(180deg, #919592 0%, #6D716F 42%, #525654 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.36),
+    0 10px 26px rgba(0, 0, 0, 0.6);
   position: relative;
   z-index: 12;
-  touch-action: manipulation;
 }
 
 .or-tray-head {
-  font-size: 0.56rem;
+  font-size: 0.54rem;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-align: center;
-  color: rgba(226, 236, 230, 0.66);
-  padding-bottom: 0.14rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  color: #202422;
+  padding-bottom: 0.16rem;
+  border-bottom: 1px solid rgba(22, 26, 24, 0.26);
+}
+
+.or-tool-grid {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.26rem;
+  align-content: stretch;
 }
 
 .or-tool-slot {
   position: relative;
-  flex: 1 1 0;
-  min-height: 3.4rem;
-  border-radius: 0.58rem;
-  border: 1px solid rgba(220, 234, 226, 0.16);
-  background: linear-gradient(180deg, rgba(16, 20, 19, 0.58) 0%, rgba(28, 34, 32, 0.4) 100%);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.48);
+  min-height: 4.1rem;
+  border-radius: 0.22rem;
+  border: 1.5px solid #4F3E3E;
+  background: linear-gradient(180deg, #AD9292 0%, #987E7E 100%);
+  box-shadow: inset 0 2px 5px rgba(34, 18, 18, 0.38);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.12rem;
-  padding: 0.22rem 0.1rem;
+  gap: 0.14rem;
+  padding: 0.2rem 0.08rem;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+  touch-action: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .or-tool-slot.is-hover {
-  border-color: rgba(240, 212, 168, 0.68);
-  box-shadow: inset 0 0 12px rgba(240, 212, 168, 0.22), 0 0 0 1px rgba(240, 212, 168, 0.28);
+  border-color: #F4E8D2;
+  box-shadow: inset 0 0 10px rgba(255, 240, 214, 0.35), 0 0 0 1px rgba(255, 240, 214, 0.45);
 }
 
 .or-tool-slot.is-equipped {
-  border-color: rgba(214, 52, 62, 0.78);
-  box-shadow: inset 0 0 14px rgba(182, 24, 34, 0.28), 0 0 10px rgba(182, 24, 34, 0.25);
+  border-color: #B41E28;
+  background: linear-gradient(180deg, #8F6D6E 0%, #7B5C5D 100%);
+  box-shadow: inset 0 0 10px rgba(142, 16, 24, 0.45), 0 0 6px rgba(180, 30, 40, 0.35);
 }
 
 .or-tool-slot.is-equipped .or-slot-svg {
-  opacity: 0.24;
-  transform: scale(0.9);
+  opacity: 0.28;
+  transform: scale(0.88);
 }
 
 .or-slot-svg {
-  width: 3.55rem;
-  height: 2.15rem;
-  display: block;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  width: 2.55rem;
+  height: 2.2rem;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.48));
+  transition: opacity 0.18s ease, transform 0.18s ease;
   pointer-events: none;
 }
 
+.or-slot-svg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .or-slot-label {
-  font-size: 0.56rem;
-  letter-spacing: 0.06em;
+  font-size: 0.48rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(226, 236, 230, 0.76);
+  color: #241919;
   pointer-events: none;
 }
 
 .or-tray-hint {
-  font-size: 0.5rem;
+  font-size: 0.48rem;
   line-height: 1.25;
   text-align: center;
-  color: rgba(222, 234, 226, 0.5);
-  padding-top: 0.1rem;
+  color: #1F2321;
+  opacity: 0.72;
+  padding-top: 0.08rem;
 }
 
 .or-grab-ring {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  border: 2px solid #E24C56;
+  border: 2px solid #C8222C;
   opacity: 0;
   pointer-events: none;
 }
 
 .or-tool-slot.is-flash .or-grab-ring {
-  animation: grabPulse 0.42s ease-out forwards;
+  animation: grabPulse 0.4s ease-out forwards;
 }
 
 @keyframes grabPulse {
   0% { opacity: 0.95; transform: scale(0.86); }
-  100% { opacity: 0; transform: scale(1.16); }
+  100% { opacity: 0; transform: scale(1.14); }
 }
 
-/* Interactive Gloved Hand Pointer holding the selected tool */
+/* Interactive Hold-and-Drag Hand Pointer (pointer-events: auto so user can hold it directly!) */
 body.mode-hospital .or-hand {
   display: block;
   position: fixed;
   left: 0;
   top: 0;
-  width: 5.4rem;
-  height: 5.4rem;
+  width: 4.8rem;
+  height: 5.2rem;
   z-index: 32;
-  pointer-events: none;
-  transform: translate3d(-120px, -120px, 0);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transform: translate3d(-140px, -140px, 0);
   will-change: transform;
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -287,27 +336,39 @@ body.mode-hospital .or-hand.is-visible {
   opacity: 1;
 }
 
+body.mode-hospital .or-hand.is-holding {
+  cursor: grabbing;
+}
+
 .or-hand-tool {
   position: absolute;
-  left: -2.9rem;
-  top: -1.1rem;
-  width: 5.1rem;
-  height: 3.1rem;
+  left: -2.95rem;
+  top: -0.95rem;
+  width: 4.9rem;
+  height: 2.95rem;
   transform-origin: 78% 52%;
-  transform: rotate(-28deg);
+  transform: rotate(-30deg);
   filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+.or-hand-tool.is-gauze {
+  left: -1.1rem;
+  top: -1.35rem;
+  width: 3.1rem;
+  height: 2.1rem;
+  transform: rotate(-8deg);
 }
 
 .or-hand-glove {
   position: absolute;
-  left: -0.75rem;
-  top: -0.6rem;
-  width: 4.3rem;
-  height: 4.3rem;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.48));
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
 }
 
-/* Bigger Classic Slab tweak when stats hidden */
 body:not(.mode-hospital) .canvas-frame {
   min-height: clamp(20rem, 60dvh, 48rem);
 }
