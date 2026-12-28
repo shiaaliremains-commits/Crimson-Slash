@@ -1,30 +1,16 @@
 const CACHE_NAME = 'crimson-slash-v7.3.0';
-const CORE_ASSETS = [
-  './',
-  './index.html',
-  './styles.css',
-  './hospital.css',
-  './app.js',
-  './hospital.js',
-  './manifest.json'
-];
+const CORE_ASSETS = ['./','./index.html','./styles.css','./hospital.css','./app.js','./hospital.js','./manifest.json'];
 const STATIC_RE = /\.(html|css|js|json|png|svg|webp|woff2?)$/i;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((c) => c.addAll(CORE_ASSETS))
-      .then(() => self.skipWaiting())
-      .catch((err) => { console.warn('[SW:install]', err); })
+    caches.open(CACHE_NAME).then((c) => c.addAll(CORE_ASSETS)).then(() => self.skipWaiting()).catch((err) => console.warn('[SW:install]', err))
   );
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-      .catch((err) => { console.warn('[SW:activate]', err); })
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim()).catch((err) => console.warn('[SW:activate]', err))
   );
 });
 
@@ -40,28 +26,20 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   let url;
   try { url = new URL(req.url); } catch { return; }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-  if (url.origin !== self.location.origin) return;
-
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.origin !== self.location.origin) return;
   const isNav = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
-  const isStatic = isNav || url.pathname.endsWith('/') || STATIC_RE.test(url.pathname);
-  if (!isStatic) return;
-
+  if (!isNav && !url.pathname.endsWith('/') && !STATIC_RE.test(url.pathname)) return;
   e.respondWith(
     fetchWithTimeout(req, 4000).then((res) => {
       if (res && res.status === 200 && res.type === 'basic') {
-        const clone = res.clone();
-        caches.open(CACHE_NAME)
-          .then((c) => c.put(req, clone))
-          .catch((err) => { console.warn('[SW:put]', err); });
+        const cp = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, cp)).catch((err) => console.warn('[SW:put]', err));
       }
       return res;
-    }).catch(() => {
-      return caches.match(req, { ignoreSearch: true }).then((cached) => {
-        if (cached) return cached;
-        if (isNav) return caches.match('./index.html', { ignoreSearch: true });
-        return new Response('', { status: 503, statusText: 'Offline' });
-      });
-    })
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then((cached) => {
+      if (cached) return cached;
+      if (isNav) return caches.match('./index.html', { ignoreSearch: true });
+      return new Response('', { status: 503, statusText: 'Offline' });
+    }))
   );
 });
