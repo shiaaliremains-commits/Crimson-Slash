@@ -16,7 +16,6 @@ body.mode-hospital .paper-grain {
   mix-blend-mode: overlay;
 }
 
-/* Dark checkered operating room floor + grime + overhead steel pipes */
 body.mode-hospital .or-backdrop {
   display: block;
   position: fixed;
@@ -30,7 +29,6 @@ body.mode-hospital .or-backdrop {
   background-size: 100% 100%, 56px 56px;
 }
 
-/* Subtle aging grime & faint dark crimson ambient streaks */
 body.mode-hospital .or-backdrop::before {
   content: "";
   position: absolute;
@@ -42,7 +40,6 @@ body.mode-hospital .or-backdrop::before {
   opacity: 0.65;
 }
 
-/* Overhead metallic industrial conduit pipes along top */
 body.mode-hospital .or-backdrop::after {
   content: "";
   position: absolute;
@@ -59,7 +56,6 @@ body.mode-hospital .or-backdrop::after {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
-/* Overhead flickering fluorescent lamp */
 body.mode-hospital .or-lamp-wrap {
   display: flex;
   flex-direction: column;
@@ -124,7 +120,6 @@ body.mode-hospital.lamp-off .or-lamp-bulb,
 body.mode-hospital.lamp-off .or-lamp-cone { opacity: 0.04; }
 body.mode-hospital.lamp-off .or-dark-veil { opacity: 0.72; }
 
-/* Expanded Slab & Steel Operating Room Grid */
 body.mode-hospital .app-shell {
   max-width: 100%;
   padding-top: max(0.5rem, env(safe-area-inset-top));
@@ -147,7 +142,6 @@ body.mode-hospital .stage {
   align-items: stretch;
 }
 
-/* Brushed metallic operating table border around our Slab */
 body.mode-hospital .canvas-frame {
   grid-area: slab;
   min-height: clamp(23rem, 67dvh, 50rem);
@@ -160,7 +154,6 @@ body.mode-hospital .canvas-frame {
     0 14px 32px rgba(0, 0, 0, 0.62);
 }
 
-/* Retro gray metal LCD stats monitor (our Slash Count & Darkness % only) */
 body.mode-hospital .stats-row {
   grid-area: stats;
   border-radius: 0.45rem;
@@ -189,7 +182,6 @@ body.mode-hospital .brand-sub { color: rgba(210, 214, 210, 0.68); }
 body.mode-hospital .micro-actions,
 body.mode-hospital .btn-micro { color: rgba(210, 214, 210, 0.7); }
 
-/* Right-side brushed steel instrument panel with muted dusty-rose slots (matching reference style) */
 body.mode-hospital .or-tray {
   grid-area: tray;
   display: flex;
@@ -199,8 +191,7 @@ body.mode-hospital .or-tray {
   border-radius: 0.35rem;
   border: 2px solid #8D918E;
   outline: 1px solid #1C1E1D;
-  background:
-    linear-gradient(180deg, #919592 0%, #6D716F 42%, #525654 100%);
+  background: linear-gradient(180deg, #919592 0%, #6D716F 42%, #525654 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
     inset 0 -3px 8px rgba(0, 0, 0, 0.36),
@@ -314,14 +305,13 @@ body.mode-hospital .or-tray {
   100% { opacity: 0; transform: scale(1.14); }
 }
 
-/* Interactive Hold-and-Drag Hand Pointer (pointer-events: auto so user can hold it directly!) */
 body.mode-hospital .or-hand {
   display: block;
   position: fixed;
   left: 0;
   top: 0;
-  width: 4.8rem;
-  height: 5.2rem;
+  width: 96px;
+  height: 112px;
   z-index: 32;
   pointer-events: auto;
   touch-action: none;
@@ -348,7 +338,6 @@ body.mode-hospital .or-hand.is-holding {
   height: 2.95rem;
   transform-origin: 78% 52%;
   transform: rotate(-30deg);
-  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55));
   pointer-events: none;
 }
 
@@ -365,7 +354,6 @@ body.mode-hospital .or-hand.is-holding {
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
   pointer-events: none;
 }
 

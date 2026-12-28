@@ -1468,7 +1468,7 @@
     document.addEventListener('visibilitychange', () => { isPageHidden = document.hidden; if (isPageHidden) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastFrameTime = 0; saveSettings(); } else { lastFrameTime = 0; markDirty(); } });
   }
   function registerSW() {
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=7.1').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
+    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=7.2').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
   }
   function boot() {
     try {
