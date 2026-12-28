@@ -22,13 +22,35 @@ jobs:
           java-version: '21'
       - run: npm install
       - run: |
-          if [ ! -d "android" ]; then npx cap add android; fi
-          npx cap sync android
-      - run: |
-          if [ -f "resources/icon.png" ]; then
-            sudo apt-get update && sudo apt-get install -y imagemagick
+          if [ ! -d "android" ]; then
+            npx cap add android
           fi
-      - run: node scripts/patch-android.js
+          node scripts/patch-android.js
+      - name: Generate Android Launcher Icons
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
+          IM_CMD=$(command -v magick || command -v convert)
+          SRC_ICON="resources/icon.png"
+          GEN_TMP="/tmp/crimson-default-icon.png"
+          if [ ! -f "$SRC_ICON" ]; then
+            MVG_DATA=$(cat android/default-icon.mvg)
+            "$IM_CMD" -size 1024x1024 xc:'#EFE6D5' -draw "$MVG_DATA" "$GEN_TMP"
+            SRC_ICON="$GEN_TMP"
+          fi
+          rm -f android/default-icon.mvg
+          for SPEC in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
+            DENS=$(echo "$SPEC" | cut -d: -f1)
+            SZ=$(echo "$SPEC" | cut -d: -f2)
+            FG=$(echo "$SPEC" | cut -d: -f3)
+            INNER=$(( FG * 68 / 100 ))
+            OUT_DIR="android/app/src/main/res/mipmap-${DENS}"
+            mkdir -p "$OUT_DIR"
+            "$IM_CMD" "$SRC_ICON" -background '#EFE6D5' -gravity center -resize "${SZ}x${SZ}" -extent "${SZ}x${SZ}" "$OUT_DIR/ic_launcher.png"
+            "$IM_CMD" "$SRC_ICON" -background '#EFE6D5' -gravity center -resize "${SZ}x${SZ}" -extent "${SZ}x${SZ}" "$OUT_DIR/ic_launcher_round.png"
+            "$IM_CMD" "$SRC_ICON" -background none -gravity center -resize "${INNER}x${INNER}" -extent "${FG}x${FG}" "$OUT_DIR/ic_launcher_foreground.png"
+          done
+      - run: npx cap sync android
       - working-directory: android
         run: |
           chmod +x gradlew

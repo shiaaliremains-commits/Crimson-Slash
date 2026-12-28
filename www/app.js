@@ -1243,7 +1243,46 @@
     markDirty(); scheduleSessionSave(); audio.unlock(); audio.gauzeWipe(moveDist * 18);
   }
 
+  function extCutDown(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    const p = { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
+    if (closing || pointer.active || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
+    audio.unlock();
+    pointer = { active: true, id: -77, points: [p], lastTime: performance.now(), totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
+    if (settings.carveMode === 'live') {
+      const bw = (settings.brushStyle === 'scalpel' ? 0.01 : settings.brushStyle === 'knife' ? 0.017 : settings.brushStyle === 'cleave' ? 0.04 : 0.025) * settings.depthScale;
+      liveCut = { id: -999, isLive: true, points: [p, { x: p.x + 0.002, y: p.y }], widths: [0.3, 0.3], ragged: [0, 0], baseW: bw, bbox: calcBBox([p], bw * 2), crossings: [], sprayDrops: [], bleedNodes: [], completedDrips: [], tone: settings.tone, style: settings.brushStyle, progress: 1, openProgress: 0.38, wetness: 1, alpha: 0.96, _geom: null, _gw: 0, _gh: 0 };
+      activeSlashes.push(liveCut); haptic(8);
+    }
+    markDirty(); return true;
+  }
+  function extCutMove(clientX, clientY) {
+    if (!pointer.active || pointer.id !== -77) return;
+    const r = canvas.getBoundingClientRect(), now = performance.now();
+    const raw = { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
+    const prev = pointer.points[pointer.points.length - 1];
+    if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
+      const edge = clipSegmentToEdge(prev, raw), dE = Math.hypot(edge.x - prev.x, edge.y - prev.y);
+      if (dE >= 0.002) { pointer.points.push(edge); pointer.totalDist += dE; if (liveCut) { liveCut.points.push(edge); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, edge, liveCut); eraseBloodSegment(prev, edge, liveCut.baseW); } }
+      extCutUp(); return;
+    }
+    const d = Math.hypot(raw.x - prev.x, raw.y - prev.y); if (d < 0.006) return;
+    const spd = d / Math.max(0.004, (now - pointer.lastTime) / 1000);
+    pointer.totalDist += d; if (spd > pointer.maxSpeed) pointer.maxSpeed = spd; pointer.lastTime = now; pointer.points.push(raw);
+    if (pointer.points.length > 72) pointer.points.shift();
+    if (liveCut) { liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift(); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, raw, liveCut); eraseBloodSegment(prev, raw, liveCut.baseW); }
+    if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
+    markDirty();
+  }
+  function extCutUp() {
+    if (!pointer.active || pointer.id !== -77) return;
+    if (liveCut) finalizeLiveCut(); else finishPointerCut();
+    markDirty();
+  }
   window.__CS_BRIDGE__ = {
+    extDown: extCutDown,
+    extMove: extCutMove,
+    extUp: extCutUp,
     setBlade(id) { if (!BLADE_CYCLE.includes(id)) return; settings.brushStyle = id; saveSettings(); syncUI(); markDirty(); },
     getBlade() { return settings.brushStyle; },
     clear() { audio.unlock(); clearSlashes(); },

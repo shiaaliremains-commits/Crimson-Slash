@@ -52,3 +52,7 @@ body.mode-hospital .or-hand.is-visible{opacity:1}
 .or-hand-tool svg,.or-hand-back svg,.or-hand-front svg{width:100%;height:100%;display:block;overflow:visible}
 .or-hand-front{z-index:3}
 @media (orientation:landscape) and (max-height:540px){body.mode-hospital .or-lamp-wrap{left:calc((100% - 8.4rem) / 2)}.or-lamp-glow{height:24vh}body.mode-hospital .canvas-frame{min-height:12rem}body.mode-hospital .stage{grid-template-columns:minmax(0,1fr) 8.4rem}body.mode-hospital .music-disk{right:9.4rem;bottom:4.4rem}.or-tool-slot{min-height:2.8rem}.or-slot-svg{height:1.5rem}}
+
+.or-hand-grab{position:absolute;z-index:4;pointer-events:auto;touch-action:none;cursor:grab;border-radius:42%}
+body.mode-hospital .or-hand.is-holding .or-hand-grab{cursor:grabbing}
+.or-tool-slot.is-hover{border-color:#F6E7D4;box-shadow:inset 0 0 8px rgba(255,235,210,.35)}
