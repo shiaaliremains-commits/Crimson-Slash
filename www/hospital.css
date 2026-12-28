@@ -11,11 +11,6 @@ body.mode-hospital {
   color: #E0E2E0;
 }
 
-body.mode-hospital .paper-grain {
-  opacity: 0.08;
-  mix-blend-mode: overlay;
-}
-
 body.mode-hospital .or-backdrop {
   display: block;
   position: fixed;
@@ -47,8 +42,7 @@ body.mode-hospital .or-backdrop::after {
   right: 0;
   top: 0;
   height: max(2.2rem, calc(env(safe-area-inset-top) + 1.4rem));
-  background:
-    linear-gradient(180deg, #555958 0%, #7C817F 28%, #2E3130 68%, #161717 100%);
+  background: linear-gradient(180deg, #555958 0%, #7C817F 28%, #2E3130 68%, #161717 100%);
   background-size: 100% 0.68rem;
   background-repeat: no-repeat;
   background-position: 0 0.25rem;
@@ -118,21 +112,26 @@ body.mode-hospital.lamp-dim .or-lamp-cone { opacity: 0.32; }
 body.mode-hospital.lamp-dim .or-dark-veil { opacity: 0.34; }
 body.mode-hospital.lamp-off .or-lamp-bulb,
 body.mode-hospital.lamp-off .or-lamp-cone { opacity: 0.04; }
-body.mode-hospital.lamp-off .or-dark-veil { opacity: 0.72; }
+body.mode-hospital.lamp-off .or-dark-veil { opacity: 0.68; }
 
 body.mode-hospital .app-shell {
   max-width: 100%;
   padding-top: max(0.5rem, env(safe-area-inset-top));
   padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
   padding-left: max(0.48rem, env(safe-area-inset-left));
-  padding-right: max(0.42rem, env(safe-area-inset-right));
+  padding-right: max(0.44rem, env(safe-area-inset-right));
   gap: 0.48rem;
   z-index: 5;
 }
 
+body.mode-hospital .top-bar {
+  position: relative;
+  z-index: 28;
+}
+
 body.mode-hospital .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.35rem;
+  grid-template-columns: minmax(0, 1fr) clamp(5.8rem, 23vw, 7.1rem);
   grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-areas:
     "slab tray"
@@ -144,8 +143,8 @@ body.mode-hospital .stage {
 
 body.mode-hospital .canvas-frame {
   grid-area: slab;
-  min-height: clamp(23rem, 67dvh, 50rem);
-  border-radius: 0.65rem;
+  min-height: clamp(20rem, 65dvh, 50rem);
+  border-radius: 0.6rem;
   border: 6px solid #6E7270;
   outline: 1.5px solid #232524;
   box-shadow:
@@ -166,9 +165,9 @@ body.mode-hospital .stats-row {
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.32), 0 4px 12px rgba(0, 0, 0, 0.48);
 }
 
-body.mode-hospital .stat-label { color: rgba(24, 30, 24, 0.78); font-weight: 700; }
+body.mode-hospital .stat-label { color: rgba(24, 30, 24, 0.8); font-weight: 700; }
 body.mode-hospital .stat-divider { background: rgba(24, 30, 24, 0.25); }
-body.mode-hospital .action-bar { grid-area: actions; }
+body.mode-hospital .action-bar { grid-area: actions; position: relative; z-index: 26; }
 body.mode-hospital .btn-clear {
   border-radius: 0.5rem;
   background: linear-gradient(180deg, #5A5F5D, #323635);
@@ -176,19 +175,24 @@ body.mode-hospital .btn-clear {
   border: 1px solid #8A908D;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
 }
-body.mode-hospital .icon-btn { background: rgba(44, 47, 46, 0.88); color: #E2E5E2; border-color: rgba(154, 160, 156, 0.36); }
+body.mode-hospital .icon-btn { background: rgba(44, 47, 46, 0.92); color: #E2E5E2; border-color: rgba(154, 160, 156, 0.36); }
 body.mode-hospital .icon-btn--pause { background: #C8CDCA; color: #161817; }
-body.mode-hospital .brand-sub { color: rgba(210, 214, 210, 0.68); }
+body.mode-hospital .brand-sub { color: rgba(210, 214, 210, 0.72); }
 body.mode-hospital .micro-actions,
-body.mode-hospital .btn-micro { color: rgba(210, 214, 210, 0.7); }
+body.mode-hospital .btn-micro { color: rgba(210, 214, 210, 0.74); }
+
+body.mode-hospital .music-disk {
+  right: calc(clamp(5.8rem, 23vw, 7.1rem) + 1rem);
+  bottom: max(7.2rem, calc(env(safe-area-inset-bottom) + 6.4rem));
+}
 
 body.mode-hospital .or-tray {
   grid-area: tray;
   display: flex;
   flex-direction: column;
-  gap: 0.34rem;
-  padding: 0.38rem 0.28rem;
-  border-radius: 0.35rem;
+  gap: 0.32rem;
+  padding: 0.36rem 0.28rem;
+  border-radius: 0.38rem;
   border: 2px solid #8D918E;
   outline: 1px solid #1C1E1D;
   background: linear-gradient(180deg, #919592 0%, #6D716F 42%, #525654 100%);
@@ -197,18 +201,18 @@ body.mode-hospital .or-tray {
     inset 0 -3px 8px rgba(0, 0, 0, 0.36),
     0 10px 26px rgba(0, 0, 0, 0.6);
   position: relative;
-  z-index: 12;
+  z-index: 26;
 }
 
 .or-tray-head {
-  font-size: 0.54rem;
+  font-size: 0.56rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-align: center;
-  color: #202422;
+  color: #1A1F1D;
   padding-bottom: 0.16rem;
-  border-bottom: 1px solid rgba(22, 26, 24, 0.26);
+  border-bottom: 1px solid rgba(22, 26, 24, 0.28);
 }
 
 .or-tool-grid {
@@ -221,88 +225,94 @@ body.mode-hospital .or-tray {
 
 .or-tool-slot {
   position: relative;
-  min-height: 4.1rem;
-  border-radius: 0.22rem;
-  border: 1.5px solid #4F3E3E;
-  background: linear-gradient(180deg, #AD9292 0%, #987E7E 100%);
-  box-shadow: inset 0 2px 5px rgba(34, 18, 18, 0.38);
+  min-height: 4rem;
+  border-radius: 0.24rem;
+  border: 1.5px solid #4A4444;
+  background: linear-gradient(180deg, #5F5858 0%, #443F3F 100%);
+  box-shadow: inset 0 2px 6px rgba(10, 8, 8, 0.52);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.14rem;
-  padding: 0.2rem 0.08rem;
+  gap: 0.16rem;
+  padding: 0.22rem 0.1rem;
   cursor: pointer;
   overflow: hidden;
-  touch-action: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  touch-action: manipulation;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
 }
 
-.or-tool-slot.is-hover {
-  border-color: #F4E8D2;
-  box-shadow: inset 0 0 10px rgba(255, 240, 214, 0.35), 0 0 0 1px rgba(255, 240, 214, 0.45);
-}
+.or-tool-slot:active { transform: scale(0.95); }
 
 .or-tool-slot.is-equipped {
-  border-color: #B41E28;
-  background: linear-gradient(180deg, #8F6D6E 0%, #7B5C5D 100%);
-  box-shadow: inset 0 0 10px rgba(142, 16, 24, 0.45), 0 0 6px rgba(180, 30, 40, 0.35);
+  border-color: #E04850;
+  background: linear-gradient(180deg, #6E2B2F 0%, #4A1C20 100%);
+  box-shadow: inset 0 0 10px rgba(224, 72, 80, 0.35), 0 0 0 1px rgba(255, 196, 196, 0.4);
+}
+
+.or-tool-slot.is-equipped::after {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 0.36rem;
+  height: 0.36rem;
+  border-radius: 999px;
+  background: #FF626A;
+  box-shadow: 0 0 6px rgba(255, 98, 106, 0.9);
 }
 
 .or-tool-slot.is-equipped .or-slot-svg {
-  opacity: 0.28;
-  transform: scale(0.88);
+  opacity: 0.55;
+  transform: scale(0.92);
 }
 
 .or-slot-svg {
-  width: 2.55rem;
-  height: 2.2rem;
+  width: 100%;
+  height: 2.15rem;
   display: grid;
   place-items: center;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.48));
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+  transition: opacity 0.16s ease, transform 0.16s ease;
   pointer-events: none;
 }
 
-.or-slot-svg svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
+.or-slot-svg svg { width: 100%; height: 100%; display: block; }
 
 .or-slot-label {
-  font-size: 0.48rem;
+  font-size: 0.5rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #241919;
+  color: #ECE6E2;
   pointer-events: none;
 }
 
 .or-tray-hint {
-  font-size: 0.48rem;
+  font-size: 0.5rem;
   line-height: 1.25;
   text-align: center;
-  color: #1F2321;
-  opacity: 0.72;
+  color: #1A1F1D;
+  opacity: 0.8;
   padding-top: 0.08rem;
+  font-weight: 600;
 }
 
 .or-grab-ring {
   position: absolute;
   inset: 0;
-  border: 2px solid #C8222C;
+  border: 2px solid #FF626A;
   opacity: 0;
   pointer-events: none;
 }
 
 .or-tool-slot.is-flash .or-grab-ring {
-  animation: grabPulse 0.4s ease-out forwards;
+  animation: grabPulse 0.34s ease-out forwards;
 }
 
 @keyframes grabPulse {
   0% { opacity: 0.95; transform: scale(0.86); }
-  100% { opacity: 0; transform: scale(1.14); }
+  100% { opacity: 0; transform: scale(1.12); }
 }
 
 body.mode-hospital .or-hand {
@@ -310,53 +320,39 @@ body.mode-hospital .or-hand {
   position: fixed;
   left: 0;
   top: 0;
-  width: 96px;
-  height: 112px;
-  z-index: 32;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: grab;
-  transform: translate3d(-140px, -140px, 0);
+  width: 112px;
+  height: 128px;
+  z-index: 22;
+  pointer-events: none;
+  transform: translate3d(-240px, -240px, 0);
   will-change: transform;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  filter: drop-shadow(4px 10px 8px rgba(0, 0, 0, 0.48));
+  transition: opacity 0.18s ease, filter 0.12s ease;
 }
 
-body.mode-hospital .or-hand.is-visible {
-  opacity: 1;
-}
+body.mode-hospital .or-hand.is-visible { opacity: 1; }
+body.mode-hospital .or-hand.is-pressing { filter: drop-shadow(2px 4px 4px rgba(0, 0, 0, 0.62)); }
 
-body.mode-hospital .or-hand.is-holding {
-  cursor: grabbing;
-}
-
-.or-hand-tool {
-  position: absolute;
-  left: -2.95rem;
-  top: -0.95rem;
-  width: 4.9rem;
-  height: 2.95rem;
-  transform-origin: 78% 52%;
-  transform: rotate(-30deg);
-  pointer-events: none;
-}
-
-.or-hand-tool.is-gauze {
-  left: -1.1rem;
-  top: -1.35rem;
-  width: 3.1rem;
-  height: 2.1rem;
-  transform: rotate(-8deg);
-}
-
-.or-hand-glove {
+.or-hand-back,
+.or-hand-front {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 112px;
+  height: 128px;
   pointer-events: none;
 }
+.or-hand-back { z-index: 1; }
+.or-hand-tool { position: absolute; z-index: 2; pointer-events: none; }
+.or-hand-tool svg,
+.or-hand-back svg,
+.or-hand-front svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.or-hand-front { z-index: 3; }
 
-body:not(.mode-hospital) .canvas-frame {
-  min-height: clamp(20rem, 60dvh, 48rem);
+@media (orientation: landscape) and (max-height: 540px) {
+  body.mode-hospital .canvas-frame { min-height: 12rem; }
+  body.mode-hospital .stage { grid-template-columns: minmax(0, 1fr) 8.4rem; }
+  body.mode-hospital .music-disk { right: 9.4rem; bottom: 4.4rem; }
+  .or-tool-slot { min-height: 2.8rem; }
+  .or-slot-svg { height: 1.5rem; }
 }

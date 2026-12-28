@@ -1,12 +1,81 @@
 (() => {
   'use strict';
 
+  const CS_LOG = (() => {
+    const entries = [], MAX = 60;
+    function record(level, scope, err, extra) {
+      const msg = err && err.message ? err.message : String(err || '');
+      entries.push({ t: new Date().toISOString(), level, scope, msg, extra: extra || null });
+      if (entries.length > MAX) entries.shift();
+      if (level === 'error') console.error('[CS:' + scope + ']', err, extra || '');
+      else console.warn('[CS:' + scope + ']', msg, extra || '');
+    }
+    return {
+      warn: (s, e, x) => record('warn', s, e, x),
+      error: (s, e, x) => record('error', s, e, x),
+      get: () => entries.slice(),
+      clear: () => { entries.length = 0; }
+    };
+  })();
+  window.__CS_LOG__ = CS_LOG;
+  window.addEventListener('error', (e) => CS_LOG.error('window', e.error || e.message));
+  window.addEventListener('unhandledrejection', (e) => CS_LOG.error('promise', e.reason));
+
+  const DB_NAME = 'crimson_slash_db', DB_VER = 1, MAX_AUDIO_BYTES = 40 * 1024 * 1024;
+  let dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    if (!window.indexedDB) return Promise.resolve(null);
+    dbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('media')) db.createObjectStore('media');
+          if (!db.objectStoreNames.contains('session')) db.createObjectStore('session');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => { CS_LOG.warn('idb-open', req.error); resolve(null); };
+      } catch (err) { CS_LOG.warn('idb-open', err); resolve(null); }
+    });
+    return dbPromise;
+  }
+  async function dbPut(store, key, val) {
+    try {
+      const db = await openDB(); if (!db) return false;
+      return await new Promise((resolve) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put(val, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => { CS_LOG.warn('idb-put', tx.error, { store, key }); resolve(false); };
+      });
+    } catch (err) { CS_LOG.warn('idb-put', err, { store, key }); return false; }
+  }
+  async function dbGet(store, key) {
+    try {
+      const db = await openDB(); if (!db) return null;
+      return await new Promise((resolve) => {
+        const tx = db.transaction(store, 'readonly');
+        const req = tx.objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => { CS_LOG.warn('idb-get', req.error, { store, key }); resolve(null); };
+      });
+    } catch (err) { CS_LOG.warn('idb-get', err, { store, key }); return null; }
+  }
+  async function dbDel(store, key) {
+    try {
+      const db = await openDB(); if (!db) return false;
+      return await new Promise((resolve) => {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => { CS_LOG.warn('idb-del', tx.error, { store, key }); resolve(false); };
+      });
+    } catch (err) { CS_LOG.warn('idb-del', err, { store, key }); return false; }
+  }
+
   const STORAGE_KEY = 'crimson_slash_v6';
-  const MAX_HISTORY = 110;
-  const MAX_ACTIVE_CUTS = 10;
-  const MAX_ACTIVE_DRIPS = 24;
-  const MAX_CLOSING_CUTS = 28;
-  const CLOSE_DURATION = 0.72;
+  const MAX_HISTORY = 110, MAX_ACTIVE_CUTS = 10, MAX_ACTIVE_DRIPS = 24, MAX_CLOSING_CUTS = 28, CLOSE_DURATION = 0.72;
   const BLADE_CYCLE = ['scalpel', 'knife', 'katana', 'cleave', 'claw'];
 
   const DEFAULT_SETTINGS = {
@@ -27,20 +96,16 @@
   };
 
   const SKIN_COLORS = {
-    ivory:     { name: 'Ivory Cream',    stops: ['#FBF4E9','#EFE0CB','#DAC2A6'], bgOuter:[232,218,200], bgInner:[246,236,222], ink:[42,30,22],    inkMuted:[62,44,34,0.64],   surface:[255,250,244,0.58], surfaceStrong:[246,238,226,0.96], border:[82,56,38,0.16],   dermis:[240,212,192], rimLight:'rgba(255,252,246,0.48)', isDark:false },
-    porcelain: { name: 'Porcelain',      stops: ['#F8EBE4','#EAD3C9','#D2B5A9'], bgOuter:[226,206,196], bgInner:[242,228,220], ink:[44,28,24],    inkMuted:[66,44,38,0.64],   surface:[255,246,242,0.56], surfaceStrong:[244,230,224,0.96], border:[86,52,44,0.17],   dermis:[234,196,184], rimLight:'rgba(255,244,238,0.46)', isDark:false },
-    beige:     { name: 'Warm Beige',     stops: ['#F2DAC2','#E2C1A2','#CBA480'], bgOuter:[228,203,176], bgInner:[241,222,200], ink:[43,29,22],    inkMuted:[58,38,28,0.65],   surface:[255,246,236,0.56], surfaceStrong:[244,229,212,0.96], border:[82,52,36,0.18],   dermis:[226,188,162], rimLight:'rgba(255,242,228,0.44)', isDark:false },
-    honey:     { name: 'Honey Tan',      stops: ['#DFB78C','#C8986A','#A5764A'], bgOuter:[192,152,114], bgInner:[216,178,138], ink:[38,24,16],    inkMuted:[54,34,20,0.7],    surface:[248,226,200,0.46], surfaceStrong:[224,192,156,0.96], border:[68,40,20,0.22],   dermis:[210,164,126], rimLight:'rgba(255,228,196,0.36)', isDark:false },
-    caramel:   { name: 'Caramel Bronze', stops: ['#C18F67','#A26F48','#7D5132'], bgOuter:[148,104,72],  bgInner:[176,128,92],  ink:[246,232,216], inkMuted:[242,222,200,0.74],surface:[66,40,24,0.48],    surfaceStrong:[82,52,32,0.96],    border:[246,226,204,0.2], dermis:[184,132,98],  rimLight:'rgba(255,218,184,0.28)', isDark:true },
-    espresso:  { name: 'Espresso Umber', stops: ['#7F5942','#5F3F2D','#3E271B'], bgOuter:[72,48,36],    bgInner:[98,66,50],    ink:[244,230,214], inkMuted:[232,212,194,0.7], surface:[46,30,22,0.6],     surfaceStrong:[54,36,26,0.97],    border:[244,226,206,0.18],dermis:[132,92,68],   rimLight:'rgba(236,196,166,0.22)', isDark:true },
-    slate:     { name: 'Ash Slate',      stops: ['#4B4442','#342E2D','#1E1A19'], bgOuter:[32,28,28],    bgInner:[52,46,45],    ink:[240,228,214], inkMuted:[224,210,194,0.68],surface:[48,42,40,0.64],    surfaceStrong:[38,32,31,0.97],    border:[240,228,212,0.16],dermis:[108,96,92],   rimLight:'rgba(235,218,206,0.2)',  isDark:true },
-    obsidian:  { name: 'Obsidian Night', stops: ['#2D2426','#1B1516','#0D0A0B'], bgOuter:[18,13,14],    bgInner:[32,24,26],    ink:[242,230,216], inkMuted:[228,212,194,0.66],surface:[30,22,24,0.7],     surfaceStrong:[26,18,20,0.98],    border:[242,230,216,0.15],dermis:[88,66,68],    rimLight:'rgba(235,208,204,0.16)', isDark:true }
+    ivory:     { name: 'Ivory Cream',    stops: ['#FBF4E9','#EFE0CB','#DAC2A6'], bgOuter:[232,218,200], bgInner:[246,236,222], ink:[42,30,22],    inkMuted:[62,44,34,0.64],   surface:[255,250,244,0.72], surfaceStrong:[246,238,226,0.97], border:[82,56,38,0.16],   dermis:[240,212,192], rimLight:'rgba(255,252,246,0.48)', isDark:false },
+    porcelain: { name: 'Porcelain',      stops: ['#F8EBE4','#EAD3C9','#D2B5A9'], bgOuter:[226,206,196], bgInner:[242,228,220], ink:[44,28,24],    inkMuted:[66,44,38,0.64],   surface:[255,246,242,0.7],  surfaceStrong:[244,230,224,0.97], border:[86,52,44,0.17],   dermis:[234,196,184], rimLight:'rgba(255,244,238,0.46)', isDark:false },
+    beige:     { name: 'Warm Beige',     stops: ['#F2DAC2','#E2C1A2','#CBA480'], bgOuter:[228,203,176], bgInner:[241,222,200], ink:[43,29,22],    inkMuted:[58,38,28,0.65],   surface:[255,246,236,0.72], surfaceStrong:[244,229,212,0.97], border:[82,52,36,0.18],   dermis:[226,188,162], rimLight:'rgba(255,242,228,0.44)', isDark:false },
+    honey:     { name: 'Honey Tan',      stops: ['#DFB78C','#C8986A','#A5764A'], bgOuter:[192,152,114], bgInner:[216,178,138], ink:[38,24,16],    inkMuted:[54,34,20,0.7],    surface:[248,226,200,0.64], surfaceStrong:[224,192,156,0.97], border:[68,40,20,0.22],   dermis:[210,164,126], rimLight:'rgba(255,228,196,0.36)', isDark:false },
+    caramel:   { name: 'Caramel Bronze', stops: ['#C18F67','#A26F48','#7D5132'], bgOuter:[148,104,72],  bgInner:[176,128,92],  ink:[246,232,216], inkMuted:[242,222,200,0.74],surface:[66,40,24,0.66],    surfaceStrong:[82,52,32,0.97],    border:[246,226,204,0.2], dermis:[184,132,98],  rimLight:'rgba(255,218,184,0.28)', isDark:true },
+    espresso:  { name: 'Espresso Umber', stops: ['#7F5942','#5F3F2D','#3E271B'], bgOuter:[72,48,36],    bgInner:[98,66,50],    ink:[244,230,214], inkMuted:[232,212,194,0.7], surface:[46,30,22,0.76],    surfaceStrong:[54,36,26,0.97],    border:[244,226,206,0.18],dermis:[132,92,68],   rimLight:'rgba(236,196,166,0.22)', isDark:true },
+    slate:     { name: 'Ash Slate',      stops: ['#4B4442','#342E2D','#1E1A19'], bgOuter:[32,28,28],    bgInner:[52,46,45],    ink:[240,228,214], inkMuted:[224,210,194,0.68],surface:[48,42,40,0.78],    surfaceStrong:[38,32,31,0.97],    border:[240,228,212,0.16],dermis:[108,96,92],   rimLight:'rgba(235,218,206,0.2)',  isDark:true },
+    obsidian:  { name: 'Obsidian Night', stops: ['#2D2426','#1B1516','#0D0A0B'], bgOuter:[18,13,14],    bgInner:[32,24,26],    ink:[242,230,216], inkMuted:[228,212,194,0.66],surface:[30,22,24,0.82],    surfaceStrong:[26,18,20,0.98],    border:[242,230,216,0.15],dermis:[88,66,68],    rimLight:'rgba(235,208,204,0.16)', isDark:true }
   };
-
-  const DARK_TARGET = {
-    bgOuter:[16,9,10], bgInner:[28,15,17], ink:[242,230,214], inkMuted:[230,212,190,0.66],
-    surface:[28,15,17,0.68], surfaceStrong:[26,15,17,0.97], border:[242,230,214,0.16]
-  };
+  const DARK_TARGET = { bgOuter:[16,9,10], bgInner:[28,15,17], ink:[242,230,214], inkMuted:[230,212,190,0.66], surface:[28,15,17,0.8], surfaceStrong:[26,15,17,0.97], border:[242,230,214,0.16] };
   const TONES = {
     arterial: { fresh:[198,20,30], bright:[236,48,58], mid:[124,8,16],  deep:[28,2,4], dried:[72,7,11],  bruise:[122,26,24], glint:[255,228,220] },
     venous:   { fresh:[136,12,22], bright:[176,28,42], mid:[78,5,11],   deep:[18,2,4], dried:[46,4,8],   bruise:[80,18,22],  glint:[244,198,198] },
@@ -50,7 +115,7 @@
   };
 
   const $ = (id) => document.getElementById(id);
-  const rootEl = document.documentElement, themeColorMeta = $('themeColorMeta'), paperGrainEl = $('paperGrain');
+  const rootEl = document.documentElement, themeColorMeta = $('themeColorMeta');
   const brandSubEl = $('brandSub'), canvasFrame = $('canvasFrame'), canvas = $('slashCanvas'), ctx = canvas.getContext('2d');
   const statsRowEl = $('statsRow'), slashCountEl = $('slashCount'), darknessValueEl = $('darknessValue');
   const undoBtn = $('undoBtn'), pauseBtn = $('pauseBtn'), soundToggleBtn = $('soundToggleBtn'), tuneToggleBtn = $('tuneToggleBtn');
@@ -64,7 +129,8 @@
   const volSlider = $('volSlider'), volReadout = $('volReadout'), smartFixToggle = $('smartFixToggle'), showStatsToggle = $('showStatsToggle');
   const soundSheetToggle = $('soundSheetToggle'), hapticToggle = $('hapticToggle'), sprayToggle = $('sprayToggle');
   const autoSlashToggle = $('autoSlashToggle'), lifetimeCountEl = $('lifetimeCount'), saveImgBtn = $('saveImgBtn'), sheetResetBtn = $('sheetResetBtn');
-  const bgAudio = $('bgAudio'), musicDisk = $('musicDisk'), diskCenter = $('diskCenter'), diskCoverImg = $('diskCoverImg');
+  let bgAudio = $('bgAudio');
+  const musicDisk = $('musicDisk'), diskCenter = $('diskCenter'), diskCoverImg = $('diskCoverImg');
   const miniDisk = $('miniDisk'), miniDiskImg = $('miniDiskImg'), musicTitleEl = $('musicTitle'), musicSubtitleEl = $('musicSubtitle');
   const audioFileInput = $('audioFileInput'), coverFileInput = $('coverFileInput'), audioUrlInput = $('audioUrlInput'), loadUrlBtn = $('loadUrlBtn');
   const musicRestartBtn = $('musicRestartBtn'), musicPlayBtn = $('musicPlayBtn'), musicLoopBtn = $('musicLoopBtn');
@@ -83,9 +149,11 @@
   let reachedComplete = false, hasInteracted = false, nextSlashId = 1, shakeMag = 0, dpr = 1;
   let slashHistory = [], activeSlashes = [], activeDrips = [], recentDripLanes = [], pendingQueue = [], motes = [], bottomPool = [];
   let closing = false, closeElapsed = 0, closingCuts = [], closeStartEnergy = 0;
-  let rafId = 0, needsDraw = true, settledDirty = true, isPageHidden = false, liveCut = null, liveLastSegT = 0, autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0, lastDripSoundTime = 0;
+  let rafId = 0, resizeRaf = 0, needsDraw = true, settledDirty = true, isPageHidden = false, liveCut = null;
+  let autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0, lastDripSoundTime = 0, sessionSaveTimer = 0;
   let pointer = { active: false, id: null, points: [], lastTime: 0, totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
-  let musicState = { hasTrack: false, isLocal: false, audioUrl: null, coverUrl: null, analyserCtx: null, analyser: null, sourceNode: null, freqData: null, pulseVal: 0, seeking: false };
+  let musicLoadToken = 0, coverLoadToken = 0;
+  let musicState = { hasTrack: false, isLocal: false, audioUrl: null, coverUrl: null, subLabel: '', analyserCtx: null, analyser: null, sourceNode: null, freqData: null, pulseVal: 0, seeking: false };
   let diskDrag = { active: false, id: null, startX: 0, startY: 0, origL: 0, origT: 0, moved: false };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -97,7 +165,8 @@
   function rgb(c, a) { return a === undefined ? 'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')' : 'rgba('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+','+a.toFixed(3)+')'; }
   function hex(c) { const h = (n) => Math.round(clamp(n,0,255)).toString(16).padStart(2,'0'); return '#'+h(c[0])+h(c[1])+h(c[2]); }
   function formatTime(sec) { if (!isFinite(sec) || sec < 0) return '0:00'; return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0'); }
-  function haptic(p) { if (!settings.hapticsEnabled) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch {} }
+  function haptic(p) { if (!settings.hapticsEnabled || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) { CS_LOG.warn('haptic', e); } }
+  function safeRevoke(url) { if (url && url.startsWith('blob:')) { try { URL.revokeObjectURL(url); } catch (e) { CS_LOG.warn('revoke', e); } } }
 
   function loadSettings() {
     try {
@@ -128,9 +197,52 @@
         carveMode: p.carveMode === 'live' ? 'live' : 'release',
         diskPulse: typeof p.diskPulse === 'boolean' ? p.diskPulse : true
       };
-    } catch { return { ...DEFAULT_SETTINGS }; }
+    } catch (e) { CS_LOG.warn('load-settings', e); return { ...DEFAULT_SETTINGS }; }
   }
-  function saveSettings() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch {} }
+  function saveSettings() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) { CS_LOG.warn('save-settings', e); } }
+
+  function serializeCut(s) {
+    return {
+      id: s.id, points: s.points, widths: s.widths, ragged: s.ragged, baseW: s.baseW,
+      bbox: s.bbox, crossings: s.crossings, slope: s.slope, sprayDrops: s.sprayDrops,
+      bleedNodes: (s.bleedNodes || []).map((b) => ({ t:b.t, x:b.x, y:b.y, r:b.r || b.maxR, maxR:b.maxR, growDelay:0, growRate:b.growRate, willDrip:false, slideInside:false, dripped:true })),
+      completedDrips: s.completedDrips || [], tone: s.tone, style: s.style, inkWeight: s.inkWeight, alpha: s.alpha
+    };
+  }
+  function saveSessionNow() {
+    clearTimeout(sessionSaveTimer); sessionSaveTimer = 0;
+    const payload = {
+      cuts: slashHistory.slice(-MAX_HISTORY).map(serializeCut),
+      slashCount, inkEnergy, displayDarkness, reachedComplete, bottomPool, savedAt: Date.now()
+    };
+    dbPut('session', 'latest', payload);
+  }
+  function scheduleSessionSave() {
+    clearTimeout(sessionSaveTimer);
+    sessionSaveTimer = setTimeout(saveSessionNow, 650);
+  }
+  async function restoreSession() {
+    const data = await dbGet('session', 'latest');
+    if (!data || !Array.isArray(data.cuts) || data.cuts.length === 0 || slashHistory.length > 0) return;
+    try {
+      let maxId = 0;
+      slashHistory = data.cuts.map((c) => {
+        if (c.id > maxId) maxId = c.id;
+        return { ...c, progress: 1, openProgress: 1, wetness: 0.28, baked: true, _geom: null, _gw: 0, _gh: 0 };
+      });
+      nextSlashId = maxId + 1;
+      slashCount = Math.max(slashHistory.length, Number(data.slashCount) || 0);
+      inkEnergy = Math.max(0, Number(data.inkEnergy) || 0);
+      displayDarkness = clamp(Number(data.displayDarkness) || getTargetDarkness(), 0, 100);
+      reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
+      bottomPool = Array.isArray(data.bottomPool) ? data.bottomPool.slice(0, 30) : [];
+      hasInteracted = slashCount > 0;
+      if (hasInteracted) canvasHint.classList.add('is-hidden');
+      undoBtn.disabled = slashHistory.length === 0;
+      completeBadge.classList.toggle('is-visible', reachedComplete);
+      rebuildAllPlanes(); markSettledDirty(); applyTheme(displayDarkness / 100); updateStatsDOM();
+    } catch (e) { CS_LOG.error('restore-session', e); dbDel('session', 'latest'); }
+  }
 
   const audio = {
     ctx: null, master: null, comp: null, noiseWhite: null, noisePink: null,
@@ -154,8 +266,8 @@
           }
           this.noiseWhite = wB; this.noisePink = pB;
         }
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-      } catch {}
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch((e) => CS_LOG.warn('sfx-resume', e));
+      } catch (e) { CS_LOG.error('sfx-unlock', e); }
     },
     setVolume(v) { if (this.master && this.ctx) this.master.gain.setTargetAtTime(clamp(v*0.58, 0.04, 0.65), this.ctx.currentTime, 0.04); },
     slash(intensity, style, hasCross) {
@@ -198,7 +310,7 @@
           sg.gain.setValueAtTime(0.0001, now); sg.gain.linearRampToValueAtTime((style==='cleave'?0.34:0.22)*pwr, now+0.005); sg.gain.exponentialRampToValueAtTime(0.0001, now+0.12);
           sub.connect(sg); sg.connect(this.master); sub.start(now); sub.stop(now+0.13);
         }
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-slash', e); }
     },
     drip() {
       if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running' || settings.audioProfile==='blade') return;
@@ -208,7 +320,7 @@
         osc.type='sine'; osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f0*1.98, now+0.056);
         g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(settings.audioProfile==='wet'?0.08:0.038, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.075);
         osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+0.085);
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-drip', e); }
     },
     dragTick(spd) {
       if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state!=='running' || settings.audioProfile==='zen') return;
@@ -217,7 +329,7 @@
         const bp = this.ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=clamp(650+spd*520,600,2600); bp.Q.value=2.6;
         const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.04, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.044);
         s.connect(bp); bp.connect(g); g.connect(this.master); s.start(now, Math.random()*0.5, 0.052);
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-drag', e); }
     },
     sealClose() {
       if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state!=='running') return;
@@ -226,7 +338,7 @@
         const lp = this.ctx.createBiquadFilter(); lp.type='bandpass'; lp.frequency.setValueAtTime(420,now); lp.frequency.exponentialRampToValueAtTime(1650,now+0.34); lp.frequency.exponentialRampToValueAtTime(320,now+0.68); lp.Q.value=1.4;
         const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(0.28,now+0.14); g.gain.exponentialRampToValueAtTime(0.0001,now+0.7);
         s.connect(lp); lp.connect(g); g.connect(this.master); s.start(now,0,0.72);
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-close', e); }
     },
     click() {
       if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running') return;
@@ -235,7 +347,7 @@
         osc.type='triangle'; osc.frequency.setValueAtTime(480,now); osc.frequency.exponentialRampToValueAtTime(190,now+0.032);
         g.gain.setValueAtTime(0.065,now); g.gain.exponentialRampToValueAtTime(0.0001,now+0.038);
         osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+0.042);
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-click', e); }
     },
     bell(deep) {
       if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running') return;
@@ -248,7 +360,7 @@
           g.gain.exponentialRampToValueAtTime(0.0001, now+(deep?2.6:1.4)/(idx*0.4+1));
           osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+2.8);
         });
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-bell', e); }
     }
   };
 
@@ -272,52 +384,45 @@
     rootEl.style.setProperty('--surface-border', rgb(brd, brd[3]));
     rootEl.style.setProperty('--accent', rgb(accent));
     rootEl.style.setProperty('--accent-soft', rgb(accent, st.isDark ? 0.24 : lerp(0.14, 0.22, d)));
-    rootEl.style.setProperty('--grain-opacity', (st.isDark ? 0.1 : lerp(0.22, 0.08, d)).toFixed(3));
     rootEl.style.setProperty('--dark-progress', d.toFixed(4));
     if (themeColorMeta) themeColorMeta.setAttribute('content', hex(bgOuter));
   }
 
-  function extractId3Cover(file) {
-    return new Promise((resolve) => {
-      try {
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const buf = new Uint8Array(reader.result);
-            if (buf.length < 16 || buf[0] !== 73 || buf[1] !== 68 || buf[2] !== 51) { resolve(null); return; }
-            const ver = buf[3];
-            const tagSize = ((buf[6] & 0x7f) << 21) | ((buf[7] & 0x7f) << 14) | ((buf[8] & 0x7f) << 7) | (buf[9] & 0x7f);
-            let pos = 10;
-            const limit = Math.min(buf.length, tagSize + 10);
-            while (pos + 10 < limit) {
-              const id = String.fromCharCode(buf[pos], buf[pos+1], buf[pos+2], buf[pos+3]);
-              if (id.charCodeAt(0) === 0) break;
-              const size = ver === 4
-                ? ((buf[pos+4]&0x7f)<<21)|((buf[pos+5]&0x7f)<<14)|((buf[pos+6]&0x7f)<<7)|(buf[pos+7]&0x7f)
-                : ((buf[pos+4]<<24)>>>0)+(buf[pos+5]<<16)+(buf[pos+6]<<8)+buf[pos+7];
-              if (size <= 0 || pos + 10 + size > buf.length) break;
-              if (id === 'APIC') {
-                const start = pos + 10, end = start + size, enc = buf[start];
-                let p = start + 1, mime = '';
-                while (p < end && buf[p] !== 0) { mime += String.fromCharCode(buf[p]); p++; }
-                p += 2;
-                if (enc === 1 || enc === 2) { while (p + 1 < end && !(buf[p] === 0 && buf[p+1] === 0)) p += 2; p += 2; }
-                else { while (p < end && buf[p] !== 0) p++; p += 1; }
-                if (p < end) { resolve(URL.createObjectURL(new Blob([buf.subarray(p, end)], { type: mime || 'image/jpeg' }))); return; }
-              }
-              pos += 10 + size;
-            }
-          } catch {}
-          resolve(null);
-        };
-        reader.onerror = () => resolve(null);
-        reader.readAsArrayBuffer(file.slice(0, 2621440));
-      } catch { resolve(null); }
-    });
+  function extractId3CoverData(bufInput) {
+    try {
+      const buf = new Uint8Array(bufInput);
+      if (buf.length < 16 || buf[0] !== 73 || buf[1] !== 68 || buf[2] !== 51) return null;
+      const ver = buf[3]; if (ver !== 3 && ver !== 4) return null;
+      const tagSize = ((buf[6]&0x7f)<<21)|((buf[7]&0x7f)<<14)|((buf[8]&0x7f)<<7)|(buf[9]&0x7f);
+      let pos = 10; const limit = Math.min(buf.length, tagSize + 10);
+      while (pos + 10 < limit) {
+        const id = String.fromCharCode(buf[pos], buf[pos+1], buf[pos+2], buf[pos+3]);
+        if (id.charCodeAt(0) === 0) break;
+        const size = ver === 4
+          ? ((buf[pos+4]&0x7f)<<21)|((buf[pos+5]&0x7f)<<14)|((buf[pos+6]&0x7f)<<7)|(buf[pos+7]&0x7f)
+          : ((buf[pos+4]<<24)>>>0)+(buf[pos+5]<<16)+(buf[pos+6]<<8)+buf[pos+7];
+        if (size <= 0 || pos + 10 + size > buf.length) break;
+        if (id === 'APIC') {
+          const start = pos + 10, end = start + size, enc = buf[start];
+          let p = start + 1, mime = '';
+          while (p < end && buf[p] !== 0) { mime += String.fromCharCode(buf[p]); p++; }
+          p += 2;
+          if (enc === 1 || enc === 2) { while (p + 1 < end && !(buf[p] === 0 && buf[p+1] === 0)) p += 2; p += 2; }
+          else { while (p < end && buf[p] !== 0) p++; p += 1; }
+          if (p < end) {
+            const cleanMime = mime === 'image/jpg' ? 'image/jpeg' : (mime || 'image/jpeg');
+            const slice = buf.slice(p, end);
+            return { data: slice.buffer, mime: cleanMime };
+          }
+        }
+        pos += 10 + size;
+      }
+    } catch (e) { CS_LOG.warn('id3-cover', e); }
+    return null;
   }
 
   function applyCoverUrl(url) {
-    if (musicState.coverUrl && musicState.coverUrl !== url) { try { URL.revokeObjectURL(musicState.coverUrl); } catch {} }
+    if (musicState.coverUrl && musicState.coverUrl !== url) safeRevoke(musicState.coverUrl);
     musicState.coverUrl = url;
     if (url) {
       diskCoverImg.src = url; miniDiskImg.src = url;
@@ -336,6 +441,58 @@
     if (!playing) { musicState.pulseVal = 0; rootEl.style.setProperty('--disk-pulse', '0'); }
   }
 
+  function clampDiskPosition() {
+    if (!musicDisk || musicDisk.style.right === '' || musicDisk.style.right !== 'auto') return;
+    const l = parseFloat(musicDisk.style.left) || 8, t = parseFloat(musicDisk.style.top) || 8;
+    const maxL = Math.max(8, window.innerWidth - (musicDisk.offsetWidth || 54) - 8);
+    const maxT = Math.max(8, window.innerHeight - (musicDisk.offsetHeight || 54) - 8);
+    musicDisk.style.left = clamp(l, 8, maxL) + 'px';
+    musicDisk.style.top = clamp(t, 8, maxT) + 'px';
+  }
+
+  function bindBgAudioEvents(el) {
+    el.addEventListener('play', () => { syncDiskVisibility(); markDirty(); });
+    el.addEventListener('pause', syncDiskVisibility);
+    el.addEventListener('ended', syncDiskVisibility);
+    el.addEventListener('waiting', () => { if (musicState.hasTrack && !musicState.isLocal) musicSubtitleEl.textContent = 'Buffering…'; });
+    el.addEventListener('canplay', () => { if (musicState.hasTrack && musicState.subLabel) musicSubtitleEl.textContent = musicState.subLabel; });
+    el.addEventListener('loadedmetadata', () => { musicTimeDur.textContent = formatTime(el.duration); });
+    el.addEventListener('timeupdate', () => {
+      if (musicState.seeking || !isFinite(el.duration) || el.duration <= 0) return;
+      musicTimeCur.textContent = formatTime(el.currentTime);
+      musicSeekSlider.value = String((el.currentTime / el.duration) * 100);
+    });
+    el.addEventListener('error', () => {
+      if (!musicState.hasTrack) return;
+      const err = el.error;
+      const msg = !err ? 'Audio failed to load'
+        : err.code === 2 ? 'Network error loading audio'
+        : err.code === 3 ? 'Audio decode error'
+        : err.code === 4 ? 'Format or URL unsupported'
+        : 'Playback interrupted';
+      CS_LOG.error('audio', msg, { code: err ? err.code : 0, local: musicState.isLocal });
+      musicSubtitleEl.textContent = msg;
+      showToast(msg);
+      syncDiskVisibility();
+    });
+  }
+
+  function swapAudioElement() {
+    if (!musicState.sourceNode) return;
+    try { bgAudio.pause(); bgAudio.removeAttribute('src'); bgAudio.load(); } catch (e) { CS_LOG.warn('audio-swap', e); }
+    const fresh = document.createElement('audio');
+    fresh.id = 'bgAudio'; fresh.preload = 'metadata';
+    fresh.volume = settings.musicMuted ? 0 : settings.musicVolume;
+    fresh.loop = settings.musicLoop;
+    bgAudio.replaceWith(fresh); bgAudio = fresh;
+    musicState.sourceNode = null; musicState.analyser = null; musicState.freqData = null;
+    if (musicState.analyserCtx) {
+      musicState.analyserCtx.close().catch((e) => CS_LOG.warn('analyser-close', e));
+      musicState.analyserCtx = null;
+    }
+    bindBgAudioEvents(bgAudio);
+  }
+
   function attachLocalAnalyser() {
     if (!musicState.isLocal) return;
     try {
@@ -349,12 +506,28 @@
         musicState.analyser.connect(musicState.analyserCtx.destination);
         musicState.freqData = new Uint8Array(musicState.analyser.frequencyBinCount);
       }
-      if (musicState.analyserCtx.state === 'suspended') musicState.analyserCtx.resume().catch(() => {});
-    } catch {}
+      if (musicState.analyserCtx.state === 'suspended') musicState.analyserCtx.resume().catch((e) => CS_LOG.warn('analyser-resume', e));
+    } catch (e) { CS_LOG.warn('analyser-attach', e); }
+  }
+
+  function playAudioSafe(token) {
+    if (musicState.isLocal) attachLocalAnalyser();
+    const p = bgAudio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch((err) => {
+        if (token !== undefined && token !== musicLoadToken) return;
+        const name = err && err.name;
+        if (name === 'AbortError') return;
+        if (name === 'NotAllowedError') { showToast('Tap Play to start audio'); CS_LOG.warn('audio-play', 'Autoplay blocked'); }
+        else if (name === 'NotSupportedError') { showToast('Audio format not supported'); CS_LOG.error('audio-play', err); }
+        else { showToast('Could not play audio'); CS_LOG.error('audio-play', err); }
+        syncDiskVisibility();
+      });
+    }
   }
 
   function updateDiskPulse(dt) {
-    if (!settings.diskPulse || !musicState.hasTrack || bgAudio.paused) {
+    if (!settings.diskPulse || !settings.showDisk || !musicState.hasTrack || bgAudio.paused) {
       if (musicState.pulseVal > 0.005) { musicState.pulseVal = Math.max(0, musicState.pulseVal - dt * 5); rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3)); }
       return;
     }
@@ -369,6 +542,33 @@
     }
     musicState.pulseVal = lerp(musicState.pulseVal, target, Math.min(1, dt * 11));
     rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3));
+  }
+
+  async function restoreMusic() {
+    const startTok = musicLoadToken;
+    const [track, cover] = await Promise.all([dbGet('media', 'track'), dbGet('media', 'cover')]);
+    if (startTok !== musicLoadToken || !track) return;
+    try {
+      if (track.kind === 'local' && track.data) {
+        const blob = new Blob([track.data], { type: track.mime || 'audio/mpeg' });
+        const url = URL.createObjectURL(blob);
+        musicState.hasTrack = true; musicState.isLocal = true; musicState.audioUrl = url;
+        musicState.subLabel = 'Saved offline · ready';
+        bgAudio.src = url; bgAudio.load();
+        musicTitleEl.textContent = track.name || 'Saved audio';
+        musicSubtitleEl.textContent = musicState.subLabel;
+      } else if (track.kind === 'url' && track.url) {
+        musicState.hasTrack = true; musicState.isLocal = false; musicState.audioUrl = track.url;
+        musicState.subLabel = 'Direct audio URL';
+        bgAudio.src = track.url; bgAudio.load();
+        musicTitleEl.textContent = track.name || 'Audio Stream';
+        musicSubtitleEl.textContent = musicState.subLabel;
+      }
+      if (cover && cover.data && coverLoadToken === 0) {
+        applyCoverUrl(URL.createObjectURL(new Blob([cover.data], { type: cover.mime || 'image/jpeg' })));
+      }
+      syncDiskVisibility();
+    } catch (e) { CS_LOG.error('restore-music', e); }
   }
 
   function buildGrainTile() {
@@ -412,7 +612,6 @@
         g.fillRect(Math.random()*sz, Math.random()*sz, 1+Math.random()*2, 1+Math.random()*1.5);
       }
     }
-    paperGrainEl.style.backgroundImage = 'url(' + grainCanvas.toDataURL('image/png') + ')';
   }
 
   function rebuildPaperCache() {
@@ -439,13 +638,9 @@
 
   function initMotes() {
     motes = [];
-    for (let i = 0; i < 14; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 });
+    for (let i = 0; i < 12; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 });
   }
-
-  function markDirty() {
-    needsDraw = true;
-    if (!isPageHidden && !rafId) rafId = requestAnimationFrame(tick);
-  }
+  function markDirty() { needsDraw = true; if (!isPageHidden && !rafId) rafId = requestAnimationFrame(tick); }
   function markSettledDirty() { settledDirty = true; markDirty(); }
   function rebuildSettledComposite() {
     if (!settledDirty || settledCompCanvas.width === 0 || settledCompCanvas.height === 0) return;
@@ -456,6 +651,10 @@
     settledCompCtx.drawImage(cleftCanvas, 0, 0);
     settledCompCtx.drawImage(coreCanvas, 0, 0);
     settledCompCtx.drawImage(dripCanvas, 0, 0);
+  }
+  function scheduleResize() {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resizeCanvas(); clampDiskPosition(); });
   }
   function resizeCanvas() {
     const rect = canvasFrame.getBoundingClientRect();
@@ -477,7 +676,6 @@
     tMin = clamp(tMin, 0, 1);
     return { x: clamp(a.x + dx * tMin, 0, 1), y: clamp(a.y + dy * tMin, 0, 1) };
   }
-
   function splitSmartStroke(rawPts) {
     if (!settings.smartFix || rawPts.length < 5) return [{ pts: rawPts, widthMul: 1 }];
     const splitIdx = []; let cumTurn = 0;
@@ -492,10 +690,7 @@
     }
     if (splitIdx.length > 0) {
       const parts = []; let start = 0;
-      for (let k = 0; k < splitIdx.length; k++) {
-        const end = splitIdx[k]; if (end - start >= 2) parts.push({ pts: rawPts.slice(start, end + 1), widthMul: 0.92 });
-        start = end;
-      }
+      for (let k = 0; k < splitIdx.length; k++) { const end = splitIdx[k]; if (end - start >= 2) parts.push({ pts: rawPts.slice(start, end + 1), widthMul: 0.92 }); start = end; }
       if (rawPts.length - 1 - start >= 2) parts.push({ pts: rawPts.slice(start), widthMul: 0.92 });
       if (parts.length > 0) return parts;
     }
@@ -509,7 +704,6 @@
     }
     return [{ pts: rawPts, widthMul: 1 }];
   }
-
   function computeSmoothNormals(pxPts) {
     const count = pxPts.length, normals = new Array(count);
     for (let i = 0; i < count; i++) {
@@ -528,13 +722,10 @@
     }
     return normals;
   }
-
   function smoothRawPath(rawPts) {
     if (rawPts.length < 3) return rawPts;
     const cleaned = [rawPts[0]];
-    for (let i = 1; i < rawPts.length - 1; i++) {
-      if (Math.hypot(rawPts[i].x - cleaned[cleaned.length-1].x, rawPts[i].y - cleaned[cleaned.length-1].y) >= 0.01) cleaned.push(rawPts[i]);
-    }
+    for (let i = 1; i < rawPts.length - 1; i++) if (Math.hypot(rawPts[i].x - cleaned[cleaned.length-1].x, rawPts[i].y - cleaned[cleaned.length-1].y) >= 0.01) cleaned.push(rawPts[i]);
     const last = rawPts[rawPts.length - 1];
     if (Math.hypot(last.x - cleaned[cleaned.length-1].x, last.y - cleaned[cleaned.length-1].y) >= 0.008) cleaned.push(last);
     if (cleaned.length < 3) return cleaned;
@@ -543,7 +734,6 @@
     next.push({ x: cleaned[cleaned.length-1].x, y: cleaned[cleaned.length-1].y });
     return next;
   }
-
   function calcBBox(pts, pad) {
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     for (let i = 0; i < pts.length; i++) {
@@ -552,14 +742,12 @@
     }
     return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
   }
-
   function segIntersect(a, b, c, d) {
     const rX = b.x - a.x, rY = b.y - a.y, sX = d.x - c.x, sY = d.y - c.y, denom = rX*sY - rY*sX;
     if (Math.abs(denom) < 1e-7) return null;
     const t = ((c.x - a.x)*sY - (c.y - a.y)*sX) / denom, u = ((c.x - a.x)*rY - (c.y - a.y)*rX) / denom;
     return (t >= 0.01 && t <= 0.99 && u >= 0.01 && u <= 0.99) ? { x: a.x + t*rX, y: a.y + t*rY, t } : null;
   }
-
   function findCrossings(pts, myWidth, bbox) {
     const hits = [];
     for (let sIdx = slashHistory.length - 1; sIdx >= 0; sIdx--) {
@@ -585,14 +773,12 @@
     }
     return hits;
   }
-
   function ensureFullGeom(cut, w, h) {
     if (cut._geom && cut._gw === w && cut._gh === h) return cut._geom;
     const minDim = Math.min(w, h), pxPts = cut.points.map((pt) => ({ x: pt.x * w, y: pt.y * h }));
     cut._gw = w; cut._gh = h; cut._geom = { pxPts, normals: computeSmoothNormals(pxPts), minDim };
     return cut._geom;
   }
-
   function sliceGeom(cut, progress, openP, w, h) {
     const full = ensureFullGeom(cut, w, h), src = full.pxPts, total = src.length;
     if (total < 2) return null;
@@ -608,7 +794,6 @@
     const maxHW = cut.baseW * full.minDim * 0.5 * (0.25 + 0.75 * easeOutCubic(clamp(openP, 0, 1)));
     return { p, eased, count: pxPts.length, pxPts, normals, wts, rag, maxHW, minDim: full.minDim };
   }
-
   function traceGash(targetCtx, geom, scale, offX, offY, useRagged) {
     const { count, pxPts, normals, wts, rag, maxHW, p } = geom;
     targetCtx.beginPath();
@@ -625,23 +810,26 @@
     }
     targetCtx.closePath();
   }
-
   function eraseOldBloodInsideCut(cut) {
     if (dripCanvas.width === 0 || dripCanvas.height === 0) return;
     const geom = sliceGeom(cut, 1, 1, dripCanvas.width, dripCanvas.height); if (!geom) return;
-    dripCtx.save(); dripCtx.globalCompositeOperation = "destination-out"; dripCtx.globalAlpha = 1;
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.globalAlpha = 1;
     traceGash(dripCtx, geom, 0.96, 0, 0, true); dripCtx.fill(); dripCtx.restore();
     markSettledDirty();
   }
+  function eraseBloodSegment(a, b, widthNorm) {
+    const w = dripCanvas.width, h = dripCanvas.height; if (w === 0 || h === 0) return;
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.lineCap = 'round';
+    dripCtx.strokeStyle = 'rgba(0,0,0,1)'; dripCtx.lineWidth = Math.max(2, widthNorm * Math.min(w, h) * 0.9);
+    dripCtx.beginPath(); dripCtx.moveTo(a.x * w, a.y * h); dripCtx.lineTo(b.x * w, b.y * h); dripCtx.stroke();
+    dripCtx.restore(); markSettledDirty();
+  }
   function severActiveDripsBySegment(a, b, cutObj) {
-    const spawned = [];
     for (let i = activeDrips.length - 1; i >= 0; i--) {
-      const d = activeDrips[i];
-      if (cutObj && d.slashId === cutObj.id) continue;
+      const d = activeDrips[i]; if (cutObj && d.slashId === cutObj.id) continue;
       const full = d.trail.concat([{ x: d.x, y: d.y, r: d.r }]);
       for (let k = 0; k < full.length - 1; k++) {
-        const hit = segIntersect(a, b, full[k], full[k + 1]);
-        if (!hit) continue;
+        const hit = segIntersect(a, b, full[k], full[k + 1]); if (!hit) continue;
         const upper = full.slice(0, k + 1).concat([{ x: hit.x, y: hit.y, r: full[k].r }]);
         if (upper.length >= 2) {
           const parent = slashHistory.find((s) => s.id === d.slashId);
@@ -650,28 +838,16 @@
         }
         const padY = Math.max(0.012, (cutObj ? cutObj.baseW : 0.022) * 0.58);
         const below = full.slice(k + 1).filter((pt) => pt.y > hit.y + padY * 0.4);
-        const tailStart = { x: hit.x, y: Math.min(0.98, hit.y + padY), r: d.r };
-        if (d.y > hit.y + padY * 0.5) {
-          d.trail = [tailStart].concat(below);
-          d.lastRecX = d.x; d.lastRecY = d.y;
-          d.guideCut = null;
-          d.slashId = -1;
-        } else {
-          activeDrips.splice(i, 1);
-        }
+        if (d.y > hit.y + padY * 0.5) { d.trail = [{ x: hit.x, y: Math.min(0.98, hit.y + padY), r: d.r }].concat(below); d.lastRecX = d.x; d.lastRecY = d.y; d.guideCut = null; d.slashId = -1; }
+        else activeDrips.splice(i, 1);
         if (cutObj && hasClearance(cutObj.bleedNodes, hit.x, hit.y, 0.028)) {
           cutObj.bleedNodes.push({ t: 0.5, x: hit.x, y: hit.y, r: d.r * 0.9, maxR: Math.max(d.r * 1.15, 0.0065), growDelay: 0.1, growRate: 0.85, willDrip: true, slideInside: false, dripped: false });
         }
-        markSettledDirty();
-        break;
+        markSettledDirty(); break;
       }
     }
-    return spawned;
   }
-  function severActiveDripsByCut(cutObj) {
-    const pts = cutObj.points;
-    for (let i = 0; i < pts.length - 1; i++) severActiveDripsBySegment(pts[i], pts[i + 1], cutObj);
-  }
+  function severActiveDripsByCut(cutObj) { for (let i = 0; i < cutObj.points.length - 1; i++) severActiveDripsBySegment(cutObj.points[i], cutObj.points[i + 1], cutObj); }
 
   function renderOpticalBead(tc, toneObj, bx, by, rPx, wetness) {
     if (rPx < 0.8) return;
@@ -686,68 +862,43 @@
     tc.fillStyle = rgb(toneObj.glint, 0.34+wetness*0.52); tc.beginPath(); tc.ellipse(bx-rPx*0.3, by-rPx*0.28, Math.max(0.65,rPx*0.32), Math.max(0.45,rPx*0.18), -0.65, 0, Math.PI*2); tc.fill();
     tc.restore();
   }
-
   function drawCrossingMerge(tc, cr, fillStyle, alpha, scale, w, h, minDim) {
     const cx = cr.x * w, cy = cr.y * h, r = Math.max(2, cr.r * minDim * scale * 0.82);
-    tc.save(); tc.translate(cx, cy); tc.rotate(cr.midA);
-    tc.scale(1.12, 0.76);
+    tc.save(); tc.translate(cx, cy); tc.rotate(cr.midA); tc.scale(1.12, 0.76);
     const rg = tc.createRadialGradient(0, 0, r * 0.15, 0, 0, r);
-    rg.addColorStop(0, fillStyle); rg.addColorStop(0.62, fillStyle); rg.addColorStop(1, "rgba(0,0,0,0)");
-    tc.globalAlpha = alpha * 0.9; tc.fillStyle = rg;
-    tc.beginPath(); tc.arc(0, 0, r, 0, Math.PI * 2); tc.fill();
-    tc.restore();
+    rg.addColorStop(0, fillStyle); rg.addColorStop(0.62, fillStyle); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    tc.globalAlpha = alpha * 0.9; tc.fillStyle = rg; tc.beginPath(); tc.arc(0, 0, r, 0, Math.PI * 2); tc.fill(); tc.restore();
   }
-
   function drawRimPlane(tc, cut, geom, wetness) {
     const toneObj = TONES[cut.tone] || TONES.arterial, midCol = mixRgb(toneObj.dried, toneObj.mid, wetness), surf = SKIN_COLORS[settings.skinColor];
     const { count, pxPts, normals, wts, maxHW } = geom;
-    tc.save(); tc.globalAlpha = 0.22 * cut.alpha; tc.fillStyle = rgb(toneObj.bruise);
-    traceGash(tc, geom, 1.85, 0, 0, false); tc.fill();
-    tc.globalAlpha = (0.24 + wetness*0.12) * cut.alpha; tc.fillStyle = rgb(midCol);
-    traceGash(tc, geom, 1.32, 0, 0.5*dpr, true); tc.fill();
+    tc.save(); tc.globalAlpha = 0.22 * cut.alpha; tc.fillStyle = rgb(toneObj.bruise); traceGash(tc, geom, 1.85, 0, 0, false); tc.fill();
+    tc.globalAlpha = (0.24 + wetness*0.12) * cut.alpha; tc.fillStyle = rgb(midCol); traceGash(tc, geom, 1.32, 0, 0.5*dpr, true); tc.fill();
     tc.strokeStyle = surf.rimLight; tc.lineWidth = Math.max(1*dpr, maxHW*0.2); tc.lineCap = 'round';
     tc.globalAlpha = (1 - displayDarkness/150) * 0.8; tc.beginPath();
-    for (let i = 1; i < count - 1; i++) {
-      const hw = maxHW*wts[i]*1.12;
-      if (i === 1) tc.moveTo(pxPts[i].x + normals[i].x*hw + 0.6*dpr, pxPts[i].y + normals[i].y*hw + dpr);
-      else tc.lineTo(pxPts[i].x + normals[i].x*hw + 0.6*dpr, pxPts[i].y + normals[i].y*hw + dpr);
-    }
+    for (let i = 1; i < count - 1; i++) { const hw = maxHW*wts[i]*1.12; if (i === 1) tc.moveTo(pxPts[i].x + normals[i].x*hw + 0.6*dpr, pxPts[i].y + normals[i].y*hw + dpr); else tc.lineTo(pxPts[i].x + normals[i].x*hw + 0.6*dpr, pxPts[i].y + normals[i].y*hw + dpr); }
     tc.stroke();
-    if (cut.tone !== 'sumi' && displayDarkness < 72) {
-      tc.globalAlpha = 0.62 * cut.alpha; tc.fillStyle = rgb(surf.dermis); traceGash(tc, geom, 1.04, 0, 0, true); tc.fill();
-    }
+    if (cut.tone !== 'sumi' && displayDarkness < 72) { tc.globalAlpha = 0.62 * cut.alpha; tc.fillStyle = rgb(surf.dermis); traceGash(tc, geom, 1.04, 0, 0, true); tc.fill(); }
     tc.restore();
   }
-
   function drawCleftPlane(tc, cut, geom, wetness, w, h) {
-    const toneObj = TONES[cut.tone] || TONES.arterial;
-    const wetCol = mixRgb(toneObj.dried, toneObj.fresh, wetness), midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
+    const toneObj = TONES[cut.tone] || TONES.arterial, wetCol = mixRgb(toneObj.dried, toneObj.fresh, wetness), midCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
     tc.save(); tc.globalAlpha = 0.96 * cut.alpha; tc.fillStyle = rgb(wetCol); traceGash(tc, geom, 0.94, 0, 0, true); tc.fill();
     tc.globalAlpha = 0.85 * cut.alpha; tc.fillStyle = rgb(midCol); traceGash(tc, geom, 0.72, -0.45*dpr, -0.45*dpr, true); tc.fill();
-    for (let c = 0; c < cut.crossings.length; c++) {
-      const cr = cut.crossings[c]; if (geom.eased < cr.t) continue;
-      const rev = clamp((geom.eased - cr.t)*5, 0, 1); drawCrossingMerge(tc, cr, rgb(wetCol), 0.95*rev, 0.85*rev, w, h, geom.minDim);
-    }
+    for (let c = 0; c < cut.crossings.length; c++) { const cr = cut.crossings[c]; if (geom.eased < cr.t) continue; const rev = clamp((geom.eased - cr.t)*5, 0, 1); drawCrossingMerge(tc, cr, rgb(wetCol), 0.95*rev, 0.85*rev, w, h, geom.minDim); }
     tc.restore();
   }
-
   function drawCorePlane(tc, cut, geom, wetness, w, h) {
     const toneObj = TONES[cut.tone] || TONES.arterial, { count, pxPts, normals, wts, maxHW, minDim, p, eased } = geom;
     tc.save(); tc.globalAlpha = 0.95 * cut.alpha; tc.fillStyle = rgb(toneObj.deep); traceGash(tc, geom, 0.42, 0, 0, false); tc.fill();
     tc.strokeStyle = 'rgba(5,1,2,0.9)'; tc.lineWidth = Math.max(0.75*dpr, maxHW*0.085); tc.lineCap = 'round'; tc.beginPath();
     for (let i = 0; i < count; i++) { if (i === 0) tc.moveTo(pxPts[i].x, pxPts[i].y); else tc.lineTo(pxPts[i].x, pxPts[i].y); }
     tc.stroke();
-    for (let c = 0; c < cut.crossings.length; c++) {
-      const cr = cut.crossings[c]; if (eased < cr.t) continue;
-      const rev = clamp((eased - cr.t)*5, 0, 1); drawCrossingMerge(tc, cr, rgb(toneObj.deep), 0.94*rev, 0.54*rev, w, h, minDim);
-    }
+    for (let c = 0; c < cut.crossings.length; c++) { const cr = cut.crossings[c]; if (eased < cr.t) continue; const rev = clamp((eased - cr.t)*5, 0, 1); drawCrossingMerge(tc, cr, rgb(toneObj.deep), 0.94*rev, 0.54*rev, w, h, minDim); }
     if (wetness > 0.08 && count > 4) {
       tc.strokeStyle = rgb(toneObj.glint, 0.14 + wetness*0.54); tc.lineWidth = Math.max(0.7*dpr, maxHW*0.12); tc.lineCap = 'round'; tc.beginPath();
       const sI = Math.floor(count*0.14), eI = Math.max(sI+1, Math.floor(count*0.84));
-      for (let i = sI; i <= eI; i++) {
-        const hw = maxHW*wts[i]*0.64;
-        if (i === sI) tc.moveTo(pxPts[i].x+normals[i].x*hw, pxPts[i].y+normals[i].y*hw); else tc.lineTo(pxPts[i].x+normals[i].x*hw, pxPts[i].y+normals[i].y*hw);
-      }
+      for (let i = sI; i <= eI; i++) { const hw = maxHW*wts[i]*0.64; if (i === sI) tc.moveTo(pxPts[i].x+normals[i].x*hw, pxPts[i].y+normals[i].y*hw); else tc.lineTo(pxPts[i].x+normals[i].x*hw, pxPts[i].y+normals[i].y*hw); }
       tc.stroke();
     }
     if (p < 0.88 && count >= 3 && !closing) {
@@ -758,7 +909,6 @@
     }
     tc.restore();
   }
-
   function drawFluidPlane(tc, cut, geom, wetness, w, h) {
     const toneObj = TONES[cut.tone] || TONES.arterial, { minDim, eased } = geom;
     for (let i = 0; i < cut.sprayDrops.length; i++) {
@@ -772,7 +922,6 @@
       renderOpticalBead(tc, toneObj, bn.x*w, bn.y*h, bn.r*minDim, wetness);
     }
   }
-
   function renderBatchedTrail(tc, toneObj, trail, headPt, headR, wetness, w, h) {
     if (trail.length === 0) return;
     const minDim = Math.min(w, h), bodyCol = mixRgb(toneObj.dried, toneObj.mid, wetness);
@@ -786,7 +935,6 @@
     for (let i = 1; i < trail.length; i++) tc.lineTo(trail[i].x*w-specOff, trail[i].y*h);
     if (headPt) tc.lineTo(headPt.x*w-specOff, headPt.y*h); tc.stroke(); tc.restore();
   }
-
   function renderConnectedDropHead(tc, toneObj, hx, hy, rPx) {
     tc.save(); tc.fillStyle = 'rgba(18,2,4,0.42)';
     tc.beginPath(); tc.ellipse(hx+rPx*0.12, hy+rPx*0.26, rPx*1.1, rPx*1.2, 0, 0, Math.PI*2); tc.fill();
@@ -798,7 +946,6 @@
     tc.fillStyle = rgb(toneObj.glint, 0.85); tc.beginPath(); tc.ellipse(hx-rPx*0.34, hy-rPx*0.18, Math.max(0.65,rPx*0.32), Math.max(0.45,rPx*0.22), -0.55, 0, Math.PI*2); tc.fill();
     tc.restore();
   }
-
   function bakeDrip(drip) {
     const parent = slashHistory.find((s) => s.id === drip.slashId);
     if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
@@ -812,8 +959,7 @@
     const w = rimCanvas.width, h = rimCanvas.height, geom = sliceGeom(cut, 1, 1, w, h); if (!geom) return;
     drawRimPlane(rimCtx, cut, geom, 0.28); drawCleftPlane(cleftCtx, cut, geom, 0.28, w, h);
     drawCorePlane(coreCtx, cut, geom, 0.28, w, h); drawFluidPlane(dripCtx, cut, geom, 0.28, w, h);
-    cut.baked = true;
-    markSettledDirty();
+    cut.baked = true; markSettledDirty();
   }
   function clearPlanes() {
     const w = rimCanvas.width, h = rimCanvas.height;
@@ -859,7 +1005,7 @@
     const wobFreq = 11 + Math.random()*11, wobPhase = Math.random()*Math.PI*2;
     const widths = [], ragged = []; let lenSum = 0;
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1); if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i-1].x, normPoints[i].y - normPoints[i-1].y);
+      const t = n <= 1 ? 0.5 : i / (n - 1); if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i-1].x, normPoints[i].y - normPoints[i-1].y);
       const s = clamp(t < bias ? t/bias : (1-t)/(1-bias), 0, 1), env = Math.sin(t*Math.PI);
       widths.push(Math.max(0.015, Math.pow(Math.sin(s*Math.PI/2), taperExp) * (1 + Math.sin(t*wobFreq+wobPhase)*0.1*env)));
       ragged.push((Math.random()-0.5)*0.26*env);
@@ -877,7 +1023,7 @@
         const sx = p.x + (tx/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (-ty/ln)*side*(0.012+Math.random()*0.056);
         const sy = p.y + (ty/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (tx/ln)*side*(0.012+Math.random()*0.056);
         if (sx < 0.01 || sx > 0.99 || sy < 0.01 || sy > 0.99 || !hasClearance(sprayDrops, sx, sy, 0.02)) continue;
-        sprayDrops.push({ t: idx/(n-1), x: sx, y: sy, angle: Math.atan2(ty*0.65+(tx/ln)*side, tx*0.65+(-ty/ln)*side), rx: (0.0022+Math.random()*0.005)*(1.2+Math.random()*0.7)*Math.sqrt(depth), ry: (0.0017+Math.random()*0.0036)*Math.sqrt(depth), alpha: 0.62+Math.random()*0.34 });
+        sprayDrops.push({ t: idx/Math.max(1,n-1), x: sx, y: sy, angle: Math.atan2(ty*0.65+(tx/ln)*side, tx*0.65+(-ty/ln)*side), rx: (0.0022+Math.random()*0.005)*(1.2+Math.random()*0.7)*Math.sqrt(depth), ry: (0.0017+Math.random()*0.0036)*Math.sqrt(depth), alpha: 0.62+Math.random()*0.34 });
       }
     }
     const bleedNodes = [];
@@ -885,12 +1031,12 @@
       const bCount = Math.round(flowCfg.beads * (style === 'cleave' ? 1.3 : style === 'scalpel' ? 0.65 : 1));
       if (slope.steepness >= 0.48) {
         const ti = clamp(slope.lowestIdx, 0, n-1), tp = normPoints[ti];
-        bleedNodes.push({ t: ti/(n-1), x: tp.x, y: clamp(tp.y,0.02,0.97), r:0, maxR: clamp((0.0072+Math.random()*0.005)*Math.sqrt(depth),0.005,0.014), growDelay: 0.25+Math.random()*0.35, growRate:0.68, willDrip: Math.random()<Math.min(0.95,flowCfg.dripChance+0.25), slideInside:false, dripped:false });
+        bleedNodes.push({ t: ti/Math.max(1,n-1), x: tp.x, y: clamp(tp.y,0.02,0.97), r:0, maxR: clamp((0.0072+Math.random()*0.005)*Math.sqrt(depth),0.005,0.014), growDelay: 0.25+Math.random()*0.35, growRate:0.68, willDrip: Math.random()<Math.min(0.95,flowCfg.dripChance+0.25), slideInside:false, dripped:false });
         const midCount = Math.max(1, bCount-1);
         for (let i = 0; i < midCount; i++) {
           const idx = clamp(Math.floor((0.18+(i+0.3)/midCount*0.64)*(n-1)), 1, n-2), p = normPoints[idx];
           if (!hasClearance(bleedNodes, p.x, p.y, 0.04)) continue;
-          bleedNodes.push({ t: idx/(n-1), x:p.x, y:p.y, r:0, maxR:(0.0038+Math.random()*0.0044)*Math.sqrt(depth), growDelay:0.14+Math.random()*0.4, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance*0.72, slideInside:true, pathIdx:idx, dripped:false });
+          bleedNodes.push({ t: idx/Math.max(1,n-1), x:p.x, y:p.y, r:0, maxR:(0.0038+Math.random()*0.0044)*Math.sqrt(depth), growDelay:0.14+Math.random()*0.4, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance*0.72, slideInside:true, pathIdx:idx, dripped:false });
         }
       } else {
         const slot = 0.76 / Math.max(1, bCount);
@@ -946,7 +1092,7 @@
     while (activeSlashes.length >= MAX_ACTIVE_CUTS) bakeCut(activeSlashes.shift());
     severActiveDripsByCut(cut); eraseOldBloodInsideCut(cut); activeSlashes.push(cut); markDirty(); slashHistory.push(cut);
     if (slashHistory.length > MAX_HISTORY) slashHistory.shift();
-    slashCount += 1; inkEnergy += cut.inkWeight; settings.lifetimeSlashes += 1; saveSettings();
+    slashCount += 1; inkEnergy += cut.inkWeight; settings.lifetimeSlashes += 1; saveSettings(); scheduleSessionSave();
     if (!hasInteracted) { hasInteracted = true; canvasHint.classList.add('is-hidden'); }
     undoBtn.disabled = slashHistory.length === 0;
     if (playSound) audio.slash(clamp(cut.inkWeight*0.72, 0.45, 1.25), cut.style, cut.crossings.length > 0);
@@ -1033,10 +1179,7 @@
       for (let i = 0; i < revList.length; i++) if (revList[i].g) drawFluidPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
     } else {
       const geoms = [];
-      for (let i = 0; i < activeSlashes.length; i++) {
-        const s = activeSlashes[i], g = sliceGeom(s, s.progress, s.openProgress, w, h);
-        if (g) geoms.push({ s, g });
-      }
+      for (let i = 0; i < activeSlashes.length; i++) { const s = activeSlashes[i], g = sliceGeom(s, s.progress, s.openProgress, w, h); if (g) geoms.push({ s, g }); }
       rebuildSettledComposite();
       for (let i = 0; i < geoms.length; i++) drawRimPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness);
       ctx.drawImage(settledCompCanvas, 0, 0);
@@ -1104,32 +1247,33 @@
     if (!lastFrameTime) lastFrameTime = now;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
-    const musicPulsing = Boolean(settings.diskPulse && musicState.hasTrack && !bgAudio.paused);
+    const musicPulsing = Boolean(settings.diskPulse && settings.showDisk && musicState.hasTrack && !bgAudio.paused);
     if (musicPulsing) updateDiskPulse(dt);
-    let activeWork = false;
+
+    let canvasWork = false;
     if (closing) {
       if (!paused) {
-        activeWork = true;
+        canvasWork = true;
         closeElapsed += dt; inkEnergy = closeStartEnergy * (1 - easeInOutCubic(clamp(closeElapsed / CLOSE_DURATION, 0, 1)));
         if (closeElapsed >= CLOSE_DURATION) {
           closing = false; closeElapsed = 0; closingCuts = []; slashHistory = []; activeSlashes = [];
           activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
           slashCount = 0; inkEnergy = 0; reachedComplete = false; liveCut = null;
-          completeBadge.classList.remove("is-visible"); undoBtn.disabled = true; clearPlanes();
+          completeBadge.classList.remove('is-visible'); undoBtn.disabled = true; clearPlanes(); saveSessionNow();
         }
       }
     } else {
-      if (pendingQueue.length > 0) activeWork = true;
+      if (pendingQueue.length > 0) canvasWork = true;
       for (let i = pendingQueue.length - 1; i >= 0; i--) { pendingQueue[i].delay -= dt; if (pendingQueue[i].delay <= 0) pendingQueue.splice(i, 1)[0].fn(); }
       if (!paused && settings.autoSlash) {
-        activeWork = true;
+        canvasWork = true;
         autoTimer -= dt; if (autoTimer <= 0) { spawnUserStroke(makeAutoLine(), 0.85, true); autoTimer = 1.1 + Math.random() * 0.7; }
       }
       for (let i = activeSlashes.length - 1; i >= 0; i--) {
         const s = activeSlashes[i];
-        if (s.isLive) { activeWork = true; continue; }
+        if (s.isLive) { canvasWork = true; continue; }
         if (!paused || s.progress < 1) {
-          activeWork = true;
+          canvasWork = true;
           if (s.progress < 1) s.progress = Math.min(1, s.progress + dt / s.duration);
           else { s.openProgress = Math.min(1, s.openProgress + dt * 4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 0.55); }
           let anyPending = false;
@@ -1145,7 +1289,7 @@
         }
       }
       if (!paused && activeDrips.length > 0) {
-        activeWork = true;
+        canvasWork = true;
         for (let i = activeDrips.length - 1; i >= 0; i--) {
           const d = activeDrips[i], subSteps = clamp(Math.ceil((d.vy * dt) / 0.005), 1, 4), subDt = dt / subSteps;
           let finished = false;
@@ -1176,7 +1320,7 @@
             }
             if (d.traveled >= d.maxLen) { d.trail.push({ x: d.x, y: d.y, r: d.r }); finished = true; break; }
           }
-          if (finished) { bakeDrip(d); activeDrips.splice(i, 1); }
+          if (finished) { bakeDrip(d); activeDrips.splice(i, 1); scheduleSessionSave(); }
         }
         if (activeDrips.length >= 2) mergeNearbyDrips();
       }
@@ -1184,51 +1328,67 @@
     const targetDark = getTargetDarkness();
     if (Math.abs(displayDarkness - targetDark) > 0.06) {
       displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (closing ? 8 : 3.2)));
-      activeWork = true;
-    } else { displayDarkness = targetDark; }
-    if (shakeMag > 0.05 || pointer.active) activeWork = true;
-    if (needsDraw || activeWork) {
+      canvasWork = true;
+    } else displayDarkness = targetDark;
+    if (shakeMag > 0.05 || pointer.active) canvasWork = true;
+
+    if (needsDraw || canvasWork) {
       needsDraw = false;
       applyTheme(displayDarkness / 100); updateStatsDOM(); renderComposite(dt);
     }
-    if (!isPageHidden && (activeWork || musicPulsing)) {
-      rafId = requestAnimationFrame(tick);
-    } else {
-      lastFrameTime = 0;
-    }
+    if (!isPageHidden && (canvasWork || musicPulsing)) rafId = requestAnimationFrame(tick);
+    else lastFrameTime = 0;
   }
 
-  function showToast(msg) { toastEl.textContent = msg; toastEl.classList.add('is-visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2000); }
+  function showToast(msg) { toastEl.textContent = msg; toastEl.classList.add('is-visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2100); }
+  function cancelPointer() {
+    if (liveCut) { activeSlashes = activeSlashes.filter((s) => s !== liveCut); liveCut = null; }
+    pointer.active = false; pointer.id = null; pointer.points = [];
+    markDirty();
+  }
   function undoLastCut() {
     if (closing || slashHistory.length === 0) return;
+    cancelPointer();
     const rem = slashHistory.pop();
     activeSlashes = activeSlashes.filter((s) => s.id !== rem.id); activeDrips = activeDrips.filter((d) => d.slashId !== rem.id);
     slashCount = Math.max(0, slashCount - 1); inkEnergy = Math.max(0, inkEnergy - rem.inkWeight);
+    if (slashHistory.length === 0) { bottomPool = []; slashCount = 0; inkEnergy = 0; }
     reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
     completeBadge.classList.toggle('is-visible', reachedComplete); undoBtn.disabled = slashHistory.length === 0;
-    rebuildAllPlanes(); markSettledDirty(); audio.click(); haptic(8);
+    rebuildAllPlanes(); markSettledDirty(); scheduleSessionSave(); audio.click(); haptic(8);
   }
   function clearSlashes() {
     if (closing) return;
+    cancelPointer();
     if (slashCount === 0 && activeSlashes.length === 0 && activeDrips.length === 0) { audio.click(); showToast('Surface is clean'); return; }
     pendingQueue = []; activeDrips = []; recentDripLanes = []; bottomPool = [];
     closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy; closingCuts = slashHistory.slice(-MAX_CLOSING_CUTS); activeSlashes = [];
     liveCut = null; audio.sealClose(); haptic([12,24,10]); markDirty();
   }
   function resetExperience() {
+    cancelPointer();
     settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 }; saveSettings();
     paused = false; closing = false; closeElapsed = 0; closingCuts = []; hasInteracted = false;
     slashHistory = []; activeSlashes = []; activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
     slashCount = 0; inkEnergy = 0; displayDarkness = 0; reachedComplete = false;
     lastThemeKey = ''; lastShownCount = -1; lastShownDark = -1; undoBtn.disabled = true;
+    dbDel('session', 'latest');
     buildGrainTile(); rebuildPaperCache(); clearPlanes();
     completeBadge.classList.remove('is-visible'); canvasHint.classList.remove('is-hidden');
-    applyTheme(0); syncUI(); updateStatsDOM(); requestAnimationFrame(() => resizeCanvas());
+    applyTheme(0); syncUI(); updateStatsDOM(); scheduleResize();
     audio.setVolume(settings.volume); audio.bell(false); haptic([14,28,14]); showToast('Experience reset');
   }
   function saveSnapshot() {
-    try { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'crimson-slash-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); audio.click(); showToast('Snapshot saved'); }
-    catch { showToast('Could not save snapshot'); }
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) { showToast('Could not save snapshot'); CS_LOG.error('snapshot', 'toBlob returned null'); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'crimson-slash-' + Date.now() + '.png';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => safeRevoke(url), 4000);
+        audio.click(); showToast('Snapshot saved');
+      }, 'image/png');
+    } catch (e) { CS_LOG.error('snapshot', e); showToast('Could not save snapshot'); }
   }
   function setPaused(next) { paused = next; markDirty(); pauseBtn.classList.toggle('is-paused', paused); pauseBtn.setAttribute('aria-pressed', String(paused)); pausedPill.classList.toggle('is-visible', paused); audio.click(); haptic(10); }
   function syncCustomSelect(sel, valStr) {
@@ -1241,12 +1401,12 @@
   }
   function syncUI() {
     brandSubEl.textContent = SKIN_COLORS[settings.skinColor].name + ' · ' + BLADE_NAMES[settings.brushStyle];
-    quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle]; carveModeReadout.textContent = settings.carveMode === 'live' ? 'Instant Live' : 'On Release';
+    quickBladeBtn.textContent = BLADE_NAMES[settings.brushStyle];
+    carveModeReadout.textContent = settings.carveMode === 'live' ? 'Instant Live' : 'On Release';
     carveModePresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.mode === settings.carveMode));
     flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label;
     depthSlider.value = String(settings.depthScale); depthReadout.textContent = settings.depthScale.toFixed(2) + '×';
     volSlider.value = String(settings.volume); volReadout.textContent = Math.round(settings.volume*100) + '%';
-    carveModePresets.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => { audio.unlock(); settings.carveMode = b.dataset.mode; saveSettings(); syncUI(); audio.click(); haptic(8); showToast(settings.carveMode === 'live' ? 'Instant Live carving' : 'Carve on release'); }));
     flowPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.flow === settings.bloodFlow));
     syncCustomSelect(skinColorSelect, settings.skinColor); syncCustomSelect(surfaceSelect, settings.surface);
     syncCustomSelect(styleSelect, settings.brushStyle); syncCustomSelect(toneSelect, settings.tone);
@@ -1280,7 +1440,7 @@
     tabMusic.classList.toggle('is-active', m); tabMusic.setAttribute('aria-selected', String(m));
     panelStudio.classList.toggle('is-hidden', m); panelMusic.classList.toggle('is-hidden', !m); closeAllSelects();
   }
-  function openSheet(t) { switchTab(t||'studio'); sheetBackdrop.classList.add('is-open'); settingsSheet.classList.add('is-open'); sheetBackdrop.setAttribute('aria-hidden','false'); settingsSheet.setAttribute('aria-hidden','false'); tuneToggleBtn.setAttribute('aria-expanded','true'); audio.click(); }
+  function openSheet(t) { cancelPointer(); switchTab(t||'studio'); sheetBackdrop.classList.add('is-open'); settingsSheet.classList.add('is-open'); sheetBackdrop.setAttribute('aria-hidden','false'); settingsSheet.setAttribute('aria-hidden','false'); tuneToggleBtn.setAttribute('aria-expanded','true'); audio.click(); }
   function closeSheet() { sheetBackdrop.classList.remove('is-open'); settingsSheet.classList.remove('is-open'); sheetBackdrop.setAttribute('aria-hidden','true'); settingsSheet.setAttribute('aria-hidden','true'); tuneToggleBtn.setAttribute('aria-expanded','false'); closeAllSelects(); }
   function getNormPointRaw(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left)/r.width, y: (e.clientY - r.top)/r.height }; }
   function resamplePath(raw, targetCount) {
@@ -1294,6 +1454,31 @@
     }
     return out;
   }
+  function updateLiveCutGeometry(cut) {
+    const n = cut.points.length;
+    cut.widths = new Array(n); cut.ragged = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = n <= 1 ? 0.5 : i / (n - 1);
+      const body = Math.pow(Math.sin(clamp(t < 0.34 ? t / 0.34 : (1 - t) / 0.66, 0, 1) * Math.PI / 2), 1.22);
+      const gO = 0.14 + 0.86 * Math.pow(clamp((n - 1 - i) / Math.max(5, n * 0.55), 0, 1), 0.85);
+      cut.widths[i] = Math.max(0.04, body * gO); cut.ragged[i] = 0;
+    }
+    cut.bbox = calcBBox(cut.points, cut.baseW * 1.8); cut._geom = null;
+  }
+  function finalizeLiveCut() {
+    const lc = liveCut; liveCut = null;
+    const dist = pointer.totalDist, maxSpd = pointer.maxSpeed, pts = pointer.points.slice();
+    pointer.active = false; pointer.id = null; pointer.points = [];
+    if (!lc || closing) return;
+    activeSlashes = activeSlashes.filter((s) => s !== lc);
+    if (dist < 0.045) spawnUserStroke(makeAutoLine(pts[0]), 0.9, true);
+    else splitSmartStroke(smoothRawPath(pts)).forEach((seg, si) => {
+      const rs = resamplePath(smoothRawPath(seg.pts), Math.max(12, Math.min(24, seg.pts.length + 6)));
+      const c = buildCutData(rs, settings.brushStyle === 'claw' ? 'katana' : settings.brushStyle, clamp(maxSpd * 0.42, 0.3, 1.8), seg.widthMul);
+      c.progress = 1; c.openProgress = 0.28; c.wetness = 1; commitCut(c, si === 0);
+    });
+    markDirty();
+  }
   function finishPointerCut() {
     const pts = pointer.points.slice(), dist = pointer.totalDist, maxSpd = pointer.maxSpeed;
     pointer.active = false; pointer.id = null; pointer.points = [];
@@ -1301,106 +1486,135 @@
     if (dist < 0.055) spawnUserStroke(makeAutoLine(pts[0]), 0.9, true);
     else spawnUserStroke(smoothRawPath(pts), clamp(maxSpd*0.42, 0.3, 1.8), false);
   }
+
   function bindMusicEvents() {
+    bindBgAudioEvents(bgAudio);
     audioFileInput.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0]; if (!file) return;
-      if (musicState.audioUrl && musicState.isLocal) { try { URL.revokeObjectURL(musicState.audioUrl); } catch {} }
-      const url = URL.createObjectURL(file); musicState.hasTrack = true; musicState.isLocal = true; musicState.audioUrl = url;
-      bgAudio.src = url; bgAudio.load(); attachLocalAnalyser();
-      musicTitleEl.textContent = file.name.replace(/\.[^.]+$/, ''); musicSubtitleEl.textContent = 'Phone audio · offline';
-      const cover = await extractId3Cover(file); if (cover) applyCoverUrl(cover);
-      syncDiskVisibility(); bgAudio.play().catch(() => {}); showToast('Track loaded'); e.target.value = '';
+      const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+      const tok = ++musicLoadToken; ++coverLoadToken;
+      const displayName = file.name.replace(/\.[^.]+$/, '') || 'Local Audio';
+      let buf = null;
+      try {
+        if (file.size <= MAX_AUDIO_BYTES) buf = await file.arrayBuffer();
+      } catch (err) { CS_LOG.warn('audio-read', err); }
+      if (tok !== musicLoadToken) return;
+      const oldUrl = musicState.audioUrl;
+      const blob = buf ? new Blob([buf], { type: file.type || 'audio/mpeg' }) : file;
+      const url = URL.createObjectURL(blob);
+      if (musicState.isLocal && oldUrl) safeRevoke(oldUrl);
+      musicState.hasTrack = true; musicState.isLocal = true; musicState.audioUrl = url;
+      musicState.subLabel = buf ? 'Saved offline' : 'Phone audio (>40MB, session only)';
+      bgAudio.src = url; bgAudio.load();
+      musicTitleEl.textContent = displayName; musicSubtitleEl.textContent = musicState.subLabel;
+      musicSeekSlider.value = '0'; musicTimeCur.textContent = '0:00'; musicTimeDur.textContent = '0:00';
+      applyCoverUrl(null);
+      if (buf) dbPut('media', 'track', { kind: 'local', data: buf, mime: file.type || 'audio/mpeg', name: displayName, savedAt: Date.now() });
+      else { dbDel('media', 'track'); showToast('File >40MB — plays this session only'); }
+      dbDel('media', 'cover');
+      syncDiskVisibility(); playAudioSafe(tok);
+      // Extract ID3 album art asynchronously with token guard so rapid switches never collide
+      try {
+        const headBuf = buf ? buf.slice(0, 2621440) : await file.slice(0, 2621440).arrayBuffer();
+        const art = extractId3CoverData(headBuf);
+        if (tok !== musicLoadToken) return;
+        if (art) {
+          applyCoverUrl(URL.createObjectURL(new Blob([art.data], { type: art.mime })));
+          dbPut('media', 'cover', { data: art.data, mime: art.mime, savedAt: Date.now() });
+        }
+      } catch (err) { CS_LOG.warn('id3-async', err); }
+      if (buf) showToast('Track saved offline');
     });
-    coverFileInput.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; applyCoverUrl(URL.createObjectURL(f)); showToast('Disk cover updated'); e.target.value = ''; });
+
+    coverFileInput.addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      const cTok = ++coverLoadToken;
+      try {
+        const buf = await f.arrayBuffer();
+        if (cTok !== coverLoadToken) return;
+        const mime = f.type || 'image/jpeg';
+        applyCoverUrl(URL.createObjectURL(new Blob([buf], { type: mime })));
+        dbPut('media', 'cover', { data: buf, mime, savedAt: Date.now() });
+        showToast('Disk cover updated');
+      } catch (err) { CS_LOG.error('cover-load', err); showToast('Could not load cover image'); }
+    });
+
     loadUrlBtn.addEventListener('click', () => {
-      const url = (audioUrlInput.value || '').trim(); if (!url) return;
-      if (/open\.spotify\.com/i.test(url)) { showToast('Spotify links blocked by DRM — use phone file or MP3 URL'); return; }
-      if (musicState.audioUrl && musicState.isLocal) { try { URL.revokeObjectURL(musicState.audioUrl); } catch {} }
-      musicState.hasTrack = true; musicState.isLocal = false; musicState.audioUrl = url; bgAudio.src = url; bgAudio.load();
-      musicTitleEl.textContent = decodeURIComponent(url.split('/').pop().split('?')[0] || 'Audio Stream');
-      musicSubtitleEl.textContent = 'Direct audio URL'; syncDiskVisibility(); bgAudio.play().catch(() => showToast('Could not play URL'));
+      const raw = (audioUrlInput.value || '').trim(); if (!raw) { showToast('Enter an audio URL'); return; }
+      let parsed;
+      try { parsed = new URL(raw); } catch { showToast('Invalid URL — include https://'); return; }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') { showToast('Only http/https links supported'); return; }
+      if (/open\.spotify\.com|youtube\.com|youtu\.be/i.test(parsed.hostname)) { showToast('Streaming DRM blocked — use local file or MP3 URL'); return; }
+      const tok = ++musicLoadToken; ++coverLoadToken;
+      if (musicState.sourceNode) swapAudioElement();
+      if (musicState.isLocal && musicState.audioUrl) safeRevoke(musicState.audioUrl);
+      const name = decodeURIComponent(parsed.pathname.split('/').pop() || 'Audio Stream');
+      musicState.hasTrack = true; musicState.isLocal = false; musicState.audioUrl = parsed.href;
+      musicState.subLabel = 'Direct audio URL';
+      bgAudio.src = parsed.href; bgAudio.load();
+      musicTitleEl.textContent = name; musicSubtitleEl.textContent = musicState.subLabel;
+      musicSeekSlider.value = '0'; musicTimeCur.textContent = '0:00'; musicTimeDur.textContent = '0:00';
+      applyCoverUrl(null);
+      dbPut('media', 'track', { kind: 'url', url: parsed.href, name, savedAt: Date.now() });
+      dbDel('media', 'cover');
+      syncDiskVisibility(); playAudioSafe(tok);
     });
+
     const toggleMusicPlay = () => {
       if (!musicState.hasTrack) { openSheet('music'); return; }
-      if (bgAudio.paused) { if (musicState.isLocal) attachLocalAnalyser(); bgAudio.play().catch(() => showToast('Tap Play again')); } else bgAudio.pause();
+      if (bgAudio.paused) playAudioSafe(musicLoadToken);
+      else bgAudio.pause();
     };
     musicPlayBtn.addEventListener('click', toggleMusicPlay);
     musicRestartBtn.addEventListener('click', () => { if (!musicState.hasTrack) return; bgAudio.currentTime = 0; audio.click(); });
     musicLoopBtn.addEventListener('click', () => { settings.musicLoop = !settings.musicLoop; saveSettings(); syncUI(); audio.click(); });
     musicVolSlider.addEventListener('input', () => { settings.musicVolume = clamp(Number(musicVolSlider.value), 0, 1); saveSettings(); syncUI(); });
     showDiskToggle.addEventListener('click', () => { settings.showDisk = !settings.showDisk; saveSettings(); syncUI(); audio.click(); });
-    diskPulseToggle.addEventListener('click', () => { settings.diskPulse = !settings.diskPulse; saveSettings(); syncUI(); audio.click(); });
+    diskPulseToggle.addEventListener('click', () => { settings.diskPulse = !settings.diskPulse; saveSettings(); syncUI(); audio.click(); markDirty(); });
     musicMuteToggle.addEventListener('click', () => { settings.musicMuted = !settings.musicMuted; saveSettings(); syncUI(); audio.click(); });
     musicRemoveBtn.addEventListener('click', () => {
+      ++musicLoadToken; ++coverLoadToken;
       bgAudio.pause(); bgAudio.removeAttribute('src'); bgAudio.load();
-      if (musicState.audioUrl && musicState.isLocal) { try { URL.revokeObjectURL(musicState.audioUrl); } catch {} }
-      musicState.hasTrack = false; musicState.audioUrl = null; musicState.isLocal = false; applyCoverUrl(null);
+      if (musicState.isLocal && musicState.audioUrl) safeRevoke(musicState.audioUrl);
+      musicState.hasTrack = false; musicState.audioUrl = null; musicState.isLocal = false; musicState.subLabel = '';
+      applyCoverUrl(null); dbDel('media', 'track'); dbDel('media', 'cover');
       musicTitleEl.textContent = 'No track loaded'; musicSubtitleEl.textContent = 'Pick a phone file or direct audio URL';
       musicSeekSlider.value = '0'; musicTimeCur.textContent = '0:00'; musicTimeDur.textContent = '0:00'; syncDiskVisibility(); showToast('Track removed');
     });
-    bgAudio.addEventListener('play', () => { syncDiskVisibility(); markDirty(); }); bgAudio.addEventListener('pause', syncDiskVisibility); bgAudio.addEventListener('ended', syncDiskVisibility);
-    bgAudio.addEventListener('loadedmetadata', () => { musicTimeDur.textContent = formatTime(bgAudio.duration); });
-    bgAudio.addEventListener('timeupdate', () => { if (musicState.seeking || !bgAudio.duration) return; musicTimeCur.textContent = formatTime(bgAudio.currentTime); musicSeekSlider.value = String((bgAudio.currentTime/bgAudio.duration)*100); });
-    bgAudio.addEventListener('error', () => { if (musicState.hasTrack) showToast('Audio could not be played'); });
-    musicSeekSlider.addEventListener('input', () => { musicState.seeking = true; });
-    musicSeekSlider.addEventListener('change', () => { if (bgAudio.duration) bgAudio.currentTime = (Number(musicSeekSlider.value)/100)*bgAudio.duration; musicState.seeking = false; });
-    musicDisk.addEventListener('pointerdown', (e) => { e.stopPropagation(); const r = musicDisk.getBoundingClientRect(); diskDrag = { active:true, id:e.pointerId, startX:e.clientX, startY:e.clientY, origL:r.left, origT:r.top, moved:false }; try { musicDisk.setPointerCapture(e.pointerId); } catch {} });
+    musicSeekSlider.addEventListener('input', () => {
+      musicState.seeking = true;
+      if (isFinite(bgAudio.duration) && bgAudio.duration > 0) musicTimeCur.textContent = formatTime((Number(musicSeekSlider.value) / 100) * bgAudio.duration);
+    });
+    musicSeekSlider.addEventListener('change', () => {
+      if (isFinite(bgAudio.duration) && bgAudio.duration > 0) bgAudio.currentTime = (Number(musicSeekSlider.value) / 100) * bgAudio.duration;
+      musicState.seeking = false;
+    });
+    musicDisk.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); const r = musicDisk.getBoundingClientRect();
+      diskDrag = { active:true, id:e.pointerId, startX:e.clientX, startY:e.clientY, origL:r.left, origT:r.top, moved:false };
+      try { musicDisk.setPointerCapture(e.pointerId); } catch (err) { CS_LOG.warn('disk-cap', err); }
+    });
     musicDisk.addEventListener('pointermove', (e) => {
       if (!diskDrag.active || e.pointerId !== diskDrag.id) return; e.stopPropagation();
       const dx = e.clientX - diskDrag.startX, dy = e.clientY - diskDrag.startY; if (Math.hypot(dx, dy) >= 6) diskDrag.moved = true; if (!diskDrag.moved) return;
       musicDisk.style.right = 'auto'; musicDisk.style.bottom = 'auto';
-      musicDisk.style.left = clamp(diskDrag.origL+dx, 8, window.innerWidth-musicDisk.offsetWidth-8) + 'px';
-      musicDisk.style.top = clamp(diskDrag.origT+dy, 8, window.innerHeight-musicDisk.offsetHeight-8) + 'px';
+      musicDisk.style.left = clamp(diskDrag.origL+dx, 8, Math.max(8, window.innerWidth-musicDisk.offsetWidth-8)) + 'px';
+      musicDisk.style.top = clamp(diskDrag.origT+dy, 8, Math.max(8, window.innerHeight-musicDisk.offsetHeight-8)) + 'px';
     });
     const endDisk = (e) => { if (!diskDrag.active || e.pointerId !== diskDrag.id) return; e.stopPropagation(); const tap = !diskDrag.moved; diskDrag.active = false; if (tap) toggleMusicPlay(); };
     musicDisk.addEventListener('pointerup', endDisk); musicDisk.addEventListener('pointercancel', endDisk);
   }
+
   function bindEvents() {
-    function updateLiveCutGeometry(cut) {
-      const n = cut.points.length;
-      cut.widths = new Array(n); cut.ragged = new Array(n);
-      for (let i = 0; i < n; i++) {
-        const t = n <= 1 ? 0.5 : i / (n - 1);
-        const body = Math.pow(Math.sin(clamp(t < 0.34 ? t / 0.34 : (1 - t) / 0.66, 0, 1) * Math.PI / 2), 1.22);
-        const distFromTip = (n - 1 - i) / Math.max(5, n * 0.55);
-        const gradOpen = 0.14 + 0.86 * Math.pow(clamp(distFromTip, 0, 1), 0.85);
-        cut.widths[i] = Math.max(0.04, body * gradOpen);
-        cut.ragged[i] = 0;
-      }
-      cut.bbox = calcBBox(cut.points, cut.baseW * 1.8);
-      cut._geom = null;
-    }
-    function finalizeLiveCut() {
-      const lc = liveCut; liveCut = null;
-      const dist = pointer.totalDist, maxSpd = pointer.maxSpeed, pts = pointer.points.slice();
-      pointer.active = false; pointer.id = null; pointer.points = [];
-      if (!lc || closing) return;
-      activeSlashes = activeSlashes.filter((s) => s !== lc);
-      if (dist < 0.045) {
-        spawnUserStroke(makeAutoLine(pts[0]), 0.9, true);
-      } else {
-        const smooth = smoothRawPath(pts);
-        const segs = splitSmartStroke(smooth);
-        segs.forEach((seg, si) => {
-          const rs = resamplePath(smoothRawPath(seg.pts), Math.max(12, Math.min(24, seg.pts.length + 6)));
-          const c = buildCutData(rs, settings.brushStyle === 'claw' ? 'katana' : settings.brushStyle, clamp(maxSpd * 0.42, 0.3, 1.8), seg.widthMul);
-          c.progress = 1; c.openProgress = 0.28; c.wetness = 1;
-          commitCut(c, si === 0);
-        });
-      }
-      markDirty();
-    }
     canvas.addEventListener('pointerdown', (e) => {
-      if ((e.button !== undefined && e.button !== 0) || closing) return;
+      if ((e.button !== undefined && e.button !== 0) || closing || pointer.active) return;
       if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.blocksCarve && window.__OR_HOSPITAL__.blocksCarve()) return;
       const p = getNormPointRaw(e); if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
       audio.unlock(); pointer = { active: true, id: e.pointerId, points: [p], lastTime: performance.now(), totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
-      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { CS_LOG.warn('ptr-cap', err); }
       if (settings.carveMode === 'live') {
         const bw = (settings.brushStyle === 'scalpel' ? 0.01 : settings.brushStyle === 'knife' ? 0.017 : settings.brushStyle === 'cleave' ? 0.04 : 0.025) * settings.depthScale;
         liveCut = { id: -999, isLive: true, points: [p, { x: p.x + 0.002, y: p.y }], widths: [0.3, 0.3], ragged: [0, 0], baseW: bw, bbox: calcBBox([p], bw * 2), crossings: [], sprayDrops: [], bleedNodes: [], completedDrips: [], tone: settings.tone, style: settings.brushStyle, progress: 1, openProgress: 0.38, wetness: 1, alpha: 0.96, _geom: null, _gw: 0, _gh: 0 };
-        activeSlashes.push(liveCut);
-        haptic(8);
+        activeSlashes.push(liveCut); haptic(8);
       }
       markDirty();
     });
@@ -1409,7 +1623,7 @@
       const now = performance.now(), raw = getNormPointRaw(e), prev = pointer.points[pointer.points.length - 1];
       if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
         const edge = clipSegmentToEdge(prev, raw), dE = Math.hypot(edge.x - prev.x, edge.y - prev.y);
-        if (dE >= 0.002) { pointer.points.push(edge); pointer.totalDist += dE; if (liveCut) { liveCut.points.push(edge); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, edge, liveCut); eraseOldBloodInsideCut(liveCut); } }
+        if (dE >= 0.002) { pointer.points.push(edge); pointer.totalDist += dE; if (liveCut) { liveCut.points.push(edge); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, edge, liveCut); eraseBloodSegment(prev, edge, liveCut.baseW); } }
         if (liveCut) finalizeLiveCut(); else finishPointerCut();
         return;
       }
@@ -1417,17 +1631,20 @@
       const spd = d / Math.max(0.004, (now - pointer.lastTime) / 1000);
       pointer.totalDist += d; if (spd > pointer.maxSpeed) pointer.maxSpeed = spd; pointer.lastTime = now; pointer.points.push(raw);
       if (pointer.points.length > 72) pointer.points.shift();
-      if (liveCut) {
-        liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift();
-        updateLiveCutGeometry(liveCut);
-        severActiveDripsBySegment(prev, raw, liveCut);
-        eraseOldBloodInsideCut(liveCut);
-      }
+      if (liveCut) { liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift(); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, raw, liveCut); eraseBloodSegment(prev, raw, liveCut.baseW); }
       if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
       markDirty();
     });
     const endPtr = (e) => { if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return; if (liveCut) finalizeLiveCut(); else finishPointerCut(); markDirty(); };
     canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+
+    // Moved out of syncUI() to prevent exponential duplicate listener leaks!
+    carveModePresets.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        audio.unlock(); settings.carveMode = b.dataset.mode; saveSettings(); syncUI(); audio.click(); haptic(8);
+        showToast(settings.carveMode === 'live' ? 'Instant Live carving' : 'Carve on release');
+      });
+    });
 
     undoBtn.addEventListener('click', () => { audio.unlock(); undoLastCut(); });
     pauseBtn.addEventListener('click', () => { audio.unlock(); setPaused(!paused); });
@@ -1436,7 +1653,11 @@
     closeSheetBtn.addEventListener('click', () => { audio.click(); closeSheet(); }); sheetBackdrop.addEventListener('click', closeSheet);
     tabStudio.addEventListener('click', () => { audio.click(); switchTab('studio'); }); tabMusic.addEventListener('click', () => { audio.click(); switchTab('music'); });
     clearBtn.addEventListener('click', () => { audio.unlock(); clearSlashes(); });
-    quickBladeBtn.addEventListener('click', () => { audio.unlock(); settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle)+1)%BLADE_CYCLE.length]; saveSettings(); syncUI(); audio.click(); haptic(8); showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]); });
+    quickBladeBtn.addEventListener('click', () => {
+      audio.unlock(); settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle)+1)%BLADE_CYCLE.length];
+      saveSettings(); syncUI(); if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.syncBlade) window.__OR_HOSPITAL__.syncBlade(settings.brushStyle);
+      audio.click(); haptic(8); showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]);
+    });
     quickMusicBtn.addEventListener('click', () => { audio.unlock(); openSheet('music'); });
     resetBtn.addEventListener('click', () => {
       audio.unlock(); if (!resetBtn.classList.contains('is-confirming')) { resetBtn.classList.add('is-confirming'); resetBtn.textContent = 'Confirm?'; audio.click(); clearTimeout(resetConfirmTimer); resetConfirmTimer = setTimeout(() => { resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; }, 3000); return; }
@@ -1449,7 +1670,7 @@
     saveImgBtn.addEventListener('click', () => { audio.unlock(); saveSnapshot(); });
     wireSelect(skinColorSelect, (v) => { settings.skinColor = v; lastThemeKey = ''; saveSettings(); rebuildPaperCache(); rebuildAllPlanes(); syncUI(); applyTheme(displayDarkness/100); showToast('Surface: ' + SKIN_COLORS[v].name); });
     wireSelect(surfaceSelect, (v) => { settings.surface = v; saveSettings(); buildGrainTile(); rebuildPaperCache(); syncUI(); });
-    wireSelect(styleSelect, (v) => { settings.brushStyle = v; saveSettings(); syncUI(); showToast('Blade: ' + BLADE_NAMES[v]); });
+    wireSelect(styleSelect, (v) => { settings.brushStyle = v; saveSettings(); syncUI(); if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.syncBlade) window.__OR_HOSPITAL__.syncBlade(v); showToast('Blade: ' + BLADE_NAMES[v]); });
     wireSelect(toneSelect, (v) => { settings.tone = v; lastThemeKey = ''; saveSettings(); syncUI(); applyTheme(displayDarkness/100); showToast('Color: ' + TONE_NAMES[v]); });
     wireSelect(paceSelect, (v) => { settings.darknessPace = Number(v); saveSettings(); reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100; completeBadge.classList.toggle('is-visible', reachedComplete); });
     wireSelect(audioProfileSelect, (v) => { settings.audioProfile = v; saveSettings(); audio.unlock(); audio.slash(0.75, settings.brushStyle, false); });
@@ -1457,142 +1678,110 @@
     depthSlider.addEventListener('input', () => { settings.depthScale = clamp(Number(depthSlider.value), 0.55, 1.9); saveSettings(); syncUI(); });
     volSlider.addEventListener('input', () => { settings.volume = clamp(Number(volSlider.value), 0.1, 1); audio.setVolume(settings.volume); saveSettings(); syncUI(); });
     smartFixToggle.addEventListener('click', () => { audio.unlock(); settings.smartFix = !settings.smartFix; saveSettings(); syncUI(); audio.click(); showToast(settings.smartFix ? 'Fixed angles enabled' : 'Freehand corners'); });
-    showStatsToggle.addEventListener('click', () => { audio.unlock(); settings.showStats = !settings.showStats; saveSettings(); syncUI(); requestAnimationFrame(() => resizeCanvas()); audio.click(); });
+    showStatsToggle.addEventListener('click', () => { audio.unlock(); settings.showStats = !settings.showStats; saveSettings(); syncUI(); scheduleResize(); audio.click(); });
     soundSheetToggle.addEventListener('click', () => { settings.soundEnabled = !settings.soundEnabled; saveSettings(); syncUI(); if (settings.soundEnabled) { audio.unlock(); audio.click(); } haptic(8); });
     hapticToggle.addEventListener('click', () => { settings.hapticsEnabled = !settings.hapticsEnabled; saveSettings(); syncUI(); audio.click(); if (settings.hapticsEnabled) haptic(14); });
     sprayToggle.addEventListener('click', () => { audio.unlock(); settings.velocitySpray = !settings.velocitySpray; saveSettings(); syncUI(); audio.click(); });
     autoSlashToggle.addEventListener('click', () => { audio.unlock(); settings.autoSlash = !settings.autoSlash; autoTimer = 0.6; saveSettings(); syncUI(); audio.click(); showToast(settings.autoSlash ? 'Auto-Slash enabled' : 'Manual touch only'); });
     document.addEventListener('click', (e) => { if (!e.target.closest('.custom-select')) closeAllSelects(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && settingsSheet.classList.contains('is-open')) closeSheet(); });
-    if (window.ResizeObserver) new ResizeObserver(() => resizeCanvas()).observe(canvasFrame); else window.addEventListener('resize', resizeCanvas);
-    document.addEventListener('visibilitychange', () => { isPageHidden = document.hidden; if (isPageHidden) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastFrameTime = 0; saveSettings(); } else { lastFrameTime = 0; markDirty(); } });
+    if (window.ResizeObserver) new ResizeObserver(scheduleResize).observe(canvasFrame);
+    else window.addEventListener('resize', scheduleResize);
+    window.addEventListener('orientationchange', scheduleResize);
+    window.addEventListener('blur', cancelPointer);
+    window.addEventListener('pagehide', () => {
+      saveSettings(); saveSessionNow();
+      if (musicState.isLocal && musicState.audioUrl) safeRevoke(musicState.audioUrl);
+      if (musicState.coverUrl) safeRevoke(musicState.coverUrl);
+    });
+    document.addEventListener('visibilitychange', () => {
+      isPageHidden = document.hidden;
+      if (isPageHidden) { cancelPointer(); if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastFrameTime = 0; saveSettings(); saveSessionNow(); }
+      else { lastFrameTime = 0; markDirty(); }
+    });
   }
+
   function registerSW() {
-    if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js?v=7.2').then((reg) => { try { reg.update(); } catch {} }).catch(() => {}); });
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js?v=7.3')
+        .then((reg) => {
+          reg.addEventListener('updatefound', () => {
+            const w = reg.installing;
+            if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showToast('App updated — reopen to refresh'); });
+          });
+          reg.update().catch((e) => CS_LOG.warn('sw-update', e));
+        })
+        .catch((e) => CS_LOG.warn('sw-register', e));
+    });
   }
-  function boot() {
-    try {
-      buildGrainTile(); initMotes(); resizeCanvas(); applyTheme(0);
-      syncUI(); updateStatsDOM(); bindMusicEvents(); bindEvents();
-      registerSW(); markDirty();
-    } catch (err) {
-      if (canvasHint) { canvasHint.textContent = 'Init error: ' + (err && err.message ? err.message : err); canvasHint.classList.remove('is-hidden'); }
-    }
-  }
+
   function wipeBloodAt(clientX, clientY, prevX, prevY) {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) return;
-    const x = (clientX - rect.left) / rect.width;
-    const y = (clientY - rect.top) / rect.height;
+    const rect = canvas.getBoundingClientRect(); if (rect.width < 10 || rect.height < 10) return;
+    const x = (clientX - rect.left) / rect.width, y = (clientY - rect.top) / rect.height;
     if (x < -0.05 || x > 1.05 || y < -0.05 || y > 1.05) return;
-    const px = prevX !== null ? (prevX - rect.left) / rect.width : x;
-    const py = prevY !== null ? (prevY - rect.top) / rect.height : y;
-    const rNorm = 0.056;
-    const w = dripCanvas.width, h = dripCanvas.height, minDim = Math.min(w, h);
-    if (w === 0 || h === 0) return;
-    // Erase settled blood pixels ONLY (rimCanvas, cleftCanvas, coreCanvas stay 100% intact!)
-    dripCtx.save();
-    dripCtx.globalCompositeOperation = "destination-out";
-    dripCtx.lineCap = "round"; dripCtx.lineJoin = "round";
-    dripCtx.strokeStyle = "rgba(0,0,0,1)";
-    dripCtx.lineWidth = rNorm * 2 * minDim;
-    dripCtx.beginPath();
-    dripCtx.moveTo(px * w, py * h);
-    dripCtx.lineTo(x * w, y * h);
-    dripCtx.stroke();
-    dripCtx.restore();
-    // Remove wiped active drips
+    const px = prevX !== null ? (prevX - rect.left) / rect.width : x, py = prevY !== null ? (prevY - rect.top) / rect.height : y;
+    if (Math.hypot(x - px, y - py) < 0.002 && prevX !== null) return;
+    const rNorm = 0.056, w = dripCanvas.width, h = dripCanvas.height, minDim = Math.min(w, h); if (w === 0 || h === 0) return;
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.lineCap = 'round'; dripCtx.lineJoin = 'round';
+    dripCtx.strokeStyle = 'rgba(0,0,0,1)'; dripCtx.lineWidth = rNorm * 2 * minDim;
+    dripCtx.beginPath(); dripCtx.moveTo(px * w, py * h); dripCtx.lineTo(x * w, y * h); dripCtx.stroke(); dripCtx.restore();
     for (let i = activeDrips.length - 1; i >= 0; i--) {
       const d = activeDrips[i];
       if (Math.hypot(d.x - x, d.y - y) < rNorm * 1.15) activeDrips.splice(i, 1);
       else d.trail = d.trail.filter((pt) => Math.hypot(pt.x - x, pt.y - y) >= rNorm * 0.92);
     }
-    // Remove wiped resting beads, spray drops & drip trail points so Undo/Resize stay clean!
     const cleanList = (list) => {
       for (let i = 0; i < list.length; i++) {
-        const s = list[i];
-        if (s.sprayDrops) s.sprayDrops = s.sprayDrops.filter((dr) => Math.hypot(dr.x - x, dr.y - y) >= rNorm * 0.95);
-        if (s.bleedNodes) s.bleedNodes.forEach((bn) => { if (Math.hypot(bn.x - x, bn.y - y) < rNorm * 0.95) { bn.r = 0; bn.maxR = 0; bn.willDrip = false; } });
-        if (s.completedDrips) s.completedDrips = s.completedDrips.map((cd) => ({ trail: cd.trail.filter((pt) => Math.hypot(pt.x - x, pt.y - y) >= rNorm * 0.92), endR: cd.endR })).filter((cd) => cd.trail.length >= 2);
+        const s = list[i], pad = rNorm + 0.04;
+        const inBox = !(s.bbox && (x < s.bbox.minX - pad || x > s.bbox.maxX + pad || y < s.bbox.minY - pad || y > s.bbox.maxY + pad));
+        if (inBox) {
+          if (s.sprayDrops) s.sprayDrops = s.sprayDrops.filter((dr) => Math.hypot(dr.x - x, dr.y - y) >= rNorm * 0.95);
+          if (s.bleedNodes) s.bleedNodes.forEach((bn) => { if (Math.hypot(bn.x - x, bn.y - y) < rNorm * 0.95) { bn.r = 0; bn.maxR = 0; bn.willDrip = false; } });
+        }
+        if (s.completedDrips && s.completedDrips.length) {
+          s.completedDrips = s.completedDrips.map((cd) => ({ trail: cd.trail.filter((pt) => Math.hypot(pt.x - x, pt.y - y) >= rNorm * 0.92), endR: cd.endR })).filter((cd) => cd.trail.length >= 2);
+        }
       }
     };
     cleanList(activeSlashes); cleanList(slashHistory);
-    // Remove wiped bottom pools
     bottomPool = bottomPool.filter((bp) => Math.hypot(bp.x - x, 0.985 - y) >= rNorm * 1.3);
-    markSettledDirty();
-    audio.dragTick(0.2);
+    markSettledDirty(); scheduleSessionSave(); audio.dragTick(0.2);
   }
-  function extCutDown(clientX, clientY) {
-    const r = canvas.getBoundingClientRect();
-    const p = { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
-    if (closing || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
-    audio.unlock();
-    pointer = { active: true, id: -77, points: [p], lastTime: performance.now(), totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
-    if (settings.carveMode === "live") {
-      const bw = (settings.brushStyle === "scalpel" ? 0.01 : settings.brushStyle === "knife" ? 0.017 : settings.brushStyle === "cleave" ? 0.04 : 0.025) * settings.depthScale;
-      liveCut = { id: -999, isLive: true, points: [p, { x: p.x + 0.002, y: p.y }], widths: [0.3, 0.3], ragged: [0, 0], baseW: bw, bbox: calcBBox([p], bw * 2), crossings: [], sprayDrops: [], bleedNodes: [], completedDrips: [], tone: settings.tone, style: settings.brushStyle, progress: 1, openProgress: 0.38, wetness: 1, alpha: 0.96, _geom: null, _gw: 0, _gh: 0 };
-      activeSlashes.push(liveCut); haptic(8);
-    }
-    markDirty(); return true;
-  }
-  function extCutMove(clientX, clientY) {
-    if (!pointer.active || pointer.id !== -77) return;
-    const r = canvas.getBoundingClientRect();
-    const now = performance.now(), raw = { x: (clientX - r.left) / r.width, y: (clientY - r.top) / r.height };
-    const prev = pointer.points[pointer.points.length - 1];
-    if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) {
-      const edge = clipSegmentToEdge(prev, raw);
-      if (Math.hypot(edge.x - prev.x, edge.y - prev.y) >= 0.002) { pointer.points.push(edge); if (liveCut) { liveCut.points.push(edge); liveCut._geom = null; severActiveDripsBySegment(prev, edge, liveCut); eraseOldBloodInsideCut(liveCut); } }
-      extCutUp(); return;
-    }
-    const d = Math.hypot(raw.x - prev.x, raw.y - prev.y); if (d < 0.006) return;
-    const spd = d / Math.max(0.004, (now - pointer.lastTime) / 1000);
-    pointer.totalDist += d; if (spd > pointer.maxSpeed) pointer.maxSpeed = spd; pointer.lastTime = now; pointer.points.push(raw);
-    if (pointer.points.length > 72) pointer.points.shift();
-    if (liveCut) { liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift(); const n = liveCut.points.length; liveCut.widths = new Array(n); liveCut.ragged = new Array(n); for (let i = 0; i < n; i++) { const t = i / (n - 1); const body = Math.pow(Math.sin(clamp(t < 0.34 ? t / 0.34 : (1 - t) / 0.66, 0, 1) * Math.PI / 2), 1.22); const gO = 0.14 + 0.86 * Math.pow(clamp((n - 1 - i) / Math.max(5, n * 0.55), 0, 1), 0.85); liveCut.widths[i] = Math.max(0.04, body * gO); liveCut.ragged[i] = 0; } liveCut.bbox = calcBBox(liveCut.points, liveCut.baseW * 1.8); liveCut._geom = null; severActiveDripsBySegment(prev, raw, liveCut); eraseOldBloodInsideCut(liveCut); }
-    if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); }
-    markDirty();
-  }
-  function extCutUp() {
-    if (!pointer.active || pointer.id !== -77) return;
-    if (liveCut) {
-      const lc = liveCut; liveCut = null;
-      const dist = pointer.totalDist, maxSpd = pointer.maxSpeed, pts = pointer.points.slice();
-      pointer.active = false; pointer.id = null; pointer.points = [];
-      activeSlashes = activeSlashes.filter((s) => s !== lc);
-      if (!closing && pts.length > 0) {
-        if (dist < 0.045) spawnUserStroke(makeAutoLine(pts[0]), 0.9, true);
-        else { splitSmartStroke(smoothRawPath(pts)).forEach((seg, si) => { const rs = resamplePath(smoothRawPath(seg.pts), Math.max(12, Math.min(24, seg.pts.length + 6))); const c = buildCutData(rs, settings.brushStyle === "claw" ? "katana" : settings.brushStyle, clamp(maxSpd * 0.42, 0.3, 1.8), seg.widthMul); c.progress = 1; c.openProgress = 0.28; c.wetness = 1; commitCut(c, si === 0); }); }
-      }
-    } else { finishPointerCut(); }
-    markDirty();
-  }
+
   window.__CS_BRIDGE__ = {
-    setBlade(id) {
-      if (!BLADE_CYCLE.includes(id)) return;
-      settings.brushStyle = id; saveSettings(); syncUI(); markDirty();
-    },
+    setBlade(id) { if (!BLADE_CYCLE.includes(id)) return; settings.brushStyle = id; saveSettings(); syncUI(); markDirty(); },
+    getBlade() { return settings.brushStyle; },
     clear() { audio.unlock(); clearSlashes(); },
     wipeAt: wipeBloodAt,
-    extDown: extCutDown,
-    extMove: extCutMove,
-    extUp: extCutUp,
-    getBlade() { return settings.brushStyle; },
-    resize() { resizeCanvas(); markDirty(); },
+    cancelPointer,
+    resize() { scheduleResize(); markDirty(); },
     notify(msg) { showToast(msg); },
     playPickup() {
       audio.unlock(); haptic(9);
-      if (!settings.soundEnabled || !audio.ctx || audio.ctx.state !== "running") return;
+      if (!settings.soundEnabled || !audio.ctx || audio.ctx.state !== 'running') return;
       try {
         const now = audio.ctx.currentTime;
         [1680, 2740].forEach((hz, idx) => {
           const o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
-          o.type = "triangle"; o.frequency.setValueAtTime(hz, now); o.frequency.exponentialRampToValueAtTime(hz * 0.88, now + 0.08);
+          o.type = 'triangle'; o.frequency.setValueAtTime(hz, now); o.frequency.exponentialRampToValueAtTime(hz * 0.88, now + 0.08);
           g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(idx === 0 ? 0.08 : 0.04, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
           o.connect(g); g.connect(audio.master); o.start(now); o.stop(now + 0.1);
         });
-      } catch {}
+      } catch (e) { CS_LOG.warn('sfx-pickup', e); }
     }
   };
+
+  function boot() {
+    try {
+      buildGrainTile(); initMotes(); resizeCanvas(); applyTheme(0);
+      syncUI(); updateStatsDOM(); bindMusicEvents(); bindEvents();
+      registerSW(); markDirty();
+      restoreSession(); restoreMusic();
+    } catch (err) {
+      CS_LOG.error('boot', err);
+      if (canvasHint) { canvasHint.textContent = 'Init error: ' + (err && err.message ? err.message : err); canvasHint.classList.remove('is-hidden'); }
+    }
+  }
   boot();
 })();

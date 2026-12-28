@@ -7,11 +7,10 @@
   <meta name="description" content="Interactive tactile crimson slash slab with realistic gravity fluid physics, smart corner splitting, and rotating vinyl music player.">
   <title>Crimson Slash</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./styles.css?v=7.2">
-  <link rel="stylesheet" href="./hospital.css?v=7.2">
+  <link rel="stylesheet" href="./styles.css?v=7.3">
+  <link rel="stylesheet" href="./hospital.css?v=7.3">
 </head>
 <body>
-  <div class="paper-grain" id="paperGrain" aria-hidden="true"></div>
   <div class="or-backdrop" id="orBackdrop" aria-hidden="true"></div>
   <div class="or-lamp-wrap" id="orLamp" aria-hidden="true">
     <div class="or-lamp-cord"></div>
@@ -144,7 +143,11 @@
     </div>
   </div>
 
-  <div class="or-hand" id="orHand" aria-hidden="true"><div class="or-hand-tool" id="orHandTool"></div><div class="or-hand-glove" id="orHandGlove"></div></div>
+  <div class="or-hand" id="orHand" aria-hidden="true">
+    <div class="or-hand-back" id="orHandBack"></div>
+    <div class="or-hand-tool" id="orHandTool"></div>
+    <div class="or-hand-front" id="orHandFront"></div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -528,7 +531,7 @@
           <input type="url" class="ink-input" id="audioUrlInput" placeholder="https://example.com/song.mp3" inputmode="url" />
           <button type="button" class="url-load-btn" id="loadUrlBtn">Load</button>
         </div>
-        <p class="music-note">Spotify links cannot stream directly due to DRM. Use phone audio files for offline playback or direct .mp3/.m4a/.ogg links online.</p>
+        <p class="music-note">Spotify links cannot stream directly due to DRM. Local audio files are saved offline inside the app.</p>
       </div>
 
       <div class="music-transport">
@@ -587,23 +590,14 @@
       </div>
 
       <div class="sheet-footer">
-        <span class="lifetime-stat">Local files work 100% offline</span>
+        <span class="lifetime-stat">Local files persist offline</span>
         <button type="button" class="btn-reset-full" id="musicRemoveBtn">Remove Song</button>
       </div>
     </div>
   </aside>
 
   <audio id="bgAudio" preload="metadata"></audio>
-  <script>
-    try {
-      if (localStorage.getItem("cs_sw_clean") !== "7.2") {
-        localStorage.setItem("cs_sw_clean", "7.2");
-        if ("caches" in window) caches.keys().then(function(k){ return Promise.all(k.map(function(n){ return caches.delete(n); })); });
-        if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); });
-      }
-    } catch (e) {}
-  </script>
-  <script src="./app.js?v=7.2"></script>
-  <script src="./hospital.js?v=7.2"></script>
+  <script src="./app.js?v=7.3"></script>
+  <script src="./hospital.js?v=7.3"></script>
 </body>
 </html>
