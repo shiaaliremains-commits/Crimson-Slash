@@ -10,12 +10,7 @@
       if (level === 'error') console.error('[CS:' + scope + ']', err, extra || '');
       else console.warn('[CS:' + scope + ']', msg, extra || '');
     }
-    return {
-      warn: (s, e, x) => record('warn', s, e, x),
-      error: (s, e, x) => record('error', s, e, x),
-      get: () => entries.slice(),
-      clear: () => { entries.length = 0; }
-    };
+    return { warn: (s, e, x) => record('warn', s, e, x), error: (s, e, x) => record('error', s, e, x), get: () => entries.slice(), clear: () => { entries.length = 0; } };
   })();
   window.__CS_LOG__ = CS_LOG;
   window.addEventListener('error', (e) => CS_LOG.error('window', e.error || e.message));
@@ -44,10 +39,8 @@
     try {
       const db = await openDB(); if (!db) return false;
       return await new Promise((resolve) => {
-        const tx = db.transaction(store, 'readwrite');
-        tx.objectStore(store).put(val, key);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => { CS_LOG.warn('idb-put', tx.error, { store, key }); resolve(false); };
+        const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(val, key);
+        tx.oncomplete = () => resolve(true); tx.onerror = () => { CS_LOG.warn('idb-put', tx.error, { store, key }); resolve(false); };
       });
     } catch (err) { CS_LOG.warn('idb-put', err, { store, key }); return false; }
   }
@@ -55,10 +48,8 @@
     try {
       const db = await openDB(); if (!db) return null;
       return await new Promise((resolve) => {
-        const tx = db.transaction(store, 'readonly');
-        const req = tx.objectStore(store).get(key);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => { CS_LOG.warn('idb-get', req.error, { store, key }); resolve(null); };
+        const tx = db.transaction(store, 'readonly'); const req = tx.objectStore(store).get(key);
+        req.onsuccess = () => resolve(req.result || null); req.onerror = () => { CS_LOG.warn('idb-get', req.error, { store, key }); resolve(null); };
       });
     } catch (err) { CS_LOG.warn('idb-get', err, { store, key }); return null; }
   }
@@ -66,16 +57,14 @@
     try {
       const db = await openDB(); if (!db) return false;
       return await new Promise((resolve) => {
-        const tx = db.transaction(store, 'readwrite');
-        tx.objectStore(store).delete(key);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => { CS_LOG.warn('idb-del', tx.error, { store, key }); resolve(false); };
+        const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key);
+        tx.oncomplete = () => resolve(true); tx.onerror = () => { CS_LOG.warn('idb-del', tx.error, { store, key }); resolve(false); };
       });
     } catch (err) { CS_LOG.warn('idb-del', err, { store, key }); return false; }
   }
 
   const STORAGE_KEY = 'crimson_slash_v6';
-  const MAX_HISTORY = 110, MAX_ACTIVE_CUTS = 10, MAX_ACTIVE_DRIPS = 24, MAX_CLOSING_CUTS = 28, CLOSE_DURATION = 0.72;
+  const MAX_HISTORY = 110, MAX_ACTIVE_CUTS = 10, MAX_ACTIVE_DRIPS = 24, CLOSE_DURATION = 0.44;
   const BLADE_CYCLE = ['scalpel', 'knife', 'katana', 'cleave', 'claw'];
 
   const DEFAULT_SETTINGS = {
@@ -94,7 +83,6 @@
     real:   { label: 'Real',   beads: 4, dripChance: 0.56, maxLen: 0.42, sprayMul: 1.0 },
     heavy:  { label: 'Heavy',  beads: 6, dripChance: 0.82, maxLen: 0.72, sprayMul: 1.45 }
   };
-
   const SKIN_COLORS = {
     ivory:     { name: 'Ivory Cream',    stops: ['#FBF4E9','#EFE0CB','#DAC2A6'], bgOuter:[232,218,200], bgInner:[246,236,222], ink:[42,30,22],    inkMuted:[62,44,34,0.64],   surface:[255,250,244,0.72], surfaceStrong:[246,238,226,0.97], border:[82,56,38,0.16],   dermis:[240,212,192], rimLight:'rgba(255,252,246,0.48)', isDark:false },
     porcelain: { name: 'Porcelain',      stops: ['#F8EBE4','#EAD3C9','#D2B5A9'], bgOuter:[226,206,196], bgInner:[242,228,220], ink:[44,28,24],    inkMuted:[66,44,38,0.64],   surface:[255,246,242,0.7],  surfaceStrong:[244,230,224,0.97], border:[86,52,44,0.17],   dermis:[234,196,184], rimLight:'rgba(255,244,238,0.46)', isDark:false },
@@ -138,19 +126,23 @@
   const musicVolSlider = $('musicVolSlider'), musicVolReadout = $('musicVolReadout');
   const showDiskToggle = $('showDiskToggle'), diskPulseToggle = $('diskPulseToggle'), musicMuteToggle = $('musicMuteToggle'), musicRemoveBtn = $('musicRemoveBtn');
 
+  // Split cutCompCanvas (rim+cleft+core) from dripCanvas so gauze wiping & live carving NEVER re-composite cuts!
   const grainCanvas = document.createElement('canvas'), paperCanvas = document.createElement('canvas');
   const rimCanvas = document.createElement('canvas'), cleftCanvas = document.createElement('canvas');
-  const coreCanvas = document.createElement('canvas'), dripCanvas = document.createElement('canvas'), settledCompCanvas = document.createElement('canvas');
-  const paperCtx = paperCanvas.getContext('2d'), rimCtx = rimCanvas.getContext('2d');
-  const cleftCtx = cleftCanvas.getContext('2d'), coreCtx = coreCanvas.getContext('2d'), dripCtx = dripCanvas.getContext('2d'), settledCompCtx = settledCompCanvas.getContext('2d');
+  const coreCanvas = document.createElement('canvas'), cutCompCanvas = document.createElement('canvas');
+  const dripCanvas = document.createElement('canvas'), closingSnapCanvas = document.createElement('canvas');
+  const paperCtx = paperCanvas.getContext('2d'), rimCtx = rimCanvas.getContext('2d'), cleftCtx = cleftCanvas.getContext('2d');
+  const coreCtx = coreCanvas.getContext('2d'), cutCompCtx = cutCompCanvas.getContext('2d');
+  const dripCtx = dripCanvas.getContext('2d'), closingSnapCtx = closingSnapCanvas.getContext('2d');
 
   let settings = loadSettings(), paused = false, slashCount = 0, inkEnergy = 0, displayDarkness = 0;
   let lastThemeKey = '', lastShownCount = -1, lastShownDark = -1;
   let reachedComplete = false, hasInteracted = false, nextSlashId = 1, shakeMag = 0, dpr = 1;
   let slashHistory = [], activeSlashes = [], activeDrips = [], recentDripLanes = [], pendingQueue = [], motes = [], bottomPool = [];
-  let closing = false, closeElapsed = 0, closingCuts = [], closeStartEnergy = 0;
-  let rafId = 0, resizeRaf = 0, needsDraw = true, settledDirty = true, isPageHidden = false, liveCut = null;
-  let autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0, lastDripSoundTime = 0, sessionSaveTimer = 0;
+  let closing = false, closeElapsed = 0, closeStartEnergy = 0;
+  let rafId = 0, resizeRaf = 0, needsDraw = true, cutsDirty = true, isPageHidden = false, liveCut = null;
+  let autoTimer = 1.4, lastFrameTime = 0, toastTimer = 0, resetConfirmTimer = 0, sheetResetConfirmTimer = 0;
+  let lastDripSoundTime = 0, lastWipeSoundTime = 0, sessionSaveTimer = 0;
   let pointer = { active: false, id: null, points: [], lastTime: 0, totalDist: 0, maxSpeed: 0, lastLiveSound: 0 };
   let musicLoadToken = 0, coverLoadToken = 0;
   let musicState = { hasTrack: false, isLocal: false, audioUrl: null, coverUrl: null, subLabel: '', analyserCtx: null, analyser: null, sourceNode: null, freqData: null, pulseVal: 0, seeking: false };
@@ -167,6 +159,11 @@
   function formatTime(sec) { if (!isFinite(sec) || sec < 0) return '0:00'; return Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0'); }
   function haptic(p) { if (!settings.hapticsEnabled || !navigator.vibrate) return; try { navigator.vibrate(p); } catch (e) { CS_LOG.warn('haptic', e); } }
   function safeRevoke(url) { if (url && url.startsWith('blob:')) { try { URL.revokeObjectURL(url); } catch (e) { CS_LOG.warn('revoke', e); } } }
+  function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l2 = dx*dx + dy*dy;
+    const t = l2 < 1e-9 ? 0 : clamp(((px - ax)*dx + (py - ay)*dy) / l2, 0, 1);
+    return Math.hypot(px - (ax + t*dx), py - (ay + t*dy));
+  }
 
   function loadSettings() {
     try {
@@ -211,10 +208,7 @@
   }
   function saveSessionNow() {
     clearTimeout(sessionSaveTimer); sessionSaveTimer = 0;
-    dbPut('session', 'latest', {
-      cuts: slashHistory.slice(-MAX_HISTORY).map(serializeCut),
-      slashCount, inkEnergy, displayDarkness, reachedComplete, bottomPool, savedAt: Date.now()
-    });
+    dbPut('session', 'latest', { cuts: slashHistory.slice(-MAX_HISTORY).map(serializeCut), slashCount, inkEnergy, displayDarkness, reachedComplete, bottomPool, savedAt: Date.now() });
   }
   function scheduleSessionSave() { clearTimeout(sessionSaveTimer); sessionSaveTimer = setTimeout(saveSessionNow, 650); }
   async function restoreSession() {
@@ -222,24 +216,18 @@
     if (!data || !Array.isArray(data.cuts) || data.cuts.length === 0 || slashHistory.length > 0) return;
     try {
       let maxId = 0;
-      slashHistory = data.cuts.map((c) => {
-        if (c.id > maxId) maxId = c.id;
-        return { ...c, progress: 1, openProgress: 1, wetness: 0.28, baked: true, _geom: null, _gw: 0, _gh: 0 };
-      });
-      nextSlashId = maxId + 1;
-      slashCount = Math.max(slashHistory.length, Number(data.slashCount) || 0);
-      inkEnergy = Math.max(0, Number(data.inkEnergy) || 0);
-      displayDarkness = clamp(Number(data.displayDarkness) || getTargetDarkness(), 0, 100);
+      slashHistory = data.cuts.map((c) => { if (c.id > maxId) maxId = c.id; return { ...c, progress: 1, openProgress: 1, wetness: 0.28, baked: true, _geom: null, _gw: 0, _gh: 0 }; });
+      nextSlashId = maxId + 1; slashCount = Math.max(slashHistory.length, Number(data.slashCount) || 0);
+      inkEnergy = Math.max(0, Number(data.inkEnergy) || 0); displayDarkness = clamp(Number(data.displayDarkness) || getTargetDarkness(), 0, 100);
       reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100;
       bottomPool = Array.isArray(data.bottomPool) ? data.bottomPool.slice(0, 30) : [];
-      hasInteracted = slashCount > 0;
-      if (hasInteracted) canvasHint.classList.add('is-hidden');
-      undoBtn.disabled = slashHistory.length === 0;
-      completeBadge.classList.toggle('is-visible', reachedComplete);
-      rebuildAllPlanes(); markSettledDirty(); applyTheme(displayDarkness / 100); updateStatsDOM();
+      hasInteracted = slashCount > 0; if (hasInteracted) canvasHint.classList.add('is-hidden');
+      undoBtn.disabled = slashHistory.length === 0; completeBadge.classList.toggle('is-visible', reachedComplete);
+      rebuildAllPlanes(); markCutsDirty(); applyTheme(displayDarkness / 100); updateStatsDOM();
     } catch (e) { CS_LOG.error('restore-session', e); dbDel('session', 'latest'); }
   }
 
+  // Distinct layered procedural foley unique to EVERY tool!
   const audio = {
     ctx: null, master: null, comp: null, noiseWhite: null, noisePink: null,
     unlock() {
@@ -248,236 +236,199 @@
         if (!this.ctx) {
           const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
           this.ctx = new AC(); this.comp = this.ctx.createDynamicsCompressor();
-          this.comp.threshold.value = -14; this.comp.knee.value = 18; this.comp.ratio.value = 4;
-          this.comp.attack.value = 0.004; this.comp.release.value = 0.16;
-          this.master = this.ctx.createGain(); this.master.gain.value = clamp(settings.volume*0.58, 0.05, 0.65);
+          this.comp.threshold.value = -14; this.comp.knee.value = 18; this.comp.ratio.value = 4; this.comp.attack.value = 0.004; this.comp.release.value = 0.16;
+          this.master = this.ctx.createGain(); this.master.gain.value = clamp(settings.volume*0.62, 0.05, 0.68);
           this.master.connect(this.comp); this.comp.connect(this.ctx.destination);
-          const sr = this.ctx.sampleRate, len = Math.floor(sr*1.1);
-          const wB = this.ctx.createBuffer(1, len, sr), pB = this.ctx.createBuffer(1, len, sr);
+          const sr = this.ctx.sampleRate, len = Math.floor(sr*1.1), wB = this.ctx.createBuffer(1, len, sr), pB = this.ctx.createBuffer(1, len, sr);
           const wd = wB.getChannelData(0), pd = pB.getChannelData(0); let b0=0, b1=0, b2=0;
-          for (let i = 0; i < len; i++) {
-            const w = Math.random()*2 - 1; wd[i] = w;
-            b0 = 0.997*b0 + w*0.029; b1 = 0.985*b1 + w*0.032; b2 = 0.95*b2 + w*0.048;
-            pd[i] = (b0 + b1 + b2 + w*0.18)*1.45;
-          }
+          for (let i = 0; i < len; i++) { const w = Math.random()*2 - 1; wd[i] = w; b0 = 0.997*b0 + w*0.029; b1 = 0.985*b1 + w*0.032; b2 = 0.95*b2 + w*0.048; pd[i] = (b0 + b1 + b2 + w*0.18)*1.45; }
           this.noiseWhite = wB; this.noisePink = pB;
         }
         if (this.ctx.state === 'suspended') this.ctx.resume().catch((e) => CS_LOG.warn('sfx-resume', e));
       } catch (e) { CS_LOG.error('sfx-unlock', e); }
     },
-    setVolume(v) { if (this.master && this.ctx) this.master.gain.setTargetAtTime(clamp(v*0.58, 0.04, 0.65), this.ctx.currentTime, 0.04); },
+    setVolume(v) { if (this.master && this.ctx) this.master.gain.setTargetAtTime(clamp(v*0.62, 0.04, 0.68), this.ctx.currentTime, 0.04); },
+    _tone(type, fStart, fEnd, tOff, dur, peak) {
+      const now = this.ctx.currentTime + tOff, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(fStart, now);
+      if (fEnd && fEnd !== fStart) o.frequency.exponentialRampToValueAtTime(Math.max(24, fEnd), now + dur);
+      g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(peak, now + Math.min(0.012, dur * 0.18)); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g); g.connect(this.master); o.start(now); o.stop(now + dur + 0.02);
+    },
+    _noise(pink, fType, f0, f1, q, tOff, dur, peak) {
+      const now = this.ctx.currentTime + tOff, s = this.ctx.createBufferSource(); s.buffer = pink ? this.noisePink : this.noiseWhite;
+      const fl = this.ctx.createBiquadFilter(); fl.type = fType; fl.frequency.setValueAtTime(f0, now);
+      if (f1 && f1 !== f0) fl.frequency.exponentialRampToValueAtTime(Math.max(60, f1), now + dur); fl.Q.value = q;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(peak, now + Math.min(0.016, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      s.connect(fl); fl.connect(g); g.connect(this.master); s.start(now, Math.random() * 0.45, dur + 0.03);
+    },
     slash(intensity, style, hasCross) {
       if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state !== 'running') return;
       try {
-        const prof = settings.audioProfile, now = this.ctx.currentTime, pwr = clamp(intensity+(hasCross?0.18:0), 0.35, 1.35);
-        const dur = style==='cleave' ? 0.28+pwr*0.12 : style==='scalpel' ? 0.14+pwr*0.07 : 0.2+pwr*0.1;
-        const wh = this.ctx.createBufferSource(); wh.buffer = this.noisePink;
-        const wf = this.ctx.createBiquadFilter(); wf.type = 'bandpass';
-        const f0 = style==='scalpel' ? 1950 : style==='knife' ? 1320 : style==='cleave' ? 400 : 900;
-        wf.frequency.setValueAtTime(f0, now); wf.frequency.exponentialRampToValueAtTime(f0*2.5, now+dur*0.25);
-        wf.frequency.exponentialRampToValueAtTime(Math.max(180, f0*0.44), now+dur); wf.Q.value = prof==='zen'?1.1:1.95;
-        const wg = this.ctx.createGain(); wg.gain.setValueAtTime(0.0001, now);
-        wg.gain.linearRampToValueAtTime((prof==='zen'?0.22:0.42)*pwr, now+0.017);
-        wg.gain.exponentialRampToValueAtTime(0.0001, now+dur);
-        wh.connect(wf); wf.connect(wg); wg.connect(this.master); wh.start(now, Math.random()*0.4, dur+0.04);
-        if (prof==='realistic' || prof==='blade') {
-          const bH = style==='scalpel'?3200:style==='knife'?2650:style==='cleave'?1400:2120;
-          [1,1.5,2.14].forEach((r, idx) => {
-            const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
-            osc.type = idx===0?'triangle':'sine'; const fq = bH*r*(0.96+Math.random()*0.08);
-            osc.frequency.setValueAtTime(fq, now); osc.frequency.exponentialRampToValueAtTime(fq*0.62, now+dur*0.85);
-            g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(((prof==='blade'?0.09:0.048)*pwr)/(idx+1), now+0.008);
-            g.gain.exponentialRampToValueAtTime(0.0001, now+dur*0.9);
-            osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+dur+0.04);
-          });
-        }
-        if (prof==='realistic' || prof==='wet') {
-          const tc = (style==='cleave'?4:3) + (hasCross?2:0);
-          for (let i = 0; i < tc; i++) {
-            const off = i*(0.02+Math.random()*0.02), td = 0.036+Math.random()*0.03;
-            const s = this.ctx.createBufferSource(); s.buffer = this.noiseWhite;
-            const hp = this.ctx.createBiquadFilter(); hp.type='bandpass'; hp.frequency.value=(style==='cleave'?680:1420)+Math.random()*1400; hp.Q.value=prof==='wet'?3.2:1.7;
-            const tg = this.ctx.createGain(); tg.gain.setValueAtTime(0.0001, now+off);
-            tg.gain.linearRampToValueAtTime((prof==='wet'?0.25:0.16)*pwr, now+off+0.006); tg.gain.exponentialRampToValueAtTime(0.0001, now+off+td);
-            s.connect(hp); hp.connect(tg); tg.connect(this.master); s.start(now+off, Math.random()*0.5, td+0.02);
+        const prof = settings.audioProfile, pwr = clamp(intensity + (hasCross ? 0.18 : 0), 0.38, 1.32);
+        const wetMul = prof === 'wet' ? 1.4 : prof === 'blade' ? 0.0 : prof === 'zen' ? 0.45 : 1.0;
+        const steelMul = prof === 'blade' ? 1.45 : prof === 'zen' ? 0.55 : prof === 'wet' ? 0.45 : 1.0;
+
+        if (style === 'scalpel') {
+          // Surgical razor: whisper-thin high precision incision + delicate glass-steel glint
+          this._noise(false, 'bandpass', 3600, 6200, 3.2, 0, 0.11, 0.26 * pwr);
+          this._tone('sine', 4280, 3680, 0.004, 0.11, 0.042 * pwr * steelMul);
+          if (wetMul > 0) this._noise(false, 'highpass', 2400, 1900, 1.2, 0.018, 0.045, 0.14 * pwr * wetMul);
+        } else if (style === 'knife') {
+          // Utility knife: snappy agile bite + tight twin rip + quick wood-steel tick
+          this._noise(true, 'bandpass', 1480, 2750, 2.0, 0, 0.16, 0.36 * pwr);
+          this._tone('triangle', 2100, 1340, 0, 0.14, 0.055 * pwr * steelMul);
+          this._tone('sine', 152, 54, 0, 0.085, 0.18 * pwr);
+          if (wetMul > 0) {
+            this._noise(false, 'bandpass', 1650, 980, 2.4, 0.018, 0.055, 0.18 * pwr * wetMul);
+            this._noise(false, 'bandpass', 2250, 1280, 2.2, 0.048, 0.05, 0.14 * pwr * wetMul);
           }
-          const sub = this.ctx.createOscillator(), sg = this.ctx.createGain();
-          sub.type='sine'; sub.frequency.setValueAtTime(style==='cleave'?94:hasCross?112:132, now); sub.frequency.exponentialRampToValueAtTime(38, now+0.1);
-          sg.gain.setValueAtTime(0.0001, now); sg.gain.linearRampToValueAtTime((style==='cleave'?0.34:0.22)*pwr, now+0.005); sg.gain.exponentialRampToValueAtTime(0.0001, now+0.12);
-          sub.connect(sg); sg.connect(this.master); sub.start(now); sub.stop(now+0.13);
+        } else if (style === 'katana') {
+          // Nihonto katana: dramatic wide wind sweep + long singing harmonic steel ring!
+          this._noise(true, 'bandpass', 720, 2900, 1.7, 0, 0.25, 0.44 * pwr);
+          this._noise(false, 'bandpass', 2600, 880, 1.5, 0.08, 0.22, 0.2 * pwr);
+          this._tone('triangle', 1880, 1620, 0, 0.34, 0.056 * pwr * steelMul);
+          this._tone('sine', 2820, 2380, 0.005, 0.32, 0.036 * pwr * steelMul);
+          this._tone('sine', 4120, 3420, 0.008, 0.26, 0.02 * pwr * steelMul);
+          this._tone('sine', 124, 42, 0.004, 0.12, 0.22 * pwr);
+          if (wetMul > 0) for (let i = 0; i < 3; i++) this._noise(false, 'bandpass', 1500 + i * 380, 900, 2.1, 0.03 + i * 0.025, 0.045, 0.16 * pwr * wetMul);
+        } else if (style === 'cleave') {
+          // Heavy forged cleaver: brutal air chop + deep bone/block thud + iron clang + heavy meaty tear
+          this._noise(true, 'bandpass', 280, 680, 1.15, 0, 0.31, 0.56 * pwr);
+          this._tone('sine', 118, 30, 0, 0.19, 0.42 * pwr);
+          this._tone('triangle', 220, 62, 0, 0.14, 0.22 * pwr);
+          this._tone('triangle', 680, 480, 0.004, 0.16, 0.072 * pwr * steelMul);
+          this._tone('sine', 1060, 740, 0.006, 0.14, 0.04 * pwr * steelMul);
+          if (wetMul > 0) for (let i = 0; i < 4; i++) this._noise(false, 'bandpass', 540 + i * 240, 320, 1.5, 0.02 + i * 0.032, 0.068, 0.22 * pwr * wetMul);
+        } else {
+          // Claw: three rapid jagged gritty tearing rakes
+          for (let i = 0; i < 3; i++) {
+            const o = i * 0.038;
+            this._noise(false, 'bandpass', 1900 - i * 180, 3200 - i * 250, 2.2, o, 0.11, 0.3 * pwr);
+            if (wetMul > 0) this._noise(true, 'bandpass', 1100 + i * 160, 720, 1.8, o + 0.015, 0.055, 0.17 * pwr * wetMul);
+          }
+          this._tone('sine', 142, 48, 0, 0.11, 0.2 * pwr);
         }
       } catch (e) { CS_LOG.warn('sfx-slash', e); }
     },
-    drip() {
-      if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running' || settings.audioProfile==='blade') return;
-      const ms = performance.now(); if (ms - lastDripSoundTime < 260) return; lastDripSoundTime = ms;
+    gauzeWipe(spd) {
+      if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state !== 'running') return;
+      const ms = performance.now(); if (ms - lastWipeSoundTime < 95) return; lastWipeSoundTime = ms;
+      try { this._noise(true, 'bandpass', 460 + clamp(spd, 0, 1) * 420, 820, 0.9, 0, 0.09, 0.075); } catch (e) { CS_LOG.warn('sfx-wipe', e); }
+    },
+    pickup(toolId) {
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
       try {
-        const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain(), f0 = 400+Math.random()*240;
-        osc.type='sine'; osc.frequency.setValueAtTime(f0, now); osc.frequency.exponentialRampToValueAtTime(f0*1.98, now+0.056);
-        g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(settings.audioProfile==='wet'?0.08:0.038, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.075);
-        osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+0.085);
-      } catch (e) { CS_LOG.warn('sfx-drip', e); }
+        if (toolId === 'scalpel') { this._tone('sine', 3400, 3050, 0, 0.09, 0.065); this._tone('triangle', 4900, 4400, 0.008, 0.07, 0.03); }
+        else if (toolId === 'knife') { this._tone('triangle', 1450, 920, 0, 0.08, 0.075); this._noise(false, 'highpass', 2200, 1800, 1.2, 0, 0.04, 0.06); }
+        else if (toolId === 'katana') { this._noise(true, 'bandpass', 1600, 4400, 2.2, 0, 0.18, 0.16); this._tone('sine', 2480, 2280, 0.01, 0.28, 0.06); this._tone('sine', 3720, 3360, 0.015, 0.22, 0.03); }
+        else if (toolId === 'cleave') { this._tone('triangle', 320, 140, 0, 0.12, 0.15); this._tone('triangle', 740, 560, 0, 0.1, 0.07); }
+        else if (toolId === 'gauze') { this._noise(true, 'bandpass', 620, 1100, 0.85, 0, 0.11, 0.1); }
+        else { this._tone('triangle', 420, 220, 0, 0.045, 0.055); }
+      } catch (e) { CS_LOG.warn('sfx-pickup', e); }
+    },
+    drip() {
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running' || settings.audioProfile === 'blade') return;
+      const ms = performance.now(); if (ms - lastDripSoundTime < 260) return; lastDripSoundTime = ms;
+      try { const f0 = 400 + Math.random() * 240; this._tone('sine', f0, f0 * 1.98, 0, 0.065, settings.audioProfile === 'wet' ? 0.08 : 0.038); } catch (e) { CS_LOG.warn('sfx-drip', e); }
     },
     dragTick(spd) {
-      if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state!=='running' || settings.audioProfile==='zen') return;
-      try {
-        const now = this.ctx.currentTime, s = this.ctx.createBufferSource(); s.buffer = this.noiseWhite;
-        const bp = this.ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=clamp(650+spd*520,600,2600); bp.Q.value=2.6;
-        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.04, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.044);
-        s.connect(bp); bp.connect(g); g.connect(this.master); s.start(now, Math.random()*0.5, 0.052);
-      } catch (e) { CS_LOG.warn('sfx-drag', e); }
+      if (!settings.soundEnabled || !this.ctx || !this.noiseWhite || this.ctx.state !== 'running' || settings.audioProfile === 'zen') return;
+      try { this._noise(false, 'bandpass', clamp(650 + spd * 520, 600, 2600), 0, 2.6, 0, 0.046, 0.04); } catch (e) { CS_LOG.warn('sfx-drag', e); }
     },
     sealClose() {
-      if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state!=='running') return;
-      try {
-        const now = this.ctx.currentTime, s = this.ctx.createBufferSource(); s.buffer = this.noisePink;
-        const lp = this.ctx.createBiquadFilter(); lp.type='bandpass'; lp.frequency.setValueAtTime(420,now); lp.frequency.exponentialRampToValueAtTime(1650,now+0.34); lp.frequency.exponentialRampToValueAtTime(320,now+0.68); lp.Q.value=1.4;
-        const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(0.28,now+0.14); g.gain.exponentialRampToValueAtTime(0.0001,now+0.7);
-        s.connect(lp); lp.connect(g); g.connect(this.master); s.start(now,0,0.72);
-      } catch (e) { CS_LOG.warn('sfx-close', e); }
+      if (!settings.soundEnabled || !this.ctx || !this.noisePink || this.ctx.state !== 'running') return;
+      try { this._noise(true, 'bandpass', 420, 1650, 1.4, 0, 0.44, 0.24); } catch (e) { CS_LOG.warn('sfx-close', e); }
     },
     click() {
-      if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running') return;
-      try {
-        const now = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
-        osc.type='triangle'; osc.frequency.setValueAtTime(480,now); osc.frequency.exponentialRampToValueAtTime(190,now+0.032);
-        g.gain.setValueAtTime(0.065,now); g.gain.exponentialRampToValueAtTime(0.0001,now+0.038);
-        osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+0.042);
-      } catch (e) { CS_LOG.warn('sfx-click', e); }
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      try { this._tone('triangle', 480, 190, 0, 0.036, 0.065); } catch (e) { CS_LOG.warn('sfx-click', e); }
     },
     bell(deep) {
-      if (!settings.soundEnabled || !this.ctx || this.ctx.state!=='running') return;
-      try {
-        const now = this.ctx.currentTime, b = deep?174.61:261.63;
-        [1,2.01,2.75].forEach((r, idx) => {
-          const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
-          osc.type='sine'; osc.frequency.setValueAtTime(b*r, now);
-          g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime([0.2,0.08,0.04][idx], now+0.035);
-          g.gain.exponentialRampToValueAtTime(0.0001, now+(deep?2.6:1.4)/(idx*0.4+1));
-          osc.connect(g); g.connect(this.master); osc.start(now); osc.stop(now+2.8);
-        });
-      } catch (e) { CS_LOG.warn('sfx-bell', e); }
+      if (!settings.soundEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      try { const b = deep ? 174.61 : 261.63; [1,2.01,2.75].forEach((r, idx) => this._tone('sine', b*r, b*r, 0, (deep?2.6:1.4)/(idx*0.4+1), [0.2,0.08,0.04][idx])); } catch (e) { CS_LOG.warn('sfx-bell', e); }
     }
   };
 
   function applyTheme(dark01) {
-    const d = clamp(dark01, 0, 1);
-    const key = settings.skinColor + ':' + d.toFixed(3) + ':' + settings.tone;
-    if (key === lastThemeKey) return;
-    lastThemeKey = key;
-    const st = SKIN_COLORS[settings.skinColor], tone = TONES[settings.tone];
-    const mix4 = (a, b) => [lerp(a[0],b[0],d), lerp(a[1],b[1],d), lerp(a[2],b[2],d), lerp(a[3],b[3],d)];
-    const bgOuter = mixRgb(st.bgOuter, DARK_TARGET.bgOuter, d);
-    const accent = mixRgb(tone.mid, tone.fresh, d * 0.65);
-    const inkM = mix4(st.inkMuted, DARK_TARGET.inkMuted), surf = mix4(st.surface, DARK_TARGET.surface);
-    const surfS = mix4(st.surfaceStrong, DARK_TARGET.surfaceStrong), brd = mix4(st.border, DARK_TARGET.border);
-    rootEl.style.setProperty('--bg-outer', rgb(bgOuter));
-    rootEl.style.setProperty('--bg-inner', rgb(mixRgb(st.bgInner, DARK_TARGET.bgInner, d)));
-    rootEl.style.setProperty('--ink-primary', rgb(mixRgb(st.ink, DARK_TARGET.ink, d)));
-    rootEl.style.setProperty('--ink-muted', rgb(inkM, inkM[3]));
-    rootEl.style.setProperty('--surface', rgb(surf, surf[3]));
-    rootEl.style.setProperty('--surface-strong', rgb(surfS, surfS[3]));
-    rootEl.style.setProperty('--surface-border', rgb(brd, brd[3]));
-    rootEl.style.setProperty('--accent', rgb(accent));
-    rootEl.style.setProperty('--accent-soft', rgb(accent, st.isDark ? 0.24 : lerp(0.14, 0.22, d)));
-    rootEl.style.setProperty('--dark-progress', d.toFixed(4));
+    const d = clamp(dark01, 0, 1), key = settings.skinColor + ':' + d.toFixed(3) + ':' + settings.tone;
+    if (key === lastThemeKey) return; lastThemeKey = key;
+    const st = SKIN_COLORS[settings.skinColor], tone = TONES[settings.tone], mix4 = (a, b) => [lerp(a[0],b[0],d), lerp(a[1],b[1],d), lerp(a[2],b[2],d), lerp(a[3],b[3],d)];
+    const bgOuter = mixRgb(st.bgOuter, DARK_TARGET.bgOuter, d), accent = mixRgb(tone.mid, tone.fresh, d * 0.65);
+    const inkM = mix4(st.inkMuted, DARK_TARGET.inkMuted), surf = mix4(st.surface, DARK_TARGET.surface), surfS = mix4(st.surfaceStrong, DARK_TARGET.surfaceStrong), brd = mix4(st.border, DARK_TARGET.border);
+    rootEl.style.setProperty('--bg-outer', rgb(bgOuter)); rootEl.style.setProperty('--bg-inner', rgb(mixRgb(st.bgInner, DARK_TARGET.bgInner, d)));
+    rootEl.style.setProperty('--ink-primary', rgb(mixRgb(st.ink, DARK_TARGET.ink, d))); rootEl.style.setProperty('--ink-muted', rgb(inkM, inkM[3]));
+    rootEl.style.setProperty('--surface', rgb(surf, surf[3])); rootEl.style.setProperty('--surface-strong', rgb(surfS, surfS[3]));
+    rootEl.style.setProperty('--surface-border', rgb(brd, brd[3])); rootEl.style.setProperty('--accent', rgb(accent));
+    rootEl.style.setProperty('--accent-soft', rgb(accent, st.isDark ? 0.24 : lerp(0.14, 0.22, d))); rootEl.style.setProperty('--dark-progress', d.toFixed(4));
     if (themeColorMeta) themeColorMeta.setAttribute('content', hex(bgOuter));
   }
 
   function extractId3CoverData(bufInput) {
     try {
-      const buf = new Uint8Array(bufInput);
-      if (buf.length < 16 || buf[0] !== 73 || buf[1] !== 68 || buf[2] !== 51) return null;
+      const buf = new Uint8Array(bufInput); if (buf.length < 16 || buf[0] !== 73 || buf[1] !== 68 || buf[2] !== 51) return null;
       const ver = buf[3]; if (ver !== 3 && ver !== 4) return null;
-      const tagSize = ((buf[6]&0x7f)<<21)|((buf[7]&0x7f)<<14)|((buf[8]&0x7f)<<7)|(buf[9]&0x7f);
-      let pos = 10; const limit = Math.min(buf.length, tagSize + 10);
+      const tagSize = ((buf[6]&0x7f)<<21)|((buf[7]&0x7f)<<14)|((buf[8]&0x7f)<<7)|(buf[9]&0x7f); let pos = 10; const limit = Math.min(buf.length, tagSize + 10);
       while (pos + 10 < limit) {
-        const id = String.fromCharCode(buf[pos], buf[pos+1], buf[pos+2], buf[pos+3]);
-        if (id.charCodeAt(0) === 0) break;
-        const size = ver === 4
-          ? ((buf[pos+4]&0x7f)<<21)|((buf[pos+5]&0x7f)<<14)|((buf[pos+6]&0x7f)<<7)|(buf[pos+7]&0x7f)
-          : ((buf[pos+4]<<24)>>>0)+(buf[pos+5]<<16)+(buf[pos+6]<<8)+buf[pos+7];
+        const id = String.fromCharCode(buf[pos], buf[pos+1], buf[pos+2], buf[pos+3]); if (id.charCodeAt(0) === 0) break;
+        const size = ver === 4 ? ((buf[pos+4]&0x7f)<<21)|((buf[pos+5]&0x7f)<<14)|((buf[pos+6]&0x7f)<<7)|(buf[pos+7]&0x7f) : ((buf[pos+4]<<24)>>>0)+(buf[pos+5]<<16)+(buf[pos+6]<<8)+buf[pos+7];
         if (size <= 0 || pos + 10 + size > buf.length) break;
         if (id === 'APIC') {
-          const start = pos + 10, end = start + size, enc = buf[start];
-          let p = start + 1, mime = '';
-          while (p < end && buf[p] !== 0) { mime += String.fromCharCode(buf[p]); p++; }
-          p += 2;
-          if (enc === 1 || enc === 2) { while (p + 1 < end && !(buf[p] === 0 && buf[p+1] === 0)) p += 2; p += 2; }
-          else { while (p < end && buf[p] !== 0) p++; p += 1; }
-          if (p < end) {
-            const cleanMime = mime === 'image/jpg' ? 'image/jpeg' : (mime || 'image/jpeg');
-            return { data: buf.slice(p, end).buffer, mime: cleanMime };
-          }
+          const start = pos + 10, end = start + size, enc = buf[start]; let p = start + 1, mime = '';
+          while (p < end && buf[p] !== 0) { mime += String.fromCharCode(buf[p]); p++; } p += 2;
+          if (enc === 1 || enc === 2) { while (p + 1 < end && !(buf[p] === 0 && buf[p+1] === 0)) p += 2; p += 2; } else { while (p < end && buf[p] !== 0) p++; p += 1; }
+          if (p < end) return { data: buf.slice(p, end).buffer, mime: mime === 'image/jpg' ? 'image/jpeg' : (mime || 'image/jpeg') };
         }
         pos += 10 + size;
       }
     } catch (e) { CS_LOG.warn('id3-cover', e); }
     return null;
   }
-
   function applyCoverUrl(url) {
-    if (musicState.coverUrl && musicState.coverUrl !== url) safeRevoke(musicState.coverUrl);
-    musicState.coverUrl = url;
+    if (musicState.coverUrl && musicState.coverUrl !== url) safeRevoke(musicState.coverUrl); musicState.coverUrl = url;
     if (url) { diskCoverImg.src = url; miniDiskImg.src = url; diskCenter.classList.add('has-cover'); miniDisk.classList.add('has-cover'); }
     else { diskCoverImg.removeAttribute('src'); miniDiskImg.removeAttribute('src'); diskCenter.classList.remove('has-cover'); miniDisk.classList.remove('has-cover'); }
   }
-
   function syncDiskVisibility() {
     musicDisk.classList.toggle('is-hidden', !(settings.showDisk && musicState.hasTrack));
     const playing = !bgAudio.paused && musicState.hasTrack;
-    musicDisk.classList.toggle('is-playing', playing);
-    musicPlayBtn.classList.toggle('is-playing', playing);
+    musicDisk.classList.toggle('is-playing', playing); musicPlayBtn.classList.toggle('is-playing', playing);
     if (!playing) { musicState.pulseVal = 0; rootEl.style.setProperty('--disk-pulse', '0'); }
   }
-
   function clampDiskPosition() {
     if (!musicDisk || musicDisk.style.right !== 'auto') return;
     const l = parseFloat(musicDisk.style.left) || 8, t = parseFloat(musicDisk.style.top) || 8;
     musicDisk.style.left = clamp(l, 8, Math.max(8, window.innerWidth - (musicDisk.offsetWidth || 54) - 8)) + 'px';
     musicDisk.style.top = clamp(t, 8, Math.max(8, window.innerHeight - (musicDisk.offsetHeight || 54) - 8)) + 'px';
   }
-
   function bindBgAudioEvents(el) {
     el.addEventListener('play', () => { syncDiskVisibility(); markDirty(); });
-    el.addEventListener('pause', syncDiskVisibility);
-    el.addEventListener('ended', syncDiskVisibility);
+    el.addEventListener('pause', syncDiskVisibility); el.addEventListener('ended', syncDiskVisibility);
     el.addEventListener('waiting', () => { if (musicState.hasTrack && !musicState.isLocal) musicSubtitleEl.textContent = 'Buffering…'; });
     el.addEventListener('canplay', () => { if (musicState.hasTrack && musicState.subLabel) musicSubtitleEl.textContent = musicState.subLabel; });
     el.addEventListener('loadedmetadata', () => { musicTimeDur.textContent = formatTime(el.duration); });
-    el.addEventListener('timeupdate', () => {
-      if (musicState.seeking || !isFinite(el.duration) || el.duration <= 0) return;
-      musicTimeCur.textContent = formatTime(el.currentTime);
-      musicSeekSlider.value = String((el.currentTime / el.duration) * 100);
-    });
+    el.addEventListener('timeupdate', () => { if (musicState.seeking || !isFinite(el.duration) || el.duration <= 0) return; musicTimeCur.textContent = formatTime(el.currentTime); musicSeekSlider.value = String((el.currentTime / el.duration) * 100); });
     el.addEventListener('error', () => {
-      if (!musicState.hasTrack) return;
-      const err = el.error;
+      if (!musicState.hasTrack) return; const err = el.error;
       const msg = !err ? 'Audio failed to load' : err.code === 2 ? 'Network error loading audio' : err.code === 3 ? 'Audio decode error' : err.code === 4 ? 'Format or URL unsupported' : 'Playback interrupted';
-      CS_LOG.error('audio', msg, { code: err ? err.code : 0, local: musicState.isLocal });
-      musicSubtitleEl.textContent = msg; showToast(msg); syncDiskVisibility();
+      CS_LOG.error('audio', msg, { code: err ? err.code : 0, local: musicState.isLocal }); musicSubtitleEl.textContent = msg; showToast(msg); syncDiskVisibility();
     });
   }
-
   function swapAudioElement() {
     if (!musicState.sourceNode) return;
     try { bgAudio.pause(); bgAudio.removeAttribute('src'); bgAudio.load(); } catch (e) { CS_LOG.warn('audio-swap', e); }
-    const fresh = document.createElement('audio');
-    fresh.id = 'bgAudio'; fresh.preload = 'metadata';
+    const fresh = document.createElement('audio'); fresh.id = 'bgAudio'; fresh.preload = 'metadata';
     fresh.volume = settings.musicMuted ? 0 : settings.musicVolume; fresh.loop = settings.musicLoop;
-    bgAudio.replaceWith(fresh); bgAudio = fresh;
-    musicState.sourceNode = null; musicState.analyser = null; musicState.freqData = null;
+    bgAudio.replaceWith(fresh); bgAudio = fresh; musicState.sourceNode = null; musicState.analyser = null; musicState.freqData = null;
     if (musicState.analyserCtx) { musicState.analyserCtx.close().catch((e) => CS_LOG.warn('analyser-close', e)); musicState.analyserCtx = null; }
     bindBgAudioEvents(bgAudio);
   }
-
   function attachLocalAnalyser() {
     if (!musicState.isLocal) return;
     try {
       if (!musicState.analyserCtx) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-        musicState.analyserCtx = new AC();
-        musicState.analyser = musicState.analyserCtx.createAnalyser();
+        musicState.analyserCtx = new AC(); musicState.analyser = musicState.analyserCtx.createAnalyser();
         musicState.analyser.fftSize = 128; musicState.analyser.smoothingTimeConstant = 0.78;
         musicState.sourceNode = musicState.analyserCtx.createMediaElementSource(bgAudio);
         musicState.sourceNode.connect(musicState.analyser); musicState.analyser.connect(musicState.analyserCtx.destination);
@@ -486,23 +437,17 @@
       if (musicState.analyserCtx.state === 'suspended') musicState.analyserCtx.resume().catch((e) => CS_LOG.warn('analyser-resume', e));
     } catch (e) { CS_LOG.warn('analyser-attach', e); }
   }
-
   function playAudioSafe(token) {
     if (musicState.isLocal) attachLocalAnalyser();
     const p = bgAudio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch((err) => {
-        if (token !== undefined && token !== musicLoadToken) return;
-        const name = err && err.name;
-        if (name === 'AbortError') return;
-        if (name === 'NotAllowedError') { showToast('Tap Play to start audio'); CS_LOG.warn('audio-play', 'Autoplay blocked'); }
-        else if (name === 'NotSupportedError') { showToast('Audio format not supported'); CS_LOG.error('audio-play', err); }
-        else { showToast('Could not play audio'); CS_LOG.error('audio-play', err); }
-        syncDiskVisibility();
-      });
-    }
+    if (p && typeof p.catch === 'function') p.catch((err) => {
+      if (token !== undefined && token !== musicLoadToken) return; const name = err && err.name; if (name === 'AbortError') return;
+      if (name === 'NotAllowedError') { showToast('Tap Play to start audio'); CS_LOG.warn('audio-play', 'Autoplay blocked'); }
+      else if (name === 'NotSupportedError') { showToast('Audio format not supported'); CS_LOG.error('audio-play', err); }
+      else { showToast('Could not play audio'); CS_LOG.error('audio-play', err); }
+      syncDiskVisibility();
+    });
   }
-
   function updateDiskPulse(dt) {
     if (!settings.diskPulse || !settings.showDisk || !musicState.hasTrack || bgAudio.paused) {
       if (musicState.pulseVal > 0.005) { musicState.pulseVal = Math.max(0, musicState.pulseVal - dt * 5); rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3)); }
@@ -510,18 +455,13 @@
     }
     let target = 0;
     if (musicState.isLocal && musicState.analyser && musicState.freqData) {
-      musicState.analyser.getByteFrequencyData(musicState.freqData);
-      let sum = 0; const bins = Math.min(14, musicState.freqData.length);
-      for (let i = 0; i < bins; i++) sum += musicState.freqData[i];
-      target = clamp((sum / (bins * 255)) * 1.35, 0, 1);
+      musicState.analyser.getByteFrequencyData(musicState.freqData); let sum = 0; const bins = Math.min(14, musicState.freqData.length);
+      for (let i = 0; i < bins; i++) sum += musicState.freqData[i]; target = clamp((sum / (bins * 255)) * 1.35, 0, 1);
     } else target = 0.24 + 0.2 * Math.sin(performance.now() * 0.0045);
-    musicState.pulseVal = lerp(musicState.pulseVal, target, Math.min(1, dt * 11));
-    rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3));
+    musicState.pulseVal = lerp(musicState.pulseVal, target, Math.min(1, dt * 11)); rootEl.style.setProperty('--disk-pulse', musicState.pulseVal.toFixed(3));
   }
-
   async function restoreMusic() {
-    const startTok = musicLoadToken;
-    const [track, cover] = await Promise.all([dbGet('media', 'track'), dbGet('media', 'cover')]);
+    const startTok = musicLoadToken; const [track, cover] = await Promise.all([dbGet('media', 'track'), dbGet('media', 'cover')]);
     if (startTok !== musicLoadToken || !track) return;
     try {
       if (track.kind === 'local' && track.data) {
@@ -538,92 +478,53 @@
   }
 
   function buildGrainTile() {
-    const sz = 256; grainCanvas.width = sz; grainCanvas.height = sz;
-    const g = grainCanvas.getContext('2d'), mode = settings.surface;
+    const sz = 256; grainCanvas.width = sz; grainCanvas.height = sz; const g = grainCanvas.getContext('2d'), mode = settings.surface;
     const img = g.createImageData(sz, sz), buf = img.data;
-    for (let i = 0; i < buf.length; i += 4) {
-      const spread = mode === 'leather' ? 42 : mode === 'stone' ? 38 : 24;
-      const v = clamp((mode === 'stone' ? 210 : 240) + (Math.random() - 0.5) * spread, 128, 255);
-      buf[i] = v; buf[i+1] = clamp(v - 6, 122, 252); buf[i+2] = clamp(v - 14, 114, 246); buf[i+3] = 255;
-    }
+    for (let i = 0; i < buf.length; i += 4) { const spread = mode === 'leather' ? 42 : mode === 'stone' ? 38 : 24, v = clamp((mode === 'stone' ? 210 : 240) + (Math.random() - 0.5) * spread, 128, 255); buf[i] = v; buf[i+1] = clamp(v - 6, 122, 252); buf[i+2] = clamp(v - 14, 114, 246); buf[i+3] = 255; }
     g.putImageData(img, 0, 0);
     if (mode === 'vellum') {
-      for (let i = 0; i < 400; i++) {
-        const x = Math.random()*sz, y = Math.random()*sz, r = 0.5 + Math.random()*1.1;
-        g.fillStyle = 'rgba(110,70,48,0.18)'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill();
-        g.fillStyle = 'rgba(255,246,236,0.34)'; g.beginPath(); g.arc(x+0.6,y+0.6,r*0.65,0,Math.PI*2); g.fill();
-      }
-      g.lineWidth = 0.65;
-      for (let i = 0; i < 60; i++) {
-        const x = Math.random()*sz, y = Math.random()*sz, len = 10 + Math.random()*24, a = (Math.random()-0.5)*0.85;
-        g.strokeStyle = i%2===0 ? 'rgba(104,64,44,0.12)' : 'rgba(255,244,230,0.2)';
-        g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a)*len*0.5, y+Math.sin(a+0.45)*4, x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke();
-      }
+      for (let i = 0; i < 400; i++) { const x = Math.random()*sz, y = Math.random()*sz, r = 0.5 + Math.random()*1.1; g.fillStyle = 'rgba(110,70,48,0.18)'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); g.fillStyle = 'rgba(255,246,236,0.34)'; g.beginPath(); g.arc(x+0.6,y+0.6,r*0.65,0,Math.PI*2); g.fill(); }
+      g.lineWidth = 0.65; for (let i = 0; i < 60; i++) { const x = Math.random()*sz, y = Math.random()*sz, len = 10 + Math.random()*24, a = (Math.random()-0.5)*0.85; g.strokeStyle = i%2===0 ? 'rgba(104,64,44,0.12)' : 'rgba(255,244,230,0.2)'; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a)*len*0.5, y+Math.sin(a+0.45)*4, x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke(); }
     } else if (mode === 'leather') {
-      for (let i = 0; i < 340; i++) {
-        const x = Math.random()*sz, y = Math.random()*sz, r = 1.2 + Math.random()*3;
-        g.strokeStyle = 'rgba(66,38,18,0.24)'; g.fillStyle = 'rgba(238,196,152,0.13)'; g.lineWidth = 0.7;
-        g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); g.stroke();
-      }
+      for (let i = 0; i < 340; i++) { const x = Math.random()*sz, y = Math.random()*sz, r = 1.2 + Math.random()*3; g.strokeStyle = 'rgba(66,38,18,0.24)'; g.fillStyle = 'rgba(238,196,152,0.13)'; g.lineWidth = 0.7; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); g.stroke(); }
     } else if (mode === 'washi') {
-      g.lineCap = 'round';
-      for (let i = 0; i < 120; i++) {
-        const x = Math.random()*sz, y = Math.random()*sz, len = 8 + Math.random()*24, a = Math.random()*Math.PI*2;
-        g.strokeStyle = i%3===0 ? 'rgba(255,250,242,0.38)' : 'rgba(92,68,46,0.12)'; g.lineWidth = 0.5 + Math.random()*0.7;
-        g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a+0.5)*len*0.5, y+Math.sin(a+0.5)*len*0.5, x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke();
-      }
+      g.lineCap = 'round'; for (let i = 0; i < 120; i++) { const x = Math.random()*sz, y = Math.random()*sz, len = 8 + Math.random()*24, a = Math.random()*Math.PI*2; g.strokeStyle = i%3===0 ? 'rgba(255,250,242,0.38)' : 'rgba(92,68,46,0.12)'; g.lineWidth = 0.5 + Math.random()*0.7; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+Math.cos(a+0.5)*len*0.5, y+Math.sin(a+0.5)*len*0.5, x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke(); }
     } else {
       for (let i = 0; i < 300; i++) { g.fillStyle = i%2===0 ? 'rgba(255,244,234,0.1)' : 'rgba(0,0,0,0.2)'; g.fillRect(Math.random()*sz, Math.random()*sz, 1+Math.random()*2, 1+Math.random()*1.5); }
     }
   }
-
   function rebuildPaperCache() {
     if (paperCanvas.width === 0 || paperCanvas.height === 0) return;
     const w = paperCanvas.width, h = paperCanvas.height, st = SKIN_COLORS[settings.skinColor];
     const grad = paperCtx.createRadialGradient(w*0.38, h*0.28, w*0.04, w*0.5, h*0.5, Math.max(w,h)*0.85);
-    grad.addColorStop(0, st.stops[0]); grad.addColorStop(0.54, st.stops[1]); grad.addColorStop(1, st.stops[2]);
-    paperCtx.fillStyle = grad; paperCtx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 10; i++) {
-      const cx = Math.random()*w, cy = Math.random()*h, r = Math.min(w,h)*(0.14+Math.random()*0.3);
-      const rg = paperCtx.createRadialGradient(cx,cy,0,cx,cy,r);
-      rg.addColorStop(0, i%2===0 ? 'rgba(180,108,78,0.08)' : 'rgba(255,238,220,0.1)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
-      paperCtx.fillStyle = rg; paperCtx.fillRect(0,0,w,h);
-    }
-    const pat = paperCtx.createPattern(grainCanvas, 'repeat');
-    if (pat) { paperCtx.save(); paperCtx.globalAlpha = st.isDark ? 0.24 : 0.44; paperCtx.globalCompositeOperation = 'multiply'; paperCtx.fillStyle = pat; paperCtx.fillRect(0,0,w,h); paperCtx.restore(); }
-    const edge = paperCtx.createRadialGradient(w*0.5, h*0.48, Math.min(w,h)*0.34, w*0.5, h*0.5, Math.max(w,h)*0.76);
-    edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, st.isDark ? 'rgba(0,0,0,0.44)' : 'rgba(52,24,14,0.2)');
-    paperCtx.fillStyle = edge; paperCtx.fillRect(0,0,w,h);
+    grad.addColorStop(0, st.stops[0]); grad.addColorStop(0.54, st.stops[1]); grad.addColorStop(1, st.stops[2]); paperCtx.fillStyle = grad; paperCtx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 10; i++) { const cx = Math.random()*w, cy = Math.random()*h, r = Math.min(w,h)*(0.14+Math.random()*0.3), rg = paperCtx.createRadialGradient(cx,cy,0,cx,cy,r); rg.addColorStop(0, i%2===0 ? 'rgba(180,108,78,0.08)' : 'rgba(255,238,220,0.1)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); paperCtx.fillStyle = rg; paperCtx.fillRect(0,0,w,h); }
+    const pat = paperCtx.createPattern(grainCanvas, 'repeat'); if (pat) { paperCtx.save(); paperCtx.globalAlpha = st.isDark ? 0.24 : 0.44; paperCtx.globalCompositeOperation = 'multiply'; paperCtx.fillStyle = pat; paperCtx.fillRect(0,0,w,h); paperCtx.restore(); }
+    const edge = paperCtx.createRadialGradient(w*0.5, h*0.48, Math.min(w,h)*0.34, w*0.5, h*0.5, Math.max(w,h)*0.76); edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, st.isDark ? 'rgba(0,0,0,0.44)' : 'rgba(52,24,14,0.2)'); paperCtx.fillStyle = edge; paperCtx.fillRect(0,0,w,h);
   }
-
-  function initMotes() { motes = []; for (let i = 0; i < 12; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 }); }
+  function initMotes() { motes = []; for (let i = 0; i < 10; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 }); }
   function markDirty() { needsDraw = true; if (!isPageHidden && !rafId) rafId = requestAnimationFrame(tick); }
-  function markSettledDirty() { settledDirty = true; markDirty(); }
-  function rebuildSettledComposite() {
-    if (!settledDirty || settledCompCanvas.width === 0 || settledCompCanvas.height === 0) return;
-    settledDirty = false;
-    settledCompCtx.clearRect(0, 0, settledCompCanvas.width, settledCompCanvas.height);
-    settledCompCtx.drawImage(rimCanvas, 0, 0); settledCompCtx.drawImage(cleftCanvas, 0, 0); settledCompCtx.drawImage(coreCanvas, 0, 0); settledCompCtx.drawImage(dripCanvas, 0, 0);
+  function markCutsDirty() { cutsDirty = true; markDirty(); }
+  function rebuildCutComposite() {
+    if (!cutsDirty || cutCompCanvas.width === 0 || cutCompCanvas.height === 0) return; cutsDirty = false;
+    cutCompCtx.clearRect(0, 0, cutCompCanvas.width, cutCompCanvas.height);
+    cutCompCtx.drawImage(rimCanvas, 0, 0); cutCompCtx.drawImage(cleftCanvas, 0, 0); cutCompCtx.drawImage(coreCanvas, 0, 0);
   }
   function scheduleResize() { if (resizeRaf) return; resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resizeCanvas(); clampDiskPosition(); }); }
   function resizeCanvas() {
     const rect = canvasFrame.getBoundingClientRect(); if (rect.width < 10 || rect.height < 10) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5); const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
     if (canvas.width === pw && canvas.height === ph) return;
-    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, dripCanvas, settledCompCanvas].forEach((c) => { c.width = pw; c.height = ph; });
+    [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, cutCompCanvas, dripCanvas, closingSnapCanvas].forEach((c) => { c.width = pw; c.height = ph; });
     for (let i = 0; i < slashHistory.length; i++) slashHistory[i]._geom = null;
-    rebuildPaperCache(); rebuildAllPlanes(); markSettledDirty();
+    rebuildPaperCache(); rebuildAllPlanes(); markCutsDirty();
   }
 
   function clipSegmentToEdge(a, b) {
     let tMin = 1; const dx = b.x - a.x, dy = b.y - a.y;
-    if (dx < -1e-6 && b.x < 0) tMin = Math.min(tMin, -a.x / dx);
-    if (dx > 1e-6 && b.x > 1) tMin = Math.min(tMin, (1 - a.x) / dx);
-    if (dy < -1e-6 && b.y < 0) tMin = Math.min(tMin, -a.y / dy);
-    if (dy > 1e-6 && b.y > 1) tMin = Math.min(tMin, (1 - a.y) / dy);
-    tMin = clamp(tMin, 0, 1);
-    return { x: clamp(a.x + dx * tMin, 0, 1), y: clamp(a.y + dy * tMin, 0, 1) };
+    if (dx < -1e-6 && b.x < 0) tMin = Math.min(tMin, -a.x / dx); if (dx > 1e-6 && b.x > 1) tMin = Math.min(tMin, (1 - a.x) / dx);
+    if (dy < -1e-6 && b.y < 0) tMin = Math.min(tMin, -a.y / dy); if (dy > 1e-6 && b.y > 1) tMin = Math.min(tMin, (1 - a.y) / dy);
+    tMin = clamp(tMin, 0, 1); return { x: clamp(a.x + dx * tMin, 0, 1), y: clamp(a.y + dy * tMin, 0, 1) };
   }
   function splitSmartStroke(rawPts) {
     if (!settings.smartFix || rawPts.length < 5) return [{ pts: rawPts, widthMul: 1 }];
@@ -637,8 +538,7 @@
     if (splitIdx.length > 0) {
       const parts = []; let start = 0;
       for (let k = 0; k < splitIdx.length; k++) { const end = splitIdx[k]; if (end - start >= 2) parts.push({ pts: rawPts.slice(start, end + 1), widthMul: 0.92 }); start = end; }
-      if (rawPts.length - 1 - start >= 2) parts.push({ pts: rawPts.slice(start), widthMul: 0.92 });
-      if (parts.length > 0) return parts;
+      if (rawPts.length - 1 - start >= 2) parts.push({ pts: rawPts.slice(start), widthMul: 0.92 }); if (parts.length > 0) return parts;
     }
     if (cumTurn >= 2.9 && rawPts.length >= 10) {
       const segs = cumTurn > 4.8 ? 4 : 3, step = Math.floor((rawPts.length - 1) / segs), parts = [];
@@ -650,28 +550,19 @@
   function computeSmoothNormals(pxPts) {
     const count = pxPts.length, normals = new Array(count);
     for (let i = 0; i < count; i++) {
-      const i0 = Math.max(0, i - 2), i1 = Math.min(count - 1, i + 2);
-      const tx = pxPts[i1].x - pxPts[i0].x, ty = pxPts[i1].y - pxPts[i0].y, ln = Math.hypot(tx, ty);
+      const i0 = Math.max(0, i - 2), i1 = Math.min(count - 1, i + 2), tx = pxPts[i1].x - pxPts[i0].x, ty = pxPts[i1].y - pxPts[i0].y, ln = Math.hypot(tx, ty);
       if (ln < 0.001) normals[i] = i > 0 ? { x: normals[i-1].x, y: normals[i-1].y } : { x: 0, y: -1 };
-      else {
-        let nx = -ty / ln, ny = tx / ln;
-        if (i > 0) { const prev = normals[i-1]; if (nx*prev.x + ny*prev.y < 0) { nx = -nx; ny = -ny; } nx = prev.x*0.35 + nx*0.65; ny = prev.y*0.35 + ny*0.65; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; }
-        normals[i] = { x: nx, y: ny };
-      }
+      else { let nx = -ty / ln, ny = tx / ln; if (i > 0) { const prev = normals[i-1]; if (nx*prev.x + ny*prev.y < 0) { nx = -nx; ny = -ny; } nx = prev.x*0.35 + nx*0.65; ny = prev.y*0.35 + ny*0.65; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; } normals[i] = { x: nx, y: ny }; }
     }
     return normals;
   }
   function smoothRawPath(rawPts) {
-    if (rawPts.length < 3) return rawPts;
-    const cleaned = [rawPts[0]];
+    if (rawPts.length < 3) return rawPts; const cleaned = [rawPts[0]];
     for (let i = 1; i < rawPts.length - 1; i++) if (Math.hypot(rawPts[i].x - cleaned[cleaned.length-1].x, rawPts[i].y - cleaned[cleaned.length-1].y) >= 0.01) cleaned.push(rawPts[i]);
-    const last = rawPts[rawPts.length - 1];
-    if (Math.hypot(last.x - cleaned[cleaned.length-1].x, last.y - cleaned[cleaned.length-1].y) >= 0.008) cleaned.push(last);
-    if (cleaned.length < 3) return cleaned;
-    const next = [{ x: cleaned[0].x, y: cleaned[0].y }];
+    const last = rawPts[rawPts.length - 1]; if (Math.hypot(last.x - cleaned[cleaned.length-1].x, last.y - cleaned[cleaned.length-1].y) >= 0.008) cleaned.push(last);
+    if (cleaned.length < 3) return cleaned; const next = [{ x: cleaned[0].x, y: cleaned[0].y }];
     for (let i = 1; i < cleaned.length - 1; i++) next.push({ x: cleaned[i-1].x*0.2 + cleaned[i].x*0.6 + cleaned[i+1].x*0.2, y: cleaned[i-1].y*0.2 + cleaned[i].y*0.6 + cleaned[i+1].y*0.2 });
-    next.push({ x: cleaned[cleaned.length-1].x, y: cleaned[cleaned.length-1].y });
-    return next;
+    next.push({ x: cleaned[cleaned.length-1].x, y: cleaned[cleaned.length-1].y }); return next;
   }
   function calcBBox(pts, pad) {
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
@@ -679,29 +570,22 @@
     return { minX: minX - pad, maxX: maxX + pad, minY: minY - pad, maxY: maxY + pad };
   }
   function segIntersect(a, b, c, d) {
-    const rX = b.x - a.x, rY = b.y - a.y, sX = d.x - c.x, sY = d.y - c.y, denom = rX*sY - rY*sX;
-    if (Math.abs(denom) < 1e-7) return null;
+    const rX = b.x - a.x, rY = b.y - a.y, sX = d.x - c.x, sY = d.y - c.y, denom = rX*sY - rY*sX; if (Math.abs(denom) < 1e-7) return null;
     const t = ((c.x - a.x)*sY - (c.y - a.y)*sX) / denom, u = ((c.x - a.x)*rY - (c.y - a.y)*rX) / denom;
     return (t >= 0.01 && t <= 0.99 && u >= 0.01 && u <= 0.99) ? { x: a.x + t*rX, y: a.y + t*rY, t } : null;
   }
   function findCrossings(pts, myWidth, bbox) {
     const hits = [];
     for (let sIdx = slashHistory.length - 1; sIdx >= 0; sIdx--) {
-      const other = slashHistory[sIdx], ob = other.bbox;
-      if (bbox.maxX < ob.minX || bbox.minX > ob.maxX || bbox.maxY < ob.minY || bbox.minY > ob.maxY) continue;
+      const other = slashHistory[sIdx], ob = other.bbox; if (bbox.maxX < ob.minX || bbox.minX > ob.maxX || bbox.maxY < ob.minY || bbox.minY > ob.maxY) continue;
       const oPts = other.points; let pairHits = 0, lastHitT = -1;
-      for (let i = 0; i < pts.length - 1 && pairHits < 2; i++) {
-        for (let j = 0; j < oPts.length - 1; j++) {
-          const hit = segIntersect(pts[i], pts[i+1], oPts[j], oPts[j+1]);
-          if (hit) {
-            const normT = (i + hit.t) / (pts.length - 1);
-            if (lastHitT >= 0 && Math.abs(normT - lastHitT) < 0.09) continue;
-            lastHitT = normT;
-            const angA = Math.atan2(pts[i+1].y - pts[i].y, pts[i+1].x - pts[i].x), angB = Math.atan2(oPts[j+1].y - oPts[j].y, oPts[j+1].x - oPts[j].x);
-            const bx = Math.cos(angA) + Math.cos(angB), by = Math.sin(angA) + Math.sin(angB);
-            hits.push({ x: hit.x, y: hit.y, t: normT, r: Math.max(myWidth, other.baseW)*0.9, midA: Math.hypot(bx,by)>0.01 ? Math.atan2(by,bx) : angA });
-            pairHits += 1; break;
-          }
+      for (let i = 0; i < pts.length - 1 && pairHits < 2; i++) for (let j = 0; j < oPts.length - 1; j++) {
+        const hit = segIntersect(pts[i], pts[i+1], oPts[j], oPts[j+1]);
+        if (hit) {
+          const normT = (i + hit.t) / (pts.length - 1); if (lastHitT >= 0 && Math.abs(normT - lastHitT) < 0.09) continue; lastHitT = normT;
+          const angA = Math.atan2(pts[i+1].y - pts[i].y, pts[i+1].x - pts[i].x), angB = Math.atan2(oPts[j+1].y - oPts[j].y, oPts[j+1].x - oPts[j].x);
+          const bx = Math.cos(angA) + Math.cos(angB), by = Math.sin(angA) + Math.sin(angB);
+          hits.push({ x: hit.x, y: hit.y, t: normT, r: Math.max(myWidth, other.baseW)*0.9, midA: Math.hypot(bx,by)>0.01 ? Math.atan2(by,bx) : angA }); pairHits += 1; break;
         }
       }
       if (hits.length >= 6) break;
@@ -711,37 +595,39 @@
   function ensureFullGeom(cut, w, h) {
     if (cut._geom && cut._gw === w && cut._gh === h) return cut._geom;
     const minDim = Math.min(w, h), pxPts = cut.points.map((pt) => ({ x: pt.x * w, y: pt.y * h }));
-    cut._gw = w; cut._gh = h; cut._geom = { pxPts, normals: computeSmoothNormals(pxPts), minDim };
-    return cut._geom;
+    cut._gw = w; cut._gh = h; cut._geom = { pxPts, normals: computeSmoothNormals(pxPts), minDim }; return cut._geom;
   }
   function sliceGeom(cut, progress, openP, w, h) {
     const full = ensureFullGeom(cut, w, h), src = full.pxPts, total = src.length; if (total < 2) return null;
     const p = clamp(progress, 0, 1), eased = easeOutQuart(p), fIdx = eased * (total - 1), fullCount = Math.floor(fIdx), frac = fIdx - fullCount;
     const pxPts = [], normals = [], wts = [], rag = [];
     for (let i = 0; i <= fullCount && i < total; i++) { pxPts.push(src[i]); normals.push(full.normals[i]); wts.push(cut.widths[i]); rag.push(cut.ragged[i]); }
-    if (fullCount < total - 1 && frac > 0.001) {
-      pxPts.push({ x: lerp(src[fullCount].x, src[fullCount+1].x, frac), y: lerp(src[fullCount].y, src[fullCount+1].y, frac) });
-      normals.push(full.normals[fullCount]); wts.push(lerp(cut.widths[fullCount], cut.widths[fullCount+1], frac)); rag.push(lerp(cut.ragged[fullCount], cut.ragged[fullCount+1], frac));
-    }
+    if (fullCount < total - 1 && frac > 0.001) { pxPts.push({ x: lerp(src[fullCount].x, src[fullCount+1].x, frac), y: lerp(src[fullCount].y, src[fullCount+1].y, frac) }); normals.push(full.normals[fullCount]); wts.push(lerp(cut.widths[fullCount], cut.widths[fullCount+1], frac)); rag.push(lerp(cut.ragged[fullCount], cut.ragged[fullCount+1], frac)); }
     if (pxPts.length < 2) return null;
     return { p, eased, count: pxPts.length, pxPts, normals, wts, rag, maxHW: cut.baseW * full.minDim * 0.5 * (0.25 + 0.75 * easeOutCubic(clamp(openP, 0, 1))), minDim: full.minDim };
   }
   function traceGash(tc, geom, scale, offX, offY, useRagged) {
     const { count, pxPts, normals, wts, rag, maxHW, p } = geom; tc.beginPath();
-    for (let i = 0; i < count; i++) { const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1; const hw = maxHW * wts[i] * scale * tip * (useRagged ? 1 + rag[i] : 1); if (i === 0) tc.moveTo(pxPts[i].x + normals[i].x*hw + offX, pxPts[i].y + normals[i].y*hw + offY); else tc.lineTo(pxPts[i].x + normals[i].x*hw + offX, pxPts[i].y + normals[i].y*hw + offY); }
-    for (let i = count - 1; i >= 0; i--) { const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1; const hw = maxHW * wts[i] * scale * tip * (useRagged ? 1 - rag[i] : 1); tc.lineTo(pxPts[i].x - normals[i].x*hw + offX, pxPts[i].y - normals[i].y*hw + offY); }
+    for (let i = 0; i < count; i++) { const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1, hw = maxHW * wts[i] * scale * tip * (useRagged ? 1 + rag[i] : 1); if (i === 0) tc.moveTo(pxPts[i].x + normals[i].x*hw + offX, pxPts[i].y + normals[i].y*hw + offY); else tc.lineTo(pxPts[i].x + normals[i].x*hw + offX, pxPts[i].y + normals[i].y*hw + offY); }
+    for (let i = count - 1; i >= 0; i--) { const tip = (p < 0.99 && i >= count - 2) ? (i === count - 1 ? 0.08 : 0.64) : 1, hw = maxHW * wts[i] * scale * tip * (useRagged ? 1 - rag[i] : 1); tc.lineTo(pxPts[i].x - normals[i].x*hw + offX, pxPts[i].y - normals[i].y*hw + offY); }
     tc.closePath();
   }
   function eraseOldBloodInsideCut(cut) {
-    if (dripCanvas.width === 0 || dripCanvas.height === 0) return;
-    const geom = sliceGeom(cut, 1, 1, dripCanvas.width, dripCanvas.height); if (!geom) return;
-    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.globalAlpha = 1; traceGash(dripCtx, geom, 0.96, 0, 0, true); dripCtx.fill(); dripCtx.restore(); markSettledDirty();
+    if (dripCanvas.width === 0 || dripCanvas.height === 0) return; const geom = sliceGeom(cut, 1, 1, dripCanvas.width, dripCanvas.height); if (!geom) return;
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.globalAlpha = 1; traceGash(dripCtx, geom, 0.96, 0, 0, true); dripCtx.fill(); dripCtx.restore();
   }
   function eraseBloodSegment(a, b, widthNorm) {
     const w = dripCanvas.width, h = dripCanvas.height; if (w === 0 || h === 0) return;
-    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.lineCap = 'round';
-    dripCtx.strokeStyle = 'rgba(0,0,0,1)'; dripCtx.lineWidth = Math.max(2, widthNorm * Math.min(w, h) * 0.9);
-    dripCtx.beginPath(); dripCtx.moveTo(a.x * w, a.y * h); dripCtx.lineTo(b.x * w, b.y * h); dripCtx.stroke(); dripCtx.restore(); markSettledDirty();
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.lineCap = 'round'; dripCtx.strokeStyle = 'rgba(0,0,0,1)';
+    dripCtx.lineWidth = Math.max(2, widthNorm * Math.min(w, h) * 0.9); dripCtx.beginPath(); dripCtx.moveTo(a.x * w, a.y * h); dripCtx.lineTo(b.x * w, b.y * h); dripCtx.stroke(); dripCtx.restore();
+  }
+  function eraseDripStreak(trail, endR) {
+    if (!trail || trail.length === 0) return; const w = dripCanvas.width, h = dripCanvas.height, minDim = Math.min(w, h); if (w === 0 || h === 0) return;
+    const lw = Math.max(10 * dpr, (endR || 0.005) * 4.4 * minDim);
+    dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.lineCap = 'round'; dripCtx.lineJoin = 'round';
+    dripCtx.strokeStyle = 'rgba(0,0,0,1)'; dripCtx.lineWidth = lw; dripCtx.beginPath(); dripCtx.moveTo(trail[0].x * w, trail[0].y * h);
+    for (let i = 1; i < trail.length; i++) dripCtx.lineTo(trail[i].x * w, trail[i].y * h); dripCtx.stroke();
+    const last = trail[trail.length - 1]; dripCtx.fillStyle = 'rgba(0,0,0,1)'; dripCtx.beginPath(); dripCtx.arc(last.x * w, last.y * h, Math.max(lw * 0.72, (endR || 0.005) * 2.2 * minDim), 0, Math.PI * 2); dripCtx.fill(); dripCtx.restore();
   }
   function severActiveDripsBySegment(a, b, cutObj) {
     for (let i = activeDrips.length - 1; i >= 0; i--) {
@@ -750,25 +636,18 @@
       for (let k = 0; k < full.length - 1; k++) {
         const hit = segIntersect(a, b, full[k], full[k + 1]); if (!hit) continue;
         const upper = full.slice(0, k + 1).concat([{ x: hit.x, y: hit.y, r: full[k].r }]);
-        if (upper.length >= 2) {
-          const parent = slashHistory.find((s) => s.id === d.slashId);
-          if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: upper, endR: full[k].r });
-          renderBatchedTrail(dripCtx, TONES[d.tone] || TONES.arterial, upper, null, full[k].r, 0.36, dripCanvas.width, dripCanvas.height);
-        }
-        const padY = Math.max(0.012, (cutObj ? cutObj.baseW : 0.022) * 0.58);
-        const below = full.slice(k + 1).filter((pt) => pt.y > hit.y + padY * 0.4);
+        if (upper.length >= 2) { const parent = slashHistory.find((s) => s.id === d.slashId); if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: upper, endR: full[k].r }); renderBatchedTrail(dripCtx, TONES[d.tone] || TONES.arterial, upper, null, full[k].r, 0.36, dripCanvas.width, dripCanvas.height); }
+        const padY = Math.max(0.012, (cutObj ? cutObj.baseW : 0.022) * 0.58), below = full.slice(k + 1).filter((pt) => pt.y > hit.y + padY * 0.4);
         if (d.y > hit.y + padY * 0.5) { d.trail = [{ x: hit.x, y: Math.min(0.98, hit.y + padY), r: d.r }].concat(below); d.lastRecX = d.x; d.lastRecY = d.y; d.guideCut = null; d.slashId = -1; }
         else activeDrips.splice(i, 1);
         if (cutObj && hasClearance(cutObj.bleedNodes, hit.x, hit.y, 0.028)) cutObj.bleedNodes.push({ t: 0.5, x: hit.x, y: hit.y, r: d.r * 0.9, maxR: Math.max(d.r * 1.15, 0.0065), growDelay: 0.1, growRate: 0.85, willDrip: true, slideInside: false, dripped: false });
-        markSettledDirty(); break;
+        break;
       }
     }
   }
   function severActiveDripsByCut(cutObj) { for (let i = 0; i < cutObj.points.length - 1; i++) severActiveDripsBySegment(cutObj.points[i], cutObj.points[i + 1], cutObj); }
   function renderOpticalBead(tc, toneObj, bx, by, rPx, wetness) {
-    if (rPx < 0.8) return;
-    tc.save(); tc.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness*0.14).toFixed(3) + ')';
-    tc.beginPath(); tc.ellipse(bx+rPx*0.14, by+rPx*0.32, rPx*0.98, rPx*0.92, 0, 0, Math.PI*2); tc.fill();
+    if (rPx < 0.8) return; tc.save(); tc.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness*0.14).toFixed(3) + ')'; tc.beginPath(); tc.ellipse(bx+rPx*0.14, by+rPx*0.32, rPx*0.98, rPx*0.92, 0, 0, Math.PI*2); tc.fill();
     const g = tc.createRadialGradient(bx-rPx*0.28, by-rPx*0.3, rPx*0.08, bx, by+rPx*0.12, rPx*1.25);
     g.addColorStop(0, rgb(mixRgb(toneObj.dried, toneObj.bright, wetness), 0.96)); g.addColorStop(0.58, rgb(mixRgb(toneObj.dried, toneObj.mid, Math.max(0.3, wetness)), 0.97)); g.addColorStop(1, rgb(toneObj.deep, 0.98));
     tc.fillStyle = g; tc.beginPath(); tc.ellipse(bx, by+rPx*0.1, rPx*0.95, rPx*1.1, 0, 0, Math.PI*2); tc.fill();
@@ -782,8 +661,7 @@
     tc.globalAlpha = alpha * 0.9; tc.fillStyle = rg; tc.beginPath(); tc.arc(0, 0, r, 0, Math.PI * 2); tc.fill(); tc.restore();
   }
   function drawRimPlane(tc, cut, geom, wetness) {
-    const toneObj = TONES[cut.tone] || TONES.arterial, midCol = mixRgb(toneObj.dried, toneObj.mid, wetness), surf = SKIN_COLORS[settings.skinColor];
-    const { count, pxPts, normals, wts, maxHW } = geom;
+    const toneObj = TONES[cut.tone] || TONES.arterial, midCol = mixRgb(toneObj.dried, toneObj.mid, wetness), surf = SKIN_COLORS[settings.skinColor], { count, pxPts, normals, wts, maxHW } = geom;
     tc.save(); tc.globalAlpha = 0.22 * cut.alpha; tc.fillStyle = rgb(toneObj.bruise); traceGash(tc, geom, 1.85, 0, 0, false); tc.fill();
     tc.globalAlpha = (0.24 + wetness*0.12) * cut.alpha; tc.fillStyle = rgb(midCol); traceGash(tc, geom, 1.32, 0, 0.5*dpr, true); tc.fill();
     tc.strokeStyle = surf.rimLight; tc.lineWidth = Math.max(1*dpr, maxHW*0.2); tc.lineCap = 'round'; tc.globalAlpha = (1 - displayDarkness/150) * 0.8; tc.beginPath();
@@ -817,17 +695,11 @@
   }
   function drawFluidPlane(tc, cut, geom, wetness, w, h) {
     const toneObj = TONES[cut.tone] || TONES.arterial, { minDim, eased } = geom;
-    for (let i = 0; i < cut.sprayDrops.length; i++) {
-      const dr = cut.sprayDrops[i]; if (eased < dr.t) continue; const rev = clamp((eased - dr.t)*6, 0, 1);
-      tc.save(); tc.translate(dr.x*w, dr.y*h); tc.rotate(dr.angle); tc.globalAlpha = dr.alpha*rev;
-      tc.fillStyle = rgb(mixRgb(toneObj.dried, i%3===0 ? toneObj.fresh : toneObj.mid, wetness));
-      tc.beginPath(); tc.ellipse(0, 0, dr.rx*minDim*rev, dr.ry*minDim*rev, 0, 0, Math.PI*2); tc.fill(); tc.restore();
-    }
+    for (let i = 0; i < cut.sprayDrops.length; i++) { const dr = cut.sprayDrops[i]; if (eased < dr.t) continue; const rev = clamp((eased - dr.t)*6, 0, 1); tc.save(); tc.translate(dr.x*w, dr.y*h); tc.rotate(dr.angle); tc.globalAlpha = dr.alpha*rev; tc.fillStyle = rgb(mixRgb(toneObj.dried, i%3===0 ? toneObj.fresh : toneObj.mid, wetness)); tc.beginPath(); tc.ellipse(0, 0, dr.rx*minDim*rev, dr.ry*minDim*rev, 0, 0, Math.PI*2); tc.fill(); tc.restore(); }
     for (let i = 0; i < cut.bleedNodes.length; i++) { const bn = cut.bleedNodes[i]; if (bn.r < 0.0008 || (closing && eased < bn.t)) continue; renderOpticalBead(tc, toneObj, bn.x*w, bn.y*h, bn.r*minDim, wetness); }
   }
   function renderBatchedTrail(tc, toneObj, trail, headPt, headR, wetness, w, h) {
-    if (trail.length === 0) return;
-    const minDim = Math.min(w, h), bodyCol = mixRgb(toneObj.dried, toneObj.mid, wetness), baseW = Math.max(1.4*dpr, (trail[Math.floor(trail.length*0.5)].r || headR || 0.003)*1.9*minDim);
+    if (trail.length === 0) return; const minDim = Math.min(w, h), bodyCol = mixRgb(toneObj.dried, toneObj.mid, wetness), baseW = Math.max(1.4*dpr, (trail[Math.floor(trail.length*0.5)].r || headR || 0.003)*1.9*minDim);
     tc.save(); tc.lineCap = 'round'; tc.lineJoin = 'round'; tc.strokeStyle = rgb(bodyCol, 0.92); tc.lineWidth = baseW; tc.beginPath(); tc.moveTo(trail[0].x*w, trail[0].y*h);
     for (let i = 1; i < trail.length; i++) tc.lineTo(trail[i].x*w, trail[i].y*h); if (headPt) tc.lineTo(headPt.x*w, headPt.y*h); tc.stroke();
     const specOff = baseW*0.22; tc.strokeStyle = rgb(toneObj.glint, 0.22+wetness*0.34); tc.lineWidth = Math.max(0.6*dpr, baseW*0.24);
@@ -841,19 +713,18 @@
     tc.fillStyle = rgb(toneObj.glint, 0.85); tc.beginPath(); tc.ellipse(hx-rPx*0.34, hy-rPx*0.18, Math.max(0.65,rPx*0.32), Math.max(0.45,rPx*0.22), -0.55, 0, Math.PI*2); tc.fill(); tc.restore();
   }
   function bakeDrip(drip) {
-    const parent = slashHistory.find((s) => s.id === drip.slashId);
-    if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
+    const parent = slashHistory.find((s) => s.id === drip.slashId); if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
     const toneObj = TONES[drip.tone] || TONES.arterial, w = dripCanvas.width, h = dripCanvas.height;
     renderBatchedTrail(dripCtx, toneObj, drip.trail, null, drip.r, 0.32, w, h);
     const last = drip.trail[drip.trail.length - 1]; if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, drip.r*1.1*Math.min(w,h), 0.34);
-    markSettledDirty();
+    markDirty();
   }
   function bakeCut(cut) {
     const w = rimCanvas.width, h = rimCanvas.height, geom = sliceGeom(cut, 1, 1, w, h); if (!geom) return;
     drawRimPlane(rimCtx, cut, geom, 0.28); drawCleftPlane(cleftCtx, cut, geom, 0.28, w, h); drawCorePlane(coreCtx, cut, geom, 0.28, w, h); drawFluidPlane(dripCtx, cut, geom, 0.28, w, h);
-    cut.baked = true; markSettledDirty();
+    cut.baked = true; markCutsDirty();
   }
-  function clearPlanes() { const w = rimCanvas.width, h = rimCanvas.height; rimCtx.clearRect(0,0,w,h); cleftCtx.clearRect(0,0,w,h); coreCtx.clearRect(0,0,w,h); dripCtx.clearRect(0,0,w,h); markSettledDirty(); }
+  function clearPlanes() { const w = rimCanvas.width, h = rimCanvas.height; rimCtx.clearRect(0,0,w,h); cleftCtx.clearRect(0,0,w,h); coreCtx.clearRect(0,0,w,h); dripCtx.clearRect(0,0,w,h); cutCompCtx.clearRect(0,0,w,h); cutsDirty = false; markDirty(); }
   function rebuildAllPlanes() {
     if (rimCanvas.width === 0 || rimCanvas.height === 0) return; clearPlanes();
     const w = rimCanvas.width, h = rimCanvas.height, minDim = Math.min(w, h);
@@ -866,13 +737,20 @@
       }
       if (s.completedDrips) {
         const toneObj = TONES[s.tone] || TONES.arterial;
-        for (let d = 0; d < s.completedDrips.length; d++) {
-          const item = s.completedDrips[d]; renderBatchedTrail(dripCtx, toneObj, item.trail, null, item.endR, 0.32, w, h);
-          const last = item.trail[item.trail.length - 1]; if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, item.endR*1.1*minDim, 0.34);
-        }
+        for (let d = 0; d < s.completedDrips.length; d++) { const item = s.completedDrips[d]; renderBatchedTrail(dripCtx, toneObj, item.trail, null, item.endR, 0.32, w, h); const last = item.trail[item.trail.length - 1]; if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, item.endR*1.1*minDim, 0.34); }
       }
     }
+    markCutsDirty();
   }
+  function snapshotClosingLayers() {
+    const w = closingSnapCanvas.width, h = closingSnapCanvas.height; if (w === 0 || h === 0) return;
+    rebuildCutComposite(); closingSnapCtx.clearRect(0, 0, w, h);
+    closingSnapCtx.drawImage(cutCompCanvas, 0, 0); closingSnapCtx.drawImage(dripCanvas, 0, 0);
+    for (let i = 0; i < activeSlashes.length; i++) { const s = activeSlashes[i], g = sliceGeom(s, s.progress, s.openProgress, w, h); if (!g) continue; drawRimPlane(closingSnapCtx, s, g, s.wetness); drawCleftPlane(closingSnapCtx, s, g, s.wetness, w, h); drawCorePlane(closingSnapCtx, s, g, s.wetness, w, h); drawFluidPlane(closingSnapCtx, s, g, s.wetness, w, h); }
+    if (bottomPool.length > 0) { const minDim = Math.min(w, h); for (let i = 0; i < bottomPool.length; i++) { const p = bottomPool[i], tObj = TONES[p.tone] || TONES.arterial; closingSnapCtx.fillStyle = rgb(tObj.mid, 0.88); closingSnapCtx.beginPath(); closingSnapCtx.ellipse(p.x*w, h - p.r*minDim*0.16, p.r*minDim*2.2, p.r*minDim*0.82, 0, 0, Math.PI*2); closingSnapCtx.fill(); } }
+    if (activeDrips.length > 0) { const minDim = Math.min(w, h); for (let i = 0; i < activeDrips.length; i++) { const d = activeDrips[i], tObj = TONES[d.tone] || TONES.arterial; renderBatchedTrail(closingSnapCtx, tObj, d.trail, { x:d.x, y:d.y }, d.r, 0.92, w, h); renderConnectedDropHead(closingSnapCtx, tObj, d.x*w, d.y*h, d.r*1.12*minDim); } }
+  }
+
   function hasClearance(list, x, y, minDist) { for (let i = 0; i < list.length; i++) if (Math.hypot(list[i].x - x, list[i].y - y) < minDist) return false; return true; }
   function analyzeCutSlope(pts) {
     const pS = pts[0], pE = pts[pts.length-1], dy = Math.abs(pE.y - pS.y), dx = Math.abs(pE.x - pS.x);
@@ -880,25 +758,18 @@
     return { steepness: dy / (Math.hypot(dx, dy) + 1e-6), slopeDir: pE.y >= pS.y ? 1 : -1, lowestPt, lowestIdx };
   }
   function buildCutData(normPoints, style, speedFactor, widthMul) {
-    const n = normPoints.length, depth = settings.depthScale * (widthMul || 1), bias = 0.28 + Math.random()*0.18;
-    const taperExp = style === 'scalpel' ? 1.55 : style === 'cleave' ? 1.05 : 1.24, wobFreq = 11 + Math.random()*11, wobPhase = Math.random()*Math.PI*2;
-    const widths = [], ragged = []; let lenSum = 0;
-    for (let i = 0; i < n; i++) {
-      const t = n <= 1 ? 0.5 : i / (n - 1); if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i-1].x, normPoints[i].y - normPoints[i-1].y);
-      const s = clamp(t < bias ? t/bias : (1-t)/(1-bias), 0, 1), env = Math.sin(t*Math.PI);
-      widths.push(Math.max(0.015, Math.pow(Math.sin(s*Math.PI/2), taperExp) * (1 + Math.sin(t*wobFreq+wobPhase)*0.1*env))); ragged.push((Math.random()-0.5)*0.26*env);
-    }
+    const n = normPoints.length, depth = settings.depthScale * (widthMul || 1), bias = 0.28 + Math.random()*0.18, taperExp = style === 'scalpel' ? 1.55 : style === 'cleave' ? 1.05 : 1.24;
+    const wobFreq = 11 + Math.random()*11, wobPhase = Math.random()*Math.PI*2, widths = [], ragged = []; let lenSum = 0;
+    for (let i = 0; i < n; i++) { const t = n <= 1 ? 0.5 : i / (n - 1); if (i > 0) lenSum += Math.hypot(normPoints[i].x - normPoints[i-1].x, normPoints[i].y - normPoints[i-1].y); const s = clamp(t < bias ? t/bias : (1-t)/(1-bias), 0, 1), env = Math.sin(t*Math.PI); widths.push(Math.max(0.015, Math.pow(Math.sin(s*Math.PI/2), taperExp) * (1 + Math.sin(t*wobFreq+wobPhase)*0.1*env))); ragged.push((Math.random()-0.5)*0.26*env); }
     let baseW = style === 'scalpel' ? 0.0095+Math.random()*0.004 : style === 'knife' ? 0.0165+Math.random()*0.006 : style === 'cleave' ? 0.038+Math.random()*0.015 : style === 'claw' ? 0.017+Math.random()*0.007 : 0.024+Math.random()*0.009;
     baseW *= depth * clamp(1.16 - speedFactor*0.22, 0.78, 1.3);
-    const bbox = calcBBox(normPoints, baseW*1.8), crossings = findCrossings(normPoints, baseW, bbox), slope = analyzeCutSlope(normPoints);
-    const flowCfg = FLOW_CONFIG[settings.bloodFlow], sprayDrops = [];
+    const bbox = calcBBox(normPoints, baseW*1.8), crossings = findCrossings(normPoints, baseW, bbox), slope = analyzeCutSlope(normPoints), flowCfg = FLOW_CONFIG[settings.bloodFlow], sprayDrops = [];
     if (settings.velocitySpray && flowCfg.sprayMul > 0) {
       const targetS = Math.round((style === 'cleave' ? 12 : style === 'scalpel' ? 4 : 8) * flowCfg.sprayMul);
       for (let a = 0; a < targetS*3 && sprayDrops.length < targetS; a++) {
         const idx = 2 + Math.floor(Math.random()*Math.max(1, n-4)), p = normPoints[idx], prev = normPoints[Math.max(0,idx-1)], next = normPoints[Math.min(n-1,idx+1)];
         const tx = next.x - prev.x, ty = next.y - prev.y, ln = Math.hypot(tx, ty) || 1, side = Math.random()<0.5 ? -1 : 1;
-        const sx = p.x + (tx/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (-ty/ln)*side*(0.012+Math.random()*0.056);
-        const sy = p.y + (ty/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (tx/ln)*side*(0.012+Math.random()*0.056);
+        const sx = p.x + (tx/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (-ty/ln)*side*(0.012+Math.random()*0.056), sy = p.y + (ty/ln)*(Math.random()-0.15)*0.08*clamp(speedFactor,0.6,1.5) + (tx/ln)*side*(0.012+Math.random()*0.056);
         if (sx < 0.01 || sx > 0.99 || sy < 0.01 || sy > 0.99 || !hasClearance(sprayDrops, sx, sy, 0.02)) continue;
         sprayDrops.push({ t: idx/Math.max(1,n-1), x: sx, y: sy, angle: Math.atan2(ty*0.65+(tx/ln)*side, tx*0.65+(-ty/ln)*side), rx: (0.0022+Math.random()*0.005)*(1.2+Math.random()*0.7)*Math.sqrt(depth), ry: (0.0017+Math.random()*0.0036)*Math.sqrt(depth), alpha: 0.62+Math.random()*0.34 });
       }
@@ -910,19 +781,10 @@
         const ti = clamp(slope.lowestIdx, 0, n-1), tp = normPoints[ti];
         bleedNodes.push({ t: ti/Math.max(1,n-1), x: tp.x, y: clamp(tp.y,0.02,0.97), r:0, maxR: clamp((0.0072+Math.random()*0.005)*Math.sqrt(depth),0.005,0.014), growDelay: 0.25+Math.random()*0.35, growRate:0.68, willDrip: Math.random()<Math.min(0.95,flowCfg.dripChance+0.25), slideInside:false, dripped:false });
         const midCount = Math.max(1, bCount-1);
-        for (let i = 0; i < midCount; i++) {
-          const idx = clamp(Math.floor((0.18+(i+0.3)/midCount*0.64)*(n-1)), 1, n-2), p = normPoints[idx]; if (!hasClearance(bleedNodes, p.x, p.y, 0.04)) continue;
-          bleedNodes.push({ t: idx/Math.max(1,n-1), x:p.x, y:p.y, r:0, maxR:(0.0038+Math.random()*0.0044)*Math.sqrt(depth), growDelay:0.14+Math.random()*0.4, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance*0.72, slideInside:true, pathIdx:idx, dripped:false });
-        }
+        for (let i = 0; i < midCount; i++) { const idx = clamp(Math.floor((0.18+(i+0.3)/midCount*0.64)*(n-1)), 1, n-2), p = normPoints[idx]; if (!hasClearance(bleedNodes, p.x, p.y, 0.04)) continue; bleedNodes.push({ t: idx/Math.max(1,n-1), x:p.x, y:p.y, r:0, maxR:(0.0038+Math.random()*0.0044)*Math.sqrt(depth), growDelay:0.14+Math.random()*0.4, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance*0.72, slideInside:true, pathIdx:idx, dripped:false }); }
       } else {
         const slot = 0.76 / Math.max(1, bCount);
-        for (let i = 0; i < bCount; i++) {
-          const t = 0.12 + slot*(i+0.18+Math.random()*0.64), idx = clamp(Math.floor(t*(n-1)), 1, n-2), p = normPoints[idx], prev = normPoints[idx-1], next = normPoints[idx+1];
-          const tx = next.x - prev.x, ty = next.y - prev.y, ln = Math.hypot(tx, ty) || 1; let nx = -ty/ln, ny = tx/ln; if (ny < 0) { nx = -nx; ny = -ny; }
-          const maxR = (0.004+Math.random()*0.0062)*(style==='cleave'?1.25:style==='scalpel'?0.65:1)*Math.sqrt(depth);
-          const bx = p.x + nx*baseW*widths[idx]*0.28, by = p.y + ny*baseW*widths[idx]*0.28; if (!hasClearance(bleedNodes, bx, by, Math.max(0.038, maxR*4.2))) continue;
-          bleedNodes.push({ t, x:bx, y:by, r:0, maxR, growDelay:0.12+Math.random()*0.45, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance, slideInside:false, dripped:false });
-        }
+        for (let i = 0; i < bCount; i++) { const t = 0.12 + slot*(i+0.18+Math.random()*0.64), idx = clamp(Math.floor(t*(n-1)), 1, n-2), p = normPoints[idx], prev = normPoints[idx-1], next = normPoints[idx+1]; const tx = next.x - prev.x, ty = next.y - prev.y, ln = Math.hypot(tx, ty) || 1; let nx = -ty/ln, ny = tx/ln; if (ny < 0) { nx = -nx; ny = -ny; } const maxR = (0.004+Math.random()*0.0062)*(style==='cleave'?1.25:style==='scalpel'?0.65:1)*Math.sqrt(depth), bx = p.x + nx*baseW*widths[idx]*0.28, by = p.y + ny*baseW*widths[idx]*0.28; if (!hasClearance(bleedNodes, bx, by, Math.max(0.038, maxR*4.2))) continue; bleedNodes.push({ t, x:bx, y:by, r:0, maxR, growDelay:0.12+Math.random()*0.45, growRate:0.62, willDrip:Math.random()<flowCfg.dripChance, slideInside:false, dripped:false }); }
       }
       for (let c = 0; c < crossings.length; c++) { const cr = crossings[c]; if (!hasClearance(bleedNodes, cr.x, cr.y, 0.03)) continue; bleedNodes.push({ t:cr.t, x:cr.x, y:cr.y+cr.r*0.12, r:0, maxR:clamp(cr.r*0.44,0.0062,0.013), growDelay:0.1, growRate:0.78, willDrip:Math.random()<Math.min(0.9,flowCfg.dripChance+0.22), slideInside:false, dripped:false }); }
     }
@@ -999,21 +861,18 @@
       ctx.beginPath(); ctx.arc(m.x*w, m.y*h, m.r*dpr, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
+
     if (closing) {
+      // Single cached blit fade — 100% locked 60/120fps smooth clear & reset!
       const t = clamp(closeElapsed / CLOSE_DURATION, 0, 1);
-      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - easeInOutCubic(t*1.15));
-      if (slashHistory.length > MAX_CLOSING_CUTS) { ctx.drawImage(rimCanvas,0,0); ctx.drawImage(cleftCanvas,0,0); ctx.drawImage(coreCanvas,0,0); }
-      ctx.drawImage(dripCanvas, 0, 0); ctx.restore();
-      const revList = []; for (let i = 0; i < closingCuts.length; i++) { const c = closingCuts[i], stagger = (i/Math.max(1,closingCuts.length))*0.22, revP = 1 - easeInOutCubic(clamp((t - stagger)/0.78, 0, 1)); if (revP <= 0.015) continue; revList.push({ s:c, g:sliceGeom(c, revP, Math.min(1, revP*1.15), w, h), revP }); }
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawRimPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP);
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCleftPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawCorePlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
-      for (let i = 0; i < revList.length; i++) if (revList[i].g) drawFluidPlane(ctx, revList[i].s, revList[i].g, 0.45*revList[i].revP, w, h);
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - easeInOutCubic(t));
+      ctx.drawImage(closingSnapCanvas, 0, 0); ctx.restore();
     } else {
       const geoms = []; for (let i = 0; i < activeSlashes.length; i++) { const s = activeSlashes[i], g = sliceGeom(s, s.progress, s.openProgress, w, h); if (g) geoms.push({ s, g }); }
-      rebuildSettledComposite();
+      rebuildCutComposite();
       for (let i = 0; i < geoms.length; i++) drawRimPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness);
-      ctx.drawImage(settledCompCanvas, 0, 0);
+      ctx.drawImage(cutCompCanvas, 0, 0);
+      ctx.drawImage(dripCanvas, 0, 0);
       for (let i = 0; i < geoms.length; i++) drawCleftPlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
       for (let i = 0; i < geoms.length; i++) drawCorePlane(ctx, geoms[i].s, geoms[i].g, geoms[i].s.wetness, w, h);
       if (bottomPool.length > 0) { const minDim = Math.min(w, h); ctx.save(); for (let i = 0; i < bottomPool.length; i++) { const p = bottomPool[i], tObj = TONES[p.tone] || TONES.arterial; ctx.fillStyle = rgb(tObj.mid, 0.88); ctx.beginPath(); ctx.ellipse(p.x*w, h - p.r*minDim*0.16, p.r*minDim*2.2, p.r*minDim*0.82, 0, 0, Math.PI*2); ctx.fill(); } ctx.restore(); }
@@ -1027,6 +886,7 @@
     }
     ctx.restore();
   }
+
   function updateStatsDOM() {
     if (slashCount !== lastShownCount) { lastShownCount = slashCount; slashCountEl.textContent = slashCount.toLocaleString(); }
     const rDark = Math.round(displayDarkness); if (rDark !== lastShownDark) { lastShownDark = rDark; darknessValueEl.innerHTML = rDark + '<small>%</small>'; }
@@ -1056,10 +916,7 @@
     if (closing) {
       if (!paused) {
         canvasWork = true; closeElapsed += dt; inkEnergy = closeStartEnergy * (1 - easeInOutCubic(clamp(closeElapsed / CLOSE_DURATION, 0, 1)));
-        if (closeElapsed >= CLOSE_DURATION) {
-          closing = false; closeElapsed = 0; closingCuts = []; slashHistory = []; activeSlashes = []; activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
-          slashCount = 0; inkEnergy = 0; reachedComplete = false; liveCut = null; completeBadge.classList.remove('is-visible'); undoBtn.disabled = true; clearPlanes(); saveSessionNow();
-        }
+        if (closeElapsed >= CLOSE_DURATION) { closing = false; closeElapsed = 0; closingSnapCtx.clearRect(0, 0, closingSnapCanvas.width, closingSnapCanvas.height); inkEnergy = 0; displayDarkness = 0; reachedComplete = false; completeBadge.classList.remove('is-visible'); saveSessionNow(); }
       }
     } else {
       if (pendingQueue.length > 0) canvasWork = true;
@@ -1073,12 +930,7 @@
           else { s.openProgress = Math.min(1, s.openProgress + dt * 4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 0.55); }
           let anyPending = false;
           if (!paused && s.progress >= 0.7) {
-            for (let b = 0; b < s.bleedNodes.length; b++) {
-              const bn = s.bleedNodes[b];
-              if (bn.growDelay > 0) { bn.growDelay -= dt; anyPending = true; continue; }
-              if (bn.r < bn.maxR) { bn.r = Math.min(bn.maxR, bn.r + bn.maxR * bn.growRate * dt); anyPending = true; }
-              else if (bn.willDrip && !bn.dripped) { bn.dripped = true; spawnDripFromNode(s, bn); }
-            }
+            for (let b = 0; b < s.bleedNodes.length; b++) { const bn = s.bleedNodes[b]; if (bn.growDelay > 0) { bn.growDelay -= dt; anyPending = true; continue; } if (bn.r < bn.maxR) { bn.r = Math.min(bn.maxR, bn.r + bn.maxR * bn.growRate * dt); anyPending = true; } else if (bn.willDrip && !bn.dripped) { bn.dripped = true; spawnDripFromNode(s, bn); } }
           }
           if (s.progress >= 1 && s.openProgress >= 1 && s.wetness <= 0.29 && !anyPending) { bakeCut(s); activeSlashes.splice(i, 1); }
         }
@@ -1091,11 +943,8 @@
             d.phase += subDt * 3.8; const slip = 0.36 + 0.64 * Math.pow(Math.sin(d.phase) * 0.5 + 0.5, 1.6);
             if (d.guideCut) {
               const gCut = d.guideCut, ni = d.guideIdx + gCut.slope.slopeDir;
-              if (ni >= 0 && ni < gCut.points.length) {
-                const tp = gCut.points[ni], dx = tp.x - d.x, dy = tp.y - d.y, dist = Math.hypot(dx, dy), mv = d.vy * 1.15 * subDt;
-                if (dist <= mv) { d.x = tp.x; d.y = tp.y; d.guideIdx = ni; } else { d.x += (dx / dist) * mv; d.y += (dy / dist) * mv; }
-                d.traveled += mv * 0.45;
-              } else d.guideCut = null;
+              if (ni >= 0 && ni < gCut.points.length) { const tp = gCut.points[ni], dx = tp.x - d.x, dy = tp.y - d.y, dist = Math.hypot(dx, dy), mv = d.vy * 1.15 * subDt; if (dist <= mv) { d.x = tp.x; d.y = tp.y; d.guideIdx = ni; } else { d.x += (dx / dist) * mv; d.y += (dy / dist) * mv; } d.traveled += mv * 0.45; }
+              else d.guideCut = null;
             } else {
               const stepY = d.vy * slip * subDt; d.vx += (Math.random() - 0.5) * 0.004 * subDt * 8; d.vx *= 0.92;
               d.x = clamp(d.x + d.vx * subDt * 3.5, 0.02, 0.98); d.y += stepY; d.traveled += stepY;
@@ -1117,7 +966,7 @@
       }
     }
     const targetDark = getTargetDarkness();
-    if (Math.abs(displayDarkness - targetDark) > 0.06) { displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (closing ? 8 : 3.2))); canvasWork = true; }
+    if (Math.abs(displayDarkness - targetDark) > 0.06) { displayDarkness = lerp(displayDarkness, targetDark, Math.min(1, dt * (closing ? 9 : 3.2))); canvasWork = true; }
     else displayDarkness = targetDark;
     if (shakeMag > 0.05 || pointer.active) canvasWork = true;
     if (needsDraw || canvasWork) { needsDraw = false; applyTheme(displayDarkness / 100); updateStatsDOM(); renderComposite(dt); }
@@ -1133,32 +982,33 @@
     slashCount = Math.max(0, slashCount - 1); inkEnergy = Math.max(0, inkEnergy - rem.inkWeight);
     if (slashHistory.length === 0) { bottomPool = []; slashCount = 0; inkEnergy = 0; }
     reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100; completeBadge.classList.toggle('is-visible', reachedComplete); undoBtn.disabled = slashHistory.length === 0;
-    rebuildAllPlanes(); markSettledDirty(); scheduleSessionSave(); audio.click(); haptic(8);
+    rebuildAllPlanes(); scheduleSessionSave(); audio.click(); haptic(8);
   }
   function clearSlashes() {
     if (closing) return; cancelPointer();
     if (slashCount === 0 && activeSlashes.length === 0 && activeDrips.length === 0) { audio.click(); showToast('Surface is clean'); return; }
-    pendingQueue = []; activeDrips = []; recentDripLanes = []; bottomPool = [];
-    closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy; closingCuts = slashHistory.slice(-MAX_CLOSING_CUTS); activeSlashes = [];
-    liveCut = null; audio.sealClose(); haptic([12,24,10]); markDirty();
+    snapshotClosingLayers();
+    pendingQueue = []; activeSlashes = []; activeDrips = []; recentDripLanes = []; bottomPool = []; slashHistory = []; liveCut = null;
+    slashCount = 0; undoBtn.disabled = true; clearPlanes();
+    closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy;
+    audio.sealClose(); haptic([10, 20, 8]); markDirty();
   }
   function resetExperience() {
-    cancelPointer(); settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 }; saveSettings();
-    paused = false; closing = false; closeElapsed = 0; closingCuts = []; hasInteracted = false;
-    slashHistory = []; activeSlashes = []; activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
-    slashCount = 0; inkEnergy = 0; displayDarkness = 0; reachedComplete = false;
-    lastThemeKey = ''; lastShownCount = -1; lastShownDark = -1; undoBtn.disabled = true; dbDel('session', 'latest');
-    buildGrainTile(); rebuildPaperCache(); clearPlanes(); completeBadge.classList.remove('is-visible'); canvasHint.classList.remove('is-hidden');
-    applyTheme(0); syncUI(); updateStatsDOM(); scheduleResize(); audio.setVolume(settings.volume); audio.bell(false); haptic([14,28,14]); showToast('Experience reset');
+    cancelPointer();
+    const hadInk = slashCount > 0 || activeSlashes.length > 0 || activeDrips.length > 0;
+    if (hadInk) snapshotClosingLayers();
+    settings = { ...DEFAULT_SETTINGS, lifetimeSlashes: 0 }; saveSettings();
+    paused = false; hasInteracted = false; slashHistory = []; activeSlashes = []; activeDrips = []; recentDripLanes = []; bottomPool = []; pendingQueue = [];
+    slashCount = 0; reachedComplete = false; lastThemeKey = ''; lastShownCount = -1; lastShownDark = -1; undoBtn.disabled = true; dbDel('session', 'latest');
+    buildGrainTile(); rebuildPaperCache(); clearPlanes();
+    completeBadge.classList.remove('is-visible'); canvasHint.classList.remove('is-hidden');
+    if (hadInk) { closing = true; closeElapsed = 0; closeStartEnergy = inkEnergy; }
+    else { closing = false; inkEnergy = 0; displayDarkness = 0; applyTheme(0); }
+    syncUI(); updateStatsDOM(); audio.setVolume(settings.volume); audio.bell(false); haptic([12, 24, 12]); showToast('Experience reset'); markDirty();
   }
   function saveSnapshot() {
-    try {
-      canvas.toBlob((blob) => {
-        if (!blob) { showToast('Could not save snapshot'); CS_LOG.error('snapshot', 'toBlob null'); return; }
-        const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = 'crimson-slash-' + Date.now() + '.png';
-        document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => safeRevoke(url), 4000); audio.click(); showToast('Snapshot saved');
-      }, 'image/png');
-    } catch (e) { CS_LOG.error('snapshot', e); showToast('Could not save snapshot'); }
+    try { canvas.toBlob((blob) => { if (!blob) { showToast('Could not save snapshot'); CS_LOG.error('snapshot', 'toBlob null'); return; } const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = 'crimson-slash-' + Date.now() + '.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => safeRevoke(url), 4000); audio.click(); showToast('Snapshot saved'); }, 'image/png'); }
+    catch (e) { CS_LOG.error('snapshot', e); showToast('Could not save snapshot'); }
   }
   function setPaused(next) { paused = next; markDirty(); pauseBtn.classList.toggle('is-paused', paused); pauseBtn.setAttribute('aria-pressed', String(paused)); pausedPill.classList.toggle('is-visible', paused); audio.click(); haptic(10); }
   function syncCustomSelect(sel, valStr) {
@@ -1176,9 +1026,8 @@
     flowReadout.textContent = FLOW_CONFIG[settings.bloodFlow].label; depthSlider.value = String(settings.depthScale); depthReadout.textContent = settings.depthScale.toFixed(2) + '×';
     volSlider.value = String(settings.volume); volReadout.textContent = Math.round(settings.volume*100) + '%';
     flowPresets.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.flow === settings.bloodFlow));
-    syncCustomSelect(skinColorSelect, settings.skinColor); syncCustomSelect(surfaceSelect, settings.surface);
-    syncCustomSelect(styleSelect, settings.brushStyle); syncCustomSelect(toneSelect, settings.tone);
-    syncCustomSelect(paceSelect, String(settings.darknessPace)); syncCustomSelect(audioProfileSelect, settings.audioProfile);
+    syncCustomSelect(skinColorSelect, settings.skinColor); syncCustomSelect(surfaceSelect, settings.surface); syncCustomSelect(styleSelect, settings.brushStyle);
+    syncCustomSelect(toneSelect, settings.tone); syncCustomSelect(paceSelect, String(settings.darknessPace)); syncCustomSelect(audioProfileSelect, settings.audioProfile);
     statsRowEl.classList.toggle('is-hidden', !settings.showStats); smartFixToggle.setAttribute('aria-checked', String(settings.smartFix));
     showStatsToggle.setAttribute('aria-checked', String(settings.showStats)); soundToggleBtn.setAttribute('aria-pressed', String(settings.soundEnabled));
     soundSheetToggle.setAttribute('aria-checked', String(settings.soundEnabled)); hapticToggle.setAttribute('aria-checked', String(settings.hapticsEnabled));
@@ -1235,11 +1084,7 @@
       musicSeekSlider.value = '0'; musicTimeCur.textContent = '0:00'; musicTimeDur.textContent = '0:00'; applyCoverUrl(null);
       if (buf) dbPut('media', 'track', { kind: 'local', data: buf, mime: file.type || 'audio/mpeg', name: displayName, savedAt: Date.now() }); else { dbDel('media', 'track'); showToast('File >40MB — session only'); }
       dbDel('media', 'cover'); syncDiskVisibility(); playAudioSafe(tok);
-      try {
-        const art = extractId3CoverData(buf ? buf.slice(0, 2621440) : await file.slice(0, 2621440).arrayBuffer());
-        if (tok !== musicLoadToken) return;
-        if (art) { applyCoverUrl(URL.createObjectURL(new Blob([art.data], { type: art.mime }))); dbPut('media', 'cover', { data: art.data, mime: art.mime, savedAt: Date.now() }); }
-      } catch (err) { CS_LOG.warn('id3-async', err); }
+      try { const art = extractId3CoverData(buf ? buf.slice(0, 2621440) : await file.slice(0, 2621440).arrayBuffer()); if (tok !== musicLoadToken) return; if (art) { applyCoverUrl(URL.createObjectURL(new Blob([art.data], { type: art.mime }))); dbPut('media', 'cover', { data: art.data, mime: art.mime, savedAt: Date.now() }); } } catch (err) { CS_LOG.warn('id3-async', err); }
       if (buf) showToast('Track saved offline');
     });
     coverFileInput.addEventListener('change', async (e) => {
@@ -1319,14 +1164,14 @@
     closeSheetBtn.addEventListener('click', () => { audio.click(); closeSheet(); }); sheetBackdrop.addEventListener('click', closeSheet);
     tabStudio.addEventListener('click', () => { audio.click(); switchTab('studio'); }); tabMusic.addEventListener('click', () => { audio.click(); switchTab('music'); });
     clearBtn.addEventListener('click', () => { audio.unlock(); clearSlashes(); });
-    quickBladeBtn.addEventListener('click', () => { audio.unlock(); settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle)+1)%BLADE_CYCLE.length]; saveSettings(); syncUI(); if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.syncBlade) window.__OR_HOSPITAL__.syncBlade(settings.brushStyle); audio.click(); haptic(8); showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]); });
+    quickBladeBtn.addEventListener('click', () => { audio.unlock(); settings.brushStyle = BLADE_CYCLE[(BLADE_CYCLE.indexOf(settings.brushStyle)+1)%BLADE_CYCLE.length]; saveSettings(); syncUI(); if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.syncBlade) window.__OR_HOSPITAL__.syncBlade(settings.brushStyle); audio.pickup(settings.brushStyle); haptic(8); showToast('Blade: ' + BLADE_NAMES[settings.brushStyle]); });
     quickMusicBtn.addEventListener('click', () => { audio.unlock(); openSheet('music'); });
     resetBtn.addEventListener('click', () => { audio.unlock(); if (!resetBtn.classList.contains('is-confirming')) { resetBtn.classList.add('is-confirming'); resetBtn.textContent = 'Confirm?'; audio.click(); clearTimeout(resetConfirmTimer); resetConfirmTimer = setTimeout(() => { resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; }, 3000); return; } clearTimeout(resetConfirmTimer); resetBtn.classList.remove('is-confirming'); resetBtn.textContent = 'Reset'; resetExperience(); });
     sheetResetBtn.addEventListener('click', () => { audio.unlock(); if (!sheetResetBtn.classList.contains('is-confirming')) { sheetResetBtn.classList.add('is-confirming'); sheetResetBtn.textContent = 'Confirm?'; audio.click(); clearTimeout(sheetResetConfirmTimer); sheetResetConfirmTimer = setTimeout(() => { sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All'; }, 3000); return; } clearTimeout(sheetResetConfirmTimer); sheetResetBtn.classList.remove('is-confirming'); sheetResetBtn.textContent = 'Reset All'; closeSheet(); resetExperience(); });
     saveImgBtn.addEventListener('click', () => { audio.unlock(); saveSnapshot(); });
     wireSelect(skinColorSelect, (v) => { settings.skinColor = v; lastThemeKey = ''; saveSettings(); rebuildPaperCache(); rebuildAllPlanes(); syncUI(); applyTheme(displayDarkness/100); showToast('Surface: ' + SKIN_COLORS[v].name); });
     wireSelect(surfaceSelect, (v) => { settings.surface = v; saveSettings(); buildGrainTile(); rebuildPaperCache(); syncUI(); });
-    wireSelect(styleSelect, (v) => { settings.brushStyle = v; saveSettings(); syncUI(); if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.syncBlade) window.__OR_HOSPITAL__.syncBlade(v); showToast('Blade: ' + BLADE_NAMES[v]); });
+    wireSelect(styleSelect, (v) => { settings.brushStyle = v; saveSettings(); syncUI(); if (window.__OR_HOSPITAL__ && window.__OR_HOSPITAL__.syncBlade) window.__OR_HOSPITAL__.syncBlade(v); audio.pickup(v); showToast('Blade: ' + BLADE_NAMES[v]); });
     wireSelect(toneSelect, (v) => { settings.tone = v; lastThemeKey = ''; saveSettings(); syncUI(); applyTheme(displayDarkness/100); showToast('Color: ' + TONE_NAMES[v]); });
     wireSelect(paceSelect, (v) => { settings.darknessPace = Number(v); saveSettings(); reachedComplete = settings.darknessPace > 0 && getTargetDarkness() >= 100; completeBadge.classList.toggle('is-visible', reachedComplete); });
     wireSelect(audioProfileSelect, (v) => { settings.audioProfile = v; saveSettings(); audio.unlock(); audio.slash(0.75, settings.brushStyle, false); });
@@ -1350,34 +1195,52 @@
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=7.3').then((reg) => {
+      navigator.serviceWorker.register('./sw.js?v=7.4').then((reg) => {
         reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showToast('App updated — reopen to refresh'); }); });
         reg.update().catch((e) => CS_LOG.warn('sw-update', e));
       }).catch((e) => CS_LOG.warn('sw-register', e));
     });
   }
 
+  // Smart full-streak gauze wipe: touching ANY part of a blood drip wipes the WHOLE streak cleanly
+  // while leaving the cut wounds (cutCompCanvas) 100% untouched!
   function wipeBloodAt(clientX, clientY, prevX, prevY) {
     const rect = canvas.getBoundingClientRect(); if (rect.width < 10 || rect.height < 10) return;
     const x = (clientX - rect.left) / rect.width, y = (clientY - rect.top) / rect.height; if (x < -0.05 || x > 1.05 || y < -0.05 || y > 1.05) return;
     const px = prevX !== null ? (prevX - rect.left) / rect.width : x, py = prevY !== null ? (prevY - rect.top) / rect.height : y;
-    if (Math.hypot(x - px, y - py) < 0.002 && prevX !== null) return;
-    const rNorm = 0.056, w = dripCanvas.width, h = dripCanvas.height, minDim = Math.min(w, h); if (w === 0 || h === 0) return;
+    const moveDist = Math.hypot(x - px, y - py); if (moveDist < 0.002 && prevX !== null) return;
+    const rNorm = 0.082, w = dripCanvas.width, h = dripCanvas.height, minDim = Math.min(w, h); if (w === 0 || h === 0) return;
     dripCtx.save(); dripCtx.globalCompositeOperation = 'destination-out'; dripCtx.lineCap = 'round'; dripCtx.lineJoin = 'round';
     dripCtx.strokeStyle = 'rgba(0,0,0,1)'; dripCtx.lineWidth = rNorm * 2 * minDim; dripCtx.beginPath(); dripCtx.moveTo(px * w, py * h); dripCtx.lineTo(x * w, y * h); dripCtx.stroke(); dripCtx.restore();
-    for (let i = activeDrips.length - 1; i >= 0; i--) { const d = activeDrips[i]; if (Math.hypot(d.x - x, d.y - y) < rNorm * 1.15) activeDrips.splice(i, 1); else d.trail = d.trail.filter((pt) => Math.hypot(pt.x - x, pt.y - y) >= rNorm * 0.92); }
+
+    const hitsTrail = (trail, endPt) => {
+      if (endPt && distToSeg(endPt.x, endPt.y, px, py, x, y) < rNorm) return true;
+      for (let i = 0; i < trail.length; i++) if (distToSeg(trail[i].x, trail[i].y, px, py, x, y) < rNorm) return true;
+      return false;
+    };
+
+    for (let i = activeDrips.length - 1; i >= 0; i--) {
+      const d = activeDrips[i];
+      if (hitsTrail(d.trail, { x: d.x, y: d.y })) { eraseDripStreak(d.trail.concat([{ x: d.x, y: d.y }]), d.r); activeDrips.splice(i, 1); }
+    }
     const cleanList = (list) => {
       for (let i = 0; i < list.length; i++) {
         const s = list[i], pad = rNorm + 0.04;
-        if (!(s.bbox && (x < s.bbox.minX - pad || x > s.bbox.maxX + pad || y < s.bbox.minY - pad || y > s.bbox.maxY + pad))) {
-          if (s.sprayDrops) s.sprayDrops = s.sprayDrops.filter((dr) => Math.hypot(dr.x - x, dr.y - y) >= rNorm * 0.95);
-          if (s.bleedNodes) s.bleedNodes.forEach((bn) => { if (Math.hypot(bn.x - x, bn.y - y) < rNorm * 0.95) { bn.r = 0; bn.maxR = 0; bn.willDrip = false; } });
+        if (!(s.bbox && (Math.max(x, px) < s.bbox.minX - pad || Math.min(x, px) > s.bbox.maxX + pad || Math.max(y, py) < s.bbox.minY - pad || Math.min(y, py) > s.bbox.maxY + pad))) {
+          if (s.sprayDrops) s.sprayDrops = s.sprayDrops.filter((dr) => distToSeg(dr.x, dr.y, px, py, x, y) >= rNorm);
+          if (s.bleedNodes) s.bleedNodes.forEach((bn) => { if (bn.r > 0 && distToSeg(bn.x, bn.y, px, py, x, y) < rNorm * 1.05) { bn.r = 0; bn.maxR = 0; bn.willDrip = false; } });
         }
-        if (s.completedDrips && s.completedDrips.length) s.completedDrips = s.completedDrips.map((cd) => ({ trail: cd.trail.filter((pt) => Math.hypot(pt.x - x, pt.y - y) >= rNorm * 0.92), endR: cd.endR })).filter((cd) => cd.trail.length >= 2);
+        if (s.completedDrips && s.completedDrips.length) {
+          for (let k = s.completedDrips.length - 1; k >= 0; k--) {
+            const cd = s.completedDrips[k];
+            if (hitsTrail(cd.trail, null)) { eraseDripStreak(cd.trail, cd.endR); s.completedDrips.splice(k, 1); }
+          }
+        }
       }
     };
-    cleanList(activeSlashes); cleanList(slashHistory); bottomPool = bottomPool.filter((bp) => Math.hypot(bp.x - x, 0.985 - y) >= rNorm * 1.3);
-    markSettledDirty(); scheduleSessionSave(); audio.dragTick(0.2);
+    cleanList(activeSlashes); cleanList(slashHistory);
+    bottomPool = bottomPool.filter((bp) => distToSeg(bp.x, 0.985, px, py, x, y) >= rNorm * 1.45);
+    markDirty(); scheduleSessionSave(); audio.unlock(); audio.gauzeWipe(moveDist * 18);
   }
 
   window.__CS_BRIDGE__ = {
@@ -1388,13 +1251,7 @@
     cancelPointer,
     resize() { scheduleResize(); markDirty(); },
     notify(msg) { showToast(msg); },
-    playPickup() {
-      audio.unlock(); haptic(9); if (!settings.soundEnabled || !audio.ctx || audio.ctx.state !== 'running') return;
-      try {
-        const now = audio.ctx.currentTime;
-        [1680, 2740].forEach((hz, idx) => { const o = audio.ctx.createOscillator(), g = audio.ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, now); o.frequency.exponentialRampToValueAtTime(hz * 0.88, now + 0.08); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(idx === 0 ? 0.08 : 0.04, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09); o.connect(g); g.connect(audio.master); o.start(now); o.stop(now + 0.1); });
-      } catch (e) { CS_LOG.warn('sfx-pickup', e); }
-    }
+    playPickup(toolId) { audio.unlock(); haptic(9); audio.pickup(toolId || settings.brushStyle); }
   };
 
   function boot() {

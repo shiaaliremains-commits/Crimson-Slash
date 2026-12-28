@@ -1,53 +1,54 @@
 .or-backdrop,.or-lamp-wrap,.or-dark-veil,.or-tray,.or-hand{display:none}
-body.mode-hospital{background:#141414;color:#E0E2E0}
-body.mode-hospital .or-backdrop{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;background-color:#1A1A1A;background-image:radial-gradient(ellipse 90% 60% at 38% 22%,rgba(200,206,202,.14) 0%,rgba(12,12,12,.72) 100%),conic-gradient(#2E2E2E 90deg,#161616 90deg 180deg,#2E2E2E 180deg 270deg,#161616 270deg);background-size:100% 100%,56px 56px}
-body.mode-hospital .or-backdrop::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 15% 78%,rgba(68,28,24,.28) 0%,transparent 26%),radial-gradient(circle at 76% 32%,rgba(56,22,18,.24) 0%,transparent 24%),repeating-linear-gradient(90deg,transparent 0px,transparent 18px,rgba(0,0,0,.16) 18px,rgba(0,0,0,.16) 19px);opacity:.65}
-body.mode-hospital .or-backdrop::after{content:"";position:absolute;left:0;right:0;top:0;height:max(2.2rem,calc(env(safe-area-inset-top) + 1.4rem));background:linear-gradient(180deg,#555958 0%,#7C817F 28%,#2E3130 68%,#161717 100%);background-size:100% .68rem;background-repeat:no-repeat;background-position:0 .25rem;opacity:.55;box-shadow:0 4px 12px rgba(0,0,0,.55)}
-body.mode-hospital .or-lamp-wrap{display:flex;flex-direction:column;align-items:center;position:fixed;top:0;left:38%;transform:translateX(-50%);z-index:2;pointer-events:none}
-.or-lamp-cord{width:3px;height:max(8px,env(safe-area-inset-top));background:linear-gradient(90deg,#0D0E0E,#464A48,#0D0E0E)}
-.or-lamp-fixture{width:min(12rem,48vw);height:.62rem;border-radius:0 0 .55rem .55rem;background:linear-gradient(180deg,#2D302F 0%,#686E6C 48%,#202221 100%);box-shadow:0 2px 6px rgba(0,0,0,.7);position:relative}
-.or-lamp-bulb{position:absolute;left:.45rem;right:.45rem;bottom:-.16rem;height:.22rem;border-radius:999px;background:#EDF3EE;box-shadow:0 0 16px rgba(220,232,224,.78),0 0 40px rgba(190,206,198,.36);transition:opacity .06s linear}
-.or-lamp-cone{width:min(24rem,90vw);height:52vh;background:linear-gradient(180deg,rgba(224,232,226,.1) 0%,transparent 100%);clip-path:polygon(26% 0%,74% 0%,100% 100%,0% 100%);transition:opacity .06s linear}
-body.mode-hospital .or-dark-veil{display:block;position:fixed;inset:0;z-index:24;background:#050505;opacity:0;pointer-events:none;transition:opacity .07s linear}
-body.mode-hospital.lamp-dim .or-lamp-bulb,body.mode-hospital.lamp-dim .or-lamp-cone{opacity:.32}
-body.mode-hospital.lamp-dim .or-dark-veil{opacity:.34}
-body.mode-hospital.lamp-off .or-lamp-bulb,body.mode-hospital.lamp-off .or-lamp-cone{opacity:.04}
-body.mode-hospital.lamp-off .or-dark-veil{opacity:.68}
-body.mode-hospital .app-shell{max-width:100%;padding:max(.5rem,env(safe-area-inset-top)) max(.44rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) max(.48rem,env(safe-area-inset-left));gap:.48rem;z-index:5}
-body.mode-hospital .top-bar{position:relative;z-index:28}
+body.mode-hospital{background:#121314;color:#E2E5E4}
+body.mode-hospital .or-backdrop{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;background-color:#17191A;background-image:radial-gradient(ellipse 95% 60% at 38% 18%,rgba(190,204,200,.13) 0%,rgba(8,10,11,.82) 100%),linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:100% 100%,44px 44px,44px 44px}
+body.mode-hospital .or-backdrop::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 14% 78%,rgba(74,24,22,.22) 0%,transparent 28%),radial-gradient(circle at 80% 34%,rgba(50,20,18,.18) 0%,transparent 26%)}
+body.mode-hospital .app-shell{max-width:100%;padding:max(.5rem,env(safe-area-inset-top)) max(.44rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) max(.48rem,env(safe-area-inset-left));gap:.46rem;z-index:5}
+body.mode-hospital .top-bar{position:relative;z-index:30;background:linear-gradient(180deg,rgba(20,23,24,.94),rgba(13,15,16,.88));border:1px solid rgba(138,148,146,.22);border-radius:.62rem;padding:.34rem .46rem;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+body.mode-hospital .or-lamp-wrap{display:flex;flex-direction:column;align-items:center;position:fixed;top:max(3.55rem,calc(env(safe-area-inset-top) + 2.95rem));left:calc((100% - clamp(5.8rem,23vw,7.1rem)) / 2);transform:translateX(-50%);z-index:20;pointer-events:none;will-change:opacity}
+.or-lamp-arm{width:4px;height:10px;background:linear-gradient(90deg,#1A1E1F,#6A7270,#1A1E1F);border-radius:1px}
+.or-lamp-hood{position:relative;width:min(8.6rem,36vw);height:1.25rem;border-radius:1.4rem 1.4rem .45rem .45rem;background:linear-gradient(180deg,#4A5250 0%,#86908D 34%,#3A403F 82%,#1C2020 100%);border:1px solid #141717;box-shadow:0 3px 10px rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;padding-bottom:.16rem}
+.or-lamp-ring{display:flex;align-items:center;justify-content:space-evenly;width:82%;height:.36rem;border-radius:999px;background:rgba(14,18,18,.82);padding:0 .18rem}
+.or-led{width:.28rem;height:.2rem;border-radius:999px;background:#F2FAF7;box-shadow:0 0 8px 2px rgba(215,240,234,.9)}
+.or-lamp-glow{width:min(18rem,68vw);height:36vh;margin-top:-.08rem;border-radius:0 0 50% 50%;background:radial-gradient(ellipse 64% 92% at 50% 0%,rgba(220,238,234,.18) 0%,rgba(195,216,212,.06) 46%,rgba(0,0,0,0) 78%);pointer-events:none}
+body.mode-hospital .or-dark-veil{display:block;position:fixed;inset:0;z-index:24;background:#050607;opacity:0;pointer-events:none;transition:opacity .12s ease;will-change:opacity}
+body.mode-hospital.lamp-dim .or-led{opacity:.38}
+body.mode-hospital.lamp-dim .or-lamp-glow{opacity:.28}
+body.mode-hospital.lamp-dim .or-dark-veil{opacity:.24}
+body.mode-hospital.lamp-off .or-led{opacity:.08}
+body.mode-hospital.lamp-off .or-lamp-glow{opacity:.05}
+body.mode-hospital.lamp-off .or-dark-veil{opacity:.48}
 body.mode-hospital .stage{display:grid;grid-template-columns:minmax(0,1fr) clamp(5.8rem,23vw,7.1rem);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"slab tray" "stats stats" "actions actions";gap:.46rem;align-items:stretch}
-body.mode-hospital .canvas-frame{grid-area:slab;min-height:clamp(20rem,65dvh,50rem);border-radius:.6rem;border:6px solid #6E7270;outline:1.5px solid #232524;box-shadow:inset 0 0 0 2px #363938,inset 0 0 18px rgba(0,0,0,.35),0 14px 32px rgba(0,0,0,.62)}
-body.mode-hospital .stats-row{grid-area:stats;border-radius:.45rem;border:3px solid #646866;outline:1px solid #1C1E1D;background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0px,rgba(0,0,0,.08) 1px,transparent 1px,transparent 3px),linear-gradient(180deg,#8A8E89 0%,#6D726D 100%);color:#1F241F;box-shadow:inset 0 2px 6px rgba(0,0,0,.32),0 4px 12px rgba(0,0,0,.48)}
-body.mode-hospital .stat-label{color:rgba(24,30,24,.8);font-weight:700}
+body.mode-hospital .canvas-frame{grid-area:slab;min-height:clamp(20rem,65dvh,50rem);border-radius:.6rem;border:5px solid #676D6B;outline:1.5px solid #1C1F1E;box-shadow:inset 0 0 0 2px #313534,0 10px 26px rgba(0,0,0,.55)}
+body.mode-hospital .stats-row{grid-area:stats;border-radius:.45rem;border:2.5px solid #646866;outline:1px solid #1C1E1D;background:linear-gradient(180deg,#8A8E89 0%,#6B706B 100%);color:#1C211C;box-shadow:inset 0 2px 5px rgba(0,0,0,.28),0 4px 10px rgba(0,0,0,.44)}
+body.mode-hospital .stat-label{color:rgba(24,30,24,.82);font-weight:700}
 body.mode-hospital .stat-divider{background:rgba(24,30,24,.25)}
 body.mode-hospital .action-bar{grid-area:actions;position:relative;z-index:26}
-body.mode-hospital .btn-clear{border-radius:.5rem;background:linear-gradient(180deg,#5A5F5D,#323635);color:#EAECE9;border:1px solid #8A908D;box-shadow:0 6px 16px rgba(0,0,0,.5)}
-body.mode-hospital .icon-btn{background:rgba(44,47,46,.92);color:#E2E5E2;border-color:rgba(154,160,156,.36)}
-body.mode-hospital .icon-btn--pause{background:#C8CDCA;color:#161817}
-body.mode-hospital .brand-sub{color:rgba(210,214,210,.72)}
-body.mode-hospital .micro-actions,body.mode-hospital .btn-micro{color:rgba(210,214,210,.74)}
+body.mode-hospital .btn-clear{border-radius:.5rem;background:linear-gradient(180deg,#5A5F5D,#323635);color:#EAECE9;border:1px solid #8A908D;box-shadow:0 5px 14px rgba(0,0,0,.48)}
+body.mode-hospital .icon-btn{background:rgba(44,49,49,.94);color:#E6E9E8;border-color:rgba(154,162,160,.36)}
+body.mode-hospital .icon-btn--pause{background:#CDD2D0;color:#151817}
+body.mode-hospital .brand-sub{color:rgba(210,216,214,.74)}
+body.mode-hospital .micro-actions,body.mode-hospital .btn-micro{color:rgba(210,216,214,.76)}
 body.mode-hospital .music-disk{right:calc(clamp(5.8rem,23vw,7.1rem) + 1rem);bottom:max(7.2rem,calc(env(safe-area-inset-bottom) + 6.4rem))}
-body.mode-hospital .or-tray{grid-area:tray;display:flex;flex-direction:column;gap:.32rem;padding:.36rem .28rem;border-radius:.38rem;border:2px solid #8D918E;outline:1px solid #1C1E1D;background:linear-gradient(180deg,#919592 0%,#6D716F 42%,#525654 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -3px 8px rgba(0,0,0,.36),0 10px 26px rgba(0,0,0,.6);position:relative;z-index:26}
-.or-tray-head{font-size:.56rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;text-align:center;color:#1A1F1D;padding-bottom:.16rem;border-bottom:1px solid rgba(22,26,24,.28)}
+body.mode-hospital .or-tray{grid-area:tray;display:flex;flex-direction:column;gap:.32rem;padding:.36rem .28rem;border-radius:.38rem;border:2px solid #8A8F8C;outline:1px solid #1C1E1D;background:linear-gradient(180deg,#8D928F 0%,#686D6B 44%,#4D5150 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 20px rgba(0,0,0,.55);position:relative;z-index:26}
+.or-tray-head{font-size:.56rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;text-align:center;color:#181D1B;padding-bottom:.16rem;border-bottom:1px solid rgba(22,26,24,.28)}
 .or-tool-grid{flex:1 1 auto;display:grid;grid-template-columns:1fr 1fr;gap:.26rem;align-content:stretch}
-.or-tool-slot{position:relative;min-height:4rem;border-radius:.24rem;border:1.5px solid #4A4444;background:linear-gradient(180deg,#5F5858 0%,#443F3F 100%);box-shadow:inset 0 2px 6px rgba(10,8,8,.52);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.16rem;padding:.22rem .1rem;cursor:pointer;overflow:hidden;touch-action:manipulation;transition:border-color .14s ease,box-shadow .14s ease,background .14s ease}
+.or-tool-slot{position:relative;min-height:4rem;border-radius:.24rem;border:1.5px solid #484242;background:linear-gradient(180deg,#5C5656 0%,#403C3C 100%);box-shadow:inset 0 2px 5px rgba(10,8,8,.48);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.16rem;padding:.22rem .1rem;cursor:pointer;overflow:hidden;touch-action:manipulation;transition:border-color .12s ease,background .12s ease}
 .or-tool-slot:active{transform:scale(.95)}
-.or-tool-slot.is-equipped{border-color:#E04850;background:linear-gradient(180deg,#6E2B2F 0%,#4A1C20 100%);box-shadow:inset 0 0 10px rgba(224,72,80,.35),0 0 0 1px rgba(255,196,196,.4)}
-.or-tool-slot.is-equipped::after{content:"";position:absolute;top:.2rem;right:.2rem;width:.36rem;height:.36rem;border-radius:999px;background:#FF626A;box-shadow:0 0 6px rgba(255,98,106,.9)}
-.or-tool-slot.is-equipped .or-slot-svg{opacity:.55;transform:scale(.92)}
-.or-slot-svg{width:100%;height:2.15rem;display:grid;place-items:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55));transition:opacity .16s ease,transform .16s ease;pointer-events:none}
+.or-tool-slot.is-equipped{border-color:#E04850;background:linear-gradient(180deg,#6E2B2F 0%,#4A1C20 100%);box-shadow:inset 0 0 8px rgba(224,72,80,.32)}
+.or-tool-slot.is-equipped::after{content:"";position:absolute;top:.2rem;right:.2rem;width:.36rem;height:.36rem;border-radius:999px;background:#FF626A}
+.or-tool-slot.is-equipped .or-slot-svg{opacity:.6;transform:scale(.92)}
+.or-slot-svg{width:100%;height:2.15rem;display:grid;place-items:center;transition:opacity .14s ease,transform .14s ease;pointer-events:none}
 .or-slot-svg svg{width:100%;height:100%;display:block}
 .or-slot-label{font-size:.5rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#ECE6E2;pointer-events:none}
-.or-tray-hint{font-size:.5rem;line-height:1.25;text-align:center;color:#1A1F1D;opacity:.8;padding-top:.08rem;font-weight:600}
+.or-tray-hint{font-size:.5rem;line-height:1.25;text-align:center;color:#181D1B;opacity:.82;padding-top:.08rem;font-weight:600}
 .or-grab-ring{position:absolute;inset:0;border:2px solid #FF626A;opacity:0;pointer-events:none}
-.or-tool-slot.is-flash .or-grab-ring{animation:grabPulse .34s ease-out forwards}
-@keyframes grabPulse{0%{opacity:.95;transform:scale(.86)}100%{opacity:0;transform:scale(1.12)}}
-body.mode-hospital .or-hand{display:block;position:fixed;left:0;top:0;width:112px;height:128px;z-index:22;pointer-events:none;transform:translate3d(-240px,-240px,0);will-change:transform;opacity:0;filter:drop-shadow(4px 10px 8px rgba(0,0,0,.48));transition:opacity .18s ease,filter .12s ease}
+.or-tool-slot.is-flash .or-grab-ring{animation:grabPulse .28s ease-out forwards}
+@keyframes grabPulse{0%{opacity:.95;transform:scale(.88)}100%{opacity:0;transform:scale(1.1)}}
+body.mode-hospital .or-hand{display:block;position:fixed;left:0;top:0;width:108px;height:118px;z-index:22;pointer-events:none;transform:translate3d(-260px,-260px,0);will-change:transform;opacity:0;transition:opacity .14s ease}
 body.mode-hospital .or-hand.is-visible{opacity:1}
-body.mode-hospital .or-hand.is-pressing{filter:drop-shadow(2px 4px 4px rgba(0,0,0,.62))}
-.or-hand-back,.or-hand-front{position:absolute;inset:0;width:112px;height:128px;pointer-events:none}
+.or-hand-back,.or-hand-front{position:absolute;inset:0;width:108px;height:118px;pointer-events:none}
 .or-hand-back{z-index:1}
 .or-hand-tool{position:absolute;z-index:2;pointer-events:none}
 .or-hand-tool svg,.or-hand-back svg,.or-hand-front svg{width:100%;height:100%;display:block;overflow:visible}
 .or-hand-front{z-index:3}
-@media (orientation:landscape) and (max-height:540px){body.mode-hospital .canvas-frame{min-height:12rem}body.mode-hospital .stage{grid-template-columns:minmax(0,1fr) 8.4rem}body.mode-hospital .music-disk{right:9.4rem;bottom:4.4rem}.or-tool-slot{min-height:2.8rem}.or-slot-svg{height:1.5rem}}
+@media (orientation:landscape) and (max-height:540px){body.mode-hospital .or-lamp-wrap{left:calc((100% - 8.4rem) / 2)}.or-lamp-glow{height:24vh}body.mode-hospital .canvas-frame{min-height:12rem}body.mode-hospital .stage{grid-template-columns:minmax(0,1fr) 8.4rem}body.mode-hospital .music-disk{right:9.4rem;bottom:4.4rem}.or-tool-slot{min-height:2.8rem}.or-slot-svg{height:1.5rem}}

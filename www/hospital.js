@@ -10,13 +10,14 @@
     { id: 'hand',    label: 'Hand',    kind: 'empty' }
   ];
 
+  // Exact 1:1 pixel mapping: blade tip / gauze center / fingertip locks straight to touch point.
   const TOOL_GEOM = {
-    scalpel: { w: 130, h: 30, tipX: 4,  tipY: 16.5, pivotX: 66,  pivotY: 16, gripX: 48, gripY: 44, angle: 36,  pose: 'pinch' },
-    knife:   { w: 138, h: 40, tipX: 4,  tipY: 17,   pivotX: 96,  pivotY: 21, gripX: 52, gripY: 50, angle: 30,  pose: 'pinch' },
-    katana:  { w: 176, h: 42, tipX: 4,  tipY: 15,   pivotX: 140, pivotY: 21, gripX: 54, gripY: 54, angle: 26,  pose: 'fist'  },
-    cleave:  { w: 136, h: 58, tipX: 12, tipY: 44,   pivotX: 104, pivotY: 21, gripX: 54, gripY: 54, angle: 28,  pose: 'fist'  },
-    gauze:   { w: 66,  h: 44, tipX: 33, tipY: 22,   pivotX: 33,  pivotY: 22, gripX: 36, gripY: 42, angle: -10, pose: 'press' },
-    hand:    { tipOffX: 40, tipOffY: 12, pose: 'open' }
+    scalpel: { w: 132, h: 30, tipX: 4,  tipY: 16.5, pivotX: 64,  pivotY: 16, gripX: 46, gripY: 44, angle: 34, pose: 'scalpel' },
+    knife:   { w: 138, h: 40, tipX: 4,  tipY: 17,   pivotX: 90,  pivotY: 20, gripX: 50, gripY: 48, angle: 26, pose: 'knife'   },
+    katana:  { w: 174, h: 40, tipX: 4,  tipY: 14,   pivotX: 132, pivotY: 20, gripX: 52, gripY: 50, angle: 22, pose: 'katana'  },
+    cleave:  { w: 136, h: 56, tipX: 12, tipY: 42,   pivotX: 96,  pivotY: 20, gripX: 52, gripY: 48, angle: 24, pose: 'cleave'  },
+    gauze:   { w: 66,  h: 44, tipX: 33, tipY: 22,   pivotX: 33,  pivotY: 22, gripX: 40, gripY: 44, angle: -8, pose: 'gauze'   },
+    hand:    { tipOffX: 38, tipOffY: 11, pose: 'open' }
   };
 
   function logWarn(scope, err) {
@@ -25,9 +26,8 @@
   }
 
   function computeTipOffset(id) {
-    const g = TOOL_GEOM[id || 'hand'];
     if (!id || id === 'hand') return { x: TOOL_GEOM.hand.tipOffX, y: TOOL_GEOM.hand.tipOffY };
-    const rad = g.angle * Math.PI / 180;
+    const g = TOOL_GEOM[id], rad = g.angle * Math.PI / 180;
     const cos = Math.cos(rad), sin = Math.sin(rad);
     const dx = g.tipX - g.pivotX, dy = g.tipY - g.pivotY;
     return { x: g.gripX + dx * cos - dy * sin, y: g.gripY + dx * sin + dy * cos };
@@ -36,154 +36,207 @@
   function toolSVG(id, pfx) {
     const p = pfx + '_' + id;
     if (id === 'scalpel') {
-      return '<svg viewBox="0 0 130 30" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs>' +
-        '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0.1" y2="1"><stop offset="0" stop-color="#D6DFDF"/><stop offset="0.34" stop-color="#F7FAFA"/><stop offset="0.62" stop-color="#B0BCBC"/><stop offset="0.86" stop-color="#6F7A7A"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
-        '<linearGradient id="' + p + '_hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6ECEC"/><stop offset="0.24" stop-color="#BAC4C3"/><stop offset="0.58" stop-color="#768080"/><stop offset="0.88" stop-color="#535C5C"/><stop offset="1" stop-color="#8B9494"/></linearGradient>' +
-        '<linearGradient id="' + p + '_kn" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#626C6C"/><stop offset="0.5" stop-color="#9BA5A5"/><stop offset="1" stop-color="#596363"/></linearGradient>' +
+      return '<svg viewBox="0 0 132 30" xmlns="http://www.w3.org/2000/svg"><defs>' +
+        '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFD9D9"/><stop offset="0.34" stop-color="#F8FAFA"/><stop offset="0.62" stop-color="#AAB6B6"/><stop offset="0.86" stop-color="#6B7575"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
+        '<linearGradient id="' + p + '_hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBEB"/><stop offset="0.24" stop-color="#B8C2C1"/><stop offset="0.6" stop-color="#737D7D"/><stop offset="0.9" stop-color="#4F5858"/><stop offset="1" stop-color="#8A9494"/></linearGradient>' +
         '</defs>' +
-        '<path d="M4,16.5 C10,12.5 22,11.2 38,11.4 L43,12.2 L43,18.4 C32,21.2 14,21.2 4,16.5 Z" fill="url(#' + p + '_bl)" stroke="#232A2A" stroke-width="0.7" stroke-linejoin="round"/>' +
-        '<path d="M6,16.8 C15,19.2 30,19.2 41,17.3 L41,18.2 C30,20.4 14,20.4 6,16.8 Z" fill="#FFFFFF" opacity="0.85"/>' +
-        '<path d="M12,13.6 L39,13.4" stroke="#7E8888" stroke-width="0.5" opacity="0.6"/>' +
-        '<rect x="36" y="13.8" width="9" height="2" rx="0.8" fill="#1F2525" opacity="0.85"/>' +
-        '<path d="M41,12.5 L68,11.4 L122,10.5 C126.5,10.6 128,12.8 128,15.6 C128,18.6 126.4,20.8 122,21 L68,20.4 L41,18.8 Z" fill="url(#' + p + '_hd)" stroke="#1E2424" stroke-width="0.8"/>' +
-        '<line x1="43" y1="12.9" x2="123" y2="11.4" stroke="#FFFFFF" stroke-width="0.7" opacity="0.68"/>' +
-        '<g stroke="#222929" stroke-width="0.6" opacity="0.68"><line x1="48" y1="12.3" x2="48" y2="15.4"/><line x1="52" y1="12.2" x2="52" y2="14.3"/><line x1="56" y1="12" x2="56" y2="15.4"/><line x1="60" y1="11.9" x2="60" y2="14.3"/><line x1="64" y1="11.7" x2="64" y2="15.4"/><line x1="68" y1="11.6" x2="68" y2="14.3"/></g>' +
-        '<rect x="76" y="11.8" width="44" height="8" rx="2.2" fill="url(#' + p + '_kn)" opacity="0.7"/>' +
-        '<g stroke="#1C2222" stroke-width="0.8" opacity="0.58"><line x1="80" y1="12" x2="78" y2="19.6"/><line x1="85" y1="11.9" x2="83" y2="19.6"/><line x1="90" y1="11.8" x2="88" y2="19.7"/><line x1="95" y1="11.8" x2="93" y2="19.7"/><line x1="100" y1="11.7" x2="98" y2="19.7"/><line x1="105" y1="11.7" x2="103" y2="19.7"/><line x1="110" y1="11.6" x2="108" y2="19.8"/><line x1="115" y1="11.6" x2="113" y2="19.8"/></g></svg>';
+        '<path d="M4,16.5 C10,12.5 23,11.2 38,11.4 L43,12.2 L43,18.4 C32,21.2 14,21.2 4,16.5 Z" fill="url(#' + p + '_bl)" stroke="#232A2A" stroke-width="0.65" stroke-linejoin="round"/>' +
+        '<path d="M6,16.8 C15,19.2 30,19.2 41,17.3 L41,18.2 C30,20.4 14,20.4 6,16.8 Z" fill="#FFFFFF" opacity="0.88"/>' +
+        '<rect x="36" y="13.8" width="9" height="2" rx="0.8" fill="#1F2525" opacity="0.82"/>' +
+        '<path d="M41,12.5 L68,11.4 L124,10.5 C128,10.6 130,12.8 130,15.6 C130,18.6 128,20.8 124,21 L68,20.4 L41,18.8 Z" fill="url(#' + p + '_hd)" stroke="#1E2424" stroke-width="0.7"/>' +
+        '<line x1="43" y1="12.9" x2="124" y2="11.4" stroke="#FFFFFF" stroke-width="0.65" opacity="0.66"/>' +
+        '<g stroke="#202727" stroke-width="0.55" opacity="0.65"><line x1="48" y1="12.3" x2="48" y2="15.4"/><line x1="52" y1="12.2" x2="52" y2="14.3"/><line x1="56" y1="12" x2="56" y2="15.4"/><line x1="60" y1="11.9" x2="60" y2="14.3"/><line x1="64" y1="11.7" x2="64" y2="15.4"/></g>' +
+        '<g stroke="#1C2222" stroke-width="0.75" opacity="0.52"><line x1="80" y1="12" x2="78" y2="19.6"/><line x1="86" y1="11.9" x2="84" y2="19.6"/><line x1="92" y1="11.8" x2="90" y2="19.7"/><line x1="98" y1="11.8" x2="96" y2="19.7"/><line x1="104" y1="11.7" x2="102" y2="19.7"/><line x1="110" y1="11.6" x2="108" y2="19.8"/><line x1="116" y1="11.6" x2="114" y2="19.8"/></g></svg>';
     }
     if (id === 'knife') {
-      return '<svg viewBox="0 0 138 40" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs>' +
-        '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A9494"/><stop offset="0.28" stop-color="#EEF3F3"/><stop offset="0.58" stop-color="#BDC7C6"/><stop offset="0.86" stop-color="#5B6565"/><stop offset="1" stop-color="#F6F9F9"/></linearGradient>' +
-        '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B4229"/><stop offset="0.4" stop-color="#4A2B18"/><stop offset="0.85" stop-color="#29150B"/><stop offset="1" stop-color="#1A0C06"/></linearGradient>' +
-        '<linearGradient id="' + p + '_br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0D088"/><stop offset="0.5" stop-color="#AE843A"/><stop offset="1" stop-color="#5F4316"/></linearGradient>' +
+      return '<svg viewBox="0 0 138 40" xmlns="http://www.w3.org/2000/svg"><defs>' +
+        '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#879292"/><stop offset="0.28" stop-color="#EFF4F4"/><stop offset="0.58" stop-color="#BAC5C4"/><stop offset="0.86" stop-color="#586262"/><stop offset="1" stop-color="#F7FAFA"/></linearGradient>' +
+        '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B4229"/><stop offset="0.4" stop-color="#4A2B18"/><stop offset="0.85" stop-color="#28140A"/><stop offset="1" stop-color="#190B05"/></linearGradient>' +
+        '<linearGradient id="' + p + '_br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0D088"/><stop offset="0.5" stop-color="#AE843A"/><stop offset="1" stop-color="#5E4215"/></linearGradient>' +
         '</defs>' +
-        '<path d="M4,17 C16,13 40,12.2 68,12.6 L68,26.8 C44,28.8 18,26.4 4,17 Z" fill="url(#' + p + '_bl)" stroke="#1E2424" stroke-width="0.85" stroke-linejoin="round"/>' +
-        '<path d="M5,17.4 C19,24.8 43,26.8 66,24.6 L66,26 C42,28.2 18,26 5,17.4 Z" fill="#FFFFFF" opacity="0.72"/>' +
-        '<path d="M8,16.4 C24,13.8 46,13.2 66,13.4" fill="none" stroke="#FFFFFF" stroke-width="0.75" opacity="0.55"/>' +
-        '<path d="M12,18.4 C28,18.8 48,19.4 66,19.4" fill="none" stroke="#646E6E" stroke-width="0.6" opacity="0.5"/>' +
-        '<path d="M66,12.2 L74,12.2 L74,27.2 L67,27.2 C65.8,24 65.8,16 66,12.2 Z" fill="url(#' + p + '_br)" stroke="#2A1C0A" stroke-width="0.75"/>' +
-        '<path d="M74,9.8 L77.5,9.8 L77.5,31.2 C74.8,31.4 73.5,29.8 74,27.2 Z" fill="#2A2622" stroke="#0F0D0B" stroke-width="0.7"/>' +
-        '<path d="M77.5,14 C94,12.6 116,13.2 132,14.8 C135.5,16 136,22.2 133,26.2 C128,28.8 112,26.6 92,26.2 C84,26 80,26.8 77.5,26 Z" fill="url(#' + p + '_wd)" stroke="#160B05" stroke-width="0.85"/>' +
-        '<path d="M81,17.2 C98,15.5 114,17.2 131,18.2 M81,22.2 C98,24.2 115,21.8 130,23" fill="none" stroke="#8A5B3C" stroke-width="0.65" opacity="0.45"/>' +
-        '<circle cx="89" cy="19.8" r="2.1" fill="url(#' + p + '_br)" stroke="#1B1207" stroke-width="0.55"/>' +
-        '<circle cx="107" cy="20" r="2.1" fill="url(#' + p + '_br)" stroke="#1B1207" stroke-width="0.55"/>' +
-        '<circle cx="123" cy="20.4" r="1.9" fill="url(#' + p + '_br)" stroke="#1B1207" stroke-width="0.55"/></svg>';
+        '<path d="M4,17 C16,13 40,12.2 68,12.6 L68,26.8 C44,28.8 18,26.4 4,17 Z" fill="url(#' + p + '_bl)" stroke="#1E2424" stroke-width="0.7" stroke-linejoin="round"/>' +
+        '<path d="M5,17.4 C19,24.8 43,26.8 66,24.6 L66,26 C42,28.2 18,26 5,17.4 Z" fill="#FFFFFF" opacity="0.76"/>' +
+        '<path d="M12,18.4 C28,18.8 48,19.4 66,19.4" fill="none" stroke="#626D6D" stroke-width="0.55" opacity="0.48"/>' +
+        '<path d="M66,12.2 L74,12.2 L74,27.2 L67,27.2 C65.8,24 65.8,16 66,12.2 Z" fill="url(#' + p + '_br)" stroke="#2A1C0A" stroke-width="0.65"/>' +
+        '<path d="M74,9.8 L77.5,9.8 L77.5,31.2 C74.8,31.4 73.5,29.8 74,27.2 Z" fill="#2A2622" stroke="#0F0D0B" stroke-width="0.65"/>' +
+        '<path d="M77.5,14 C94,12.6 116,13.2 132,14.8 C135.5,16 136,22.2 133,26.2 C128,28.8 112,26.6 92,26.2 C84,26 80,26.8 77.5,26 Z" fill="url(#' + p + '_wd)" stroke="#160B05" stroke-width="0.7"/>' +
+        '<path d="M81,17.2 C98,15.5 114,17.2 131,18.2 M81,22.2 C98,24.2 115,21.8 130,23" fill="none" stroke="#8A5B3C" stroke-width="0.6" opacity="0.42"/>' +
+        '<circle cx="89" cy="19.8" r="2" fill="url(#' + p + '_br)" stroke="#1B1207" stroke-width="0.5"/>' +
+        '<circle cx="107" cy="20" r="2" fill="url(#' + p + '_br)" stroke="#1B1207" stroke-width="0.5"/>' +
+        '<circle cx="123" cy="20.4" r="1.8" fill="url(#' + p + '_br)" stroke="#1B1207" stroke-width="0.5"/></svg>';
     }
     if (id === 'katana') {
-      return '<svg viewBox="0 0 176 42" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs>' +
-        '<linearGradient id="' + p + '_ji" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8C9696"/><stop offset="0.32" stop-color="#F6F9F9"/><stop offset="0.65" stop-color="#C8D1D0"/><stop offset="0.9" stop-color="#758080"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
+      return '<svg viewBox="0 0 174 40" xmlns="http://www.w3.org/2000/svg"><defs>' +
+        '<linearGradient id="' + p + '_ji" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A9494"/><stop offset="0.32" stop-color="#F7FAFA"/><stop offset="0.65" stop-color="#C6CFCE"/><stop offset="0.9" stop-color="#727D7D"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
         '<linearGradient id="' + p + '_hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1D18A"/><stop offset="0.5" stop-color="#B68B3C"/><stop offset="1" stop-color="#5B4116"/></linearGradient>' +
         '<linearGradient id="' + p + '_ts" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C5044"/><stop offset="0.5" stop-color="#26201B"/><stop offset="1" stop-color="#0E0B09"/></linearGradient>' +
         '</defs>' +
-        '<path d="M4,15 C30,22 68,24.6 108,19.4 L108,24.8 C68,30.2 30,27.6 8.5,19.8 C5.5,18.2 4.2,16.6 4,15 Z" fill="url(#' + p + '_ji)" stroke="#1C2222" stroke-width="0.75" stroke-linejoin="round"/>' +
-        '<path d="M12,17.2 C38,23.2 72,25.2 108,21.2" fill="none" stroke="#5A6464" stroke-width="0.55" opacity="0.55"/>' +
-        '<path d="M9,19.4 Q16,22.2 23,21.4 T38,24.2 T54,25.4 T70,25.2 T86,24.2 T105,22.4" fill="none" stroke="#FFFFFF" stroke-width="0.95" opacity="0.78"/>' +
-        '<line x1="12.2" y1="17.2" x2="10.4" y2="20.4" stroke="#6B7575" stroke-width="0.55" opacity="0.7"/>' +
-        '<path d="M106,18.8 L113.5,18.2 L113.5,24.8 L106,25.4 Z" fill="url(#' + p + '_hb)" stroke="#2F210A" stroke-width="0.65"/>' +
-        '<ellipse cx="116" cy="21.5" rx="3.4" ry="10.6" fill="url(#' + p + '_ts)" stroke="#0A0806" stroke-width="0.8"/>' +
-        '<ellipse cx="116" cy="21.5" rx="1.6" ry="5.5" fill="none" stroke="#8C7454" stroke-width="0.45" opacity="0.5"/>' +
-        '<path d="M119.5,17.4 L169,14.8 L170,23.6 L119.5,25.6 Z" fill="#DBD1BE" stroke="#18120F" stroke-width="0.8"/>' +
-        '<g fill="#1F1918" opacity="0.95"><polygon points="120,17.4 126,17 123,21.4 120,25.5"/><polygon points="126,17 133,16.6 129.5,21 123,21.4"/><polygon points="133,16.6 140,16.3 136.5,20.6 129.5,21"/><polygon points="140,16.3 147,15.9 143.5,20.2 136.5,20.6"/><polygon points="147,15.9 154,15.6 150.5,19.8 143.5,20.2"/><polygon points="154,15.6 161,15.2 157.5,19.5 150.5,19.8"/><polygon points="161,15.2 167,14.9 164,19.2 157.5,19.5"/><polygon points="126,25.3 133,25 129.5,21 123,21.4"/><polygon points="133,25 140,24.7 136.5,20.6 129.5,21"/><polygon points="140,24.7 147,24.4 143.5,20.2 136.5,20.6"/><polygon points="147,24.4 154,24.1 150.5,19.8 143.5,20.2"/><polygon points="154,24.1 161,23.8 157.5,19.5 150.5,19.8"/><polygon points="161,23.8 167,23.6 164,19.2 157.5,19.5"/></g>' +
-        '<rect x="167" y="14.6" width="5.5" height="9.2" rx="1.8" fill="url(#' + p + '_hb)" stroke="#1A1206" stroke-width="0.7"/></svg>';
+        '<path d="M4,14 C30,21 68,23.6 106,18.4 L106,23.8 C68,29.2 30,26.6 8.5,18.8 C5.5,17.2 4.2,15.6 4,14 Z" fill="url(#' + p + '_ji)" stroke="#1C2222" stroke-width="0.65" stroke-linejoin="round"/>' +
+        '<path d="M12,16.2 C38,22.2 72,24.2 106,20.2" fill="none" stroke="#5A6464" stroke-width="0.5" opacity="0.55"/>' +
+        '<path d="M9,18.4 Q16,21.2 23,20.4 T38,23.2 T54,24.4 T70,24.2 T86,23.2 T103,21.4" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.8"/>' +
+        '<path d="M104,17.8 L111.5,17.2 L111.5,23.8 L104,24.4 Z" fill="url(#' + p + '_hb)" stroke="#2F210A" stroke-width="0.55"/>' +
+        '<ellipse cx="114" cy="20.5" rx="3.2" ry="10.2" fill="url(#' + p + '_ts)" stroke="#0A0806" stroke-width="0.7"/>' +
+        '<path d="M117.5,16.4 L167,13.8 L168,22.6 L117.5,24.6 Z" fill="#DBD1BE" stroke="#18120F" stroke-width="0.7"/>' +
+        '<g fill="#1F1918" opacity="0.95"><polygon points="118,16.4 124,16 121,20.4 118,24.5"/><polygon points="124,16 131,15.6 127.5,20 121,20.4"/><polygon points="131,15.6 138,15.3 134.5,19.6 127.5,20"/><polygon points="138,15.3 145,14.9 141.5,19.2 134.5,19.6"/><polygon points="145,14.9 152,14.6 148.5,18.8 141.5,19.2"/><polygon points="152,14.6 159,14.2 155.5,18.5 148.5,18.8"/><polygon points="159,14.2 165,13.9 162,18.2 155.5,18.5"/><polygon points="124,24.3 131,24 127.5,20 121,20.4"/><polygon points="131,24 138,23.7 134.5,19.6 127.5,20"/><polygon points="138,23.7 145,23.4 141.5,19.2 134.5,19.6"/><polygon points="145,23.4 152,23.1 148.5,18.8 141.5,19.2"/><polygon points="152,23.1 159,22.8 155.5,18.5 148.5,18.8"/><polygon points="159,22.8 165,22.6 162,18.2 155.5,18.5"/></g>' +
+        '<rect x="165" y="13.6" width="5.5" height="9.2" rx="1.8" fill="url(#' + p + '_hb)" stroke="#1A1206" stroke-width="0.65"/></svg>';
     }
     if (id === 'cleave') {
-      return '<svg viewBox="0 0 136 58" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs>' +
-        '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#484E4E"/><stop offset="0.34" stop-color="#6E7676"/><stop offset="0.62" stop-color="#B8C1C0"/><stop offset="0.88" stop-color="#E2E8E7"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
-        '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#70442B"/><stop offset="0.45" stop-color="#4B2B18"/><stop offset="1" stop-color="#221108"/></linearGradient>' +
+      return '<svg viewBox="0 0 136 56" xmlns="http://www.w3.org/2000/svg"><defs>' +
+        '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454B4B"/><stop offset="0.34" stop-color="#6C7474"/><stop offset="0.62" stop-color="#B8C1C0"/><stop offset="0.88" stop-color="#E2E8E7"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
+        '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6F432A"/><stop offset="0.45" stop-color="#492A17"/><stop offset="1" stop-color="#201007"/></linearGradient>' +
         '</defs>' +
-        '<path d="M12,9 C40,7 66,9 78,12 L78,45 C52,51 24,50 12,44 C9.5,32 9.5,20 12,9 Z" fill="url(#' + p + '_bl)" stroke="#1B2020" stroke-width="0.95" stroke-linejoin="round"/>' +
-        '<path d="M12,9 C40,7 66,9 78,12 L78,24 C48,23 26,24 10.6,23 C10.8,17 11.3,12.5 12,9 Z" fill="#2A2F2F" opacity="0.42"/>' +
-        '<circle cx="19" cy="17" r="3.4" fill="#181C1C" stroke="#758080" stroke-width="0.8"/>' +
-        '<path d="M11.6,40.5 C30,45.8 54,46.4 77,41.6" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.8"/>' +
-        '<path d="M12.2,43.2 C28,48.8 54,49.8 77,44.2" fill="none" stroke="#4F5858" stroke-width="0.6" opacity="0.5"/>' +
-        '<path d="M22,31 L62,27 M30,36 L58,34 M18,27 L42,26" stroke="#2D3333" stroke-width="0.5" opacity="0.34"/>' +
-        '<path d="M77,11.8 L84,12.5 L84,29 L77,26.5 Z" fill="#8C9595" stroke="#1E2424" stroke-width="0.8"/>' +
-        '<path d="M83,13 L127,15.2 C132,16.2 133,21 131.5,26.2 C129.8,29.4 125,30 116,28.8 L83,26.5 Z" fill="url(#' + p + '_wd)" stroke="#150A04" stroke-width="0.9"/>' +
-        '<path d="M86,18.2 C104,17.4 118,19.4 129,20.2" fill="none" stroke="#8F5B3D" stroke-width="0.7" opacity="0.42"/>' +
-        '<circle cx="94" cy="20.4" r="2.2" fill="#D4B06A" stroke="#1D1206" stroke-width="0.55"/>' +
-        '<circle cx="109" cy="21.4" r="2.2" fill="#D4B06A" stroke="#1D1206" stroke-width="0.55"/>' +
-        '<circle cx="122" cy="22.4" r="2" fill="#D4B06A" stroke="#1D1206" stroke-width="0.55"/></svg>';
+        '<path d="M12,8 C40,6 66,8 78,11 L78,44 C52,50 24,48.5 12,42 C9.5,30 9.5,19 12,8 Z" fill="url(#' + p + '_bl)" stroke="#1B2020" stroke-width="0.8" stroke-linejoin="round"/>' +
+        '<path d="M12,8 C40,6 66,8 78,11 L78,23 C48,22 26,23 10.6,22 C10.8,16 11.3,11.5 12,8 Z" fill="#2A2F2F" opacity="0.42"/>' +
+        '<circle cx="19" cy="16" r="3.2" fill="#181C1C" stroke="#758080" stroke-width="0.7"/>' +
+        '<path d="M11.6,39 C30,44.2 54,44.8 77,40.2" fill="none" stroke="#FFFFFF" stroke-width="1.15" opacity="0.82"/>' +
+        '<path d="M22,30 L62,26 M30,35 L58,33" stroke="#2D3333" stroke-width="0.5" opacity="0.32"/>' +
+        '<path d="M77,10.8 L84,11.5 L84,28 L77,25.5 Z" fill="#8C9595" stroke="#1E2424" stroke-width="0.7"/>' +
+        '<path d="M83,12 L127,14.2 C132,15.2 133,20 131.5,25.2 C129.8,28.4 125,29 116,27.8 L83,25.5 Z" fill="url(#' + p + '_wd)" stroke="#150A04" stroke-width="0.75"/>' +
+        '<circle cx="94" cy="19.4" r="2" fill="#D4B06A" stroke="#1D1206" stroke-width="0.5"/>' +
+        '<circle cx="109" cy="20.4" r="2" fill="#D4B06A" stroke="#1D1206" stroke-width="0.5"/>' +
+        '<circle cx="122" cy="21.4" r="1.9" fill="#D4B06A" stroke="#1D1206" stroke-width="0.5"/></svg>';
     }
     if (id === 'gauze') {
-      return '<svg viewBox="0 0 66 44" xmlns="http://www.w3.org/2000/svg">' +
-        '<defs>' +
+      return '<svg viewBox="0 0 66 44" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FAF7F1"/><stop offset="0.6" stop-color="#E8E1D4"/><stop offset="1" stop-color="#C9C0B0"/></linearGradient>' +
-        '<pattern id="' + p + '_wv" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0,2.2 L4.5,2.2 M2.2,0 L2.2,4.5" stroke="#9C9282" stroke-width="0.45" opacity="0.48"/></pattern>' +
-        '</defs>' +
-        '<rect x="6" y="7" width="54" height="31" rx="5" fill="#B5AB99" opacity="0.75" transform="rotate(-3 33 22)"/>' +
-        '<rect x="5" y="6" width="55" height="31" rx="5" fill="url(#' + p + '_g1)" stroke="#756C5E" stroke-width="0.8" transform="rotate(1.5 33 22)"/>' +
+        '<pattern id="' + p + '_wv" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0,2.2 L4.5,2.2 M2.2,0 L2.2,4.5" stroke="#9C9282" stroke-width="0.45" opacity="0.48"/></pattern></defs>' +
+        '<rect x="6" y="7" width="54" height="31" rx="5" fill="#B5AB99" opacity="0.72" transform="rotate(-3 33 22)"/>' +
+        '<rect x="5" y="6" width="55" height="31" rx="5" fill="url(#' + p + '_g1)" stroke="#756C5E" stroke-width="0.75" transform="rotate(1.5 33 22)"/>' +
         '<rect x="6.5" y="7.5" width="52" height="28" rx="4" fill="url(#' + p + '_wv)" transform="rotate(1.5 33 22)"/>' +
         '<path d="M10,12 Q33,8 56,12.5" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.72"/>' +
-        '<path d="M12,24 Q32,26 52,23" fill="none" stroke="#9C9282" stroke-width="0.6" opacity="0.38"/>' +
-        '<path d="M5,18 L2,17.5 M61,26 L64,26.5 M18,37 L17.5,39.5" stroke="#E8E1D4" stroke-width="0.7" stroke-linecap="round"/></svg>';
+        '<path d="M12,24 Q32,26 52,23" fill="none" stroke="#9C9282" stroke-width="0.55" opacity="0.38"/></svg>';
     }
-    return '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(p) + openHandPath(p) + '</svg>';
+    return '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(p) + openHandPath(p) + '</svg>';
   }
 
+  // Sleek sterile pearl-sage nitrile glove palette with thin anatomical contours (no cartoon outlines)
   function gloveDefs(id) {
     return '<defs>' +
-      '<linearGradient id="' + id + '_gl" x1="0.1" y1="0" x2="0.95" y2="1"><stop offset="0" stop-color="#F6F3EE"/><stop offset="0.48" stop-color="#E3DDD5"/><stop offset="0.84" stop-color="#C3BBB1"/><stop offset="1" stop-color="#9E968C"/></linearGradient>' +
-      '<linearGradient id="' + id + '_glD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D7D0C7"/><stop offset="1" stop-color="#9E968C"/></linearGradient>' +
-      '<linearGradient id="' + id + '_cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDE9E2"/><stop offset="0.5" stop-color="#CFC8BF"/><stop offset="1" stop-color="#ABA399"/></linearGradient></defs>';
+      '<linearGradient id="' + id + '_g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#F2F6F5"/><stop offset="0.46" stop-color="#D7DFDD"/><stop offset="0.82" stop-color="#B0BBB8"/><stop offset="1" stop-color="#8A9592"/></linearGradient>' +
+      '<linearGradient id="' + id + '_d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C8D1CF"/><stop offset="1" stop-color="#8D9895"/></linearGradient>' +
+      '<linearGradient id="' + id + '_c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E7ECEB"/><stop offset="0.5" stop-color="#C3CCCA"/><stop offset="1" stop-color="#96A19E"/></linearGradient></defs>';
   }
 
   function openHandPath(id) {
-    return '<path d="M48,126 L48,104 C41,94 35,84 32,74 C27,68 18,60 13,54 C10,49 16,44 21,49 C26,54 31,58 35,61 L36,16 C36,9.5 44,9.5 44,16 L45,50 L50,12 C50.5,5.5 58.5,6 58,12.5 L57,49 L64,17 C65.5,11 73,12.5 71.5,18.5 L68,53 L76,30 C78,24.5 85,27 83,32.5 L77,64 C79,76 76,90 73,104 L74,126 Z" fill="url(#' + id + '_gl)" stroke="#5B5D5F" stroke-width="1.35" stroke-linejoin="round"/>' +
-      '<path d="M37.5,24 Q40,25.5 43,24 M51,21 Q54,22.5 57,21 M64.5,25 Q67.5,26.5 70,25" fill="none" stroke="#9D958B" stroke-width="0.8" stroke-linecap="round"/>' +
-      '<path d="M42,68 Q56,74 71,68 M48,84 Q58,88 69,82" fill="none" stroke="#A69E94" stroke-width="0.9" stroke-linecap="round" opacity="0.72"/>' +
-      '<ellipse cx="40" cy="14" rx="2.3" ry="3.2" fill="#FFFFFF" opacity="0.45"/><ellipse cx="54" cy="11.5" rx="2.4" ry="3.2" fill="#FFFFFF" opacity="0.45"/><ellipse cx="68" cy="16" rx="2.2" ry="3" fill="#FFFFFF" opacity="0.4"/>' +
-      '<rect x="46" y="106" width="30" height="5.5" rx="2.6" fill="url(#' + id + '_cf)" stroke="#5B5D5F" stroke-width="1.1"/><path d="M49,116 L73,116 M49,121 L73,121" stroke="#8F8880" stroke-width="0.7" opacity="0.5"/>';
+    return '<path d="M46,116 L47,96 C41,87 35,78 32,69 C26,64 18,57 14,51 C11,47 16,43 20,47 C25,52 30,55 34,58 L35,15 C35,9.5 41,9.5 41.5,15 L43,47 L47,12 C47.5,6.5 54,7 53.5,12.5 L53,46 L59,17 C60.5,12 66.5,13 65.5,18.5 L62.5,49 L69,29 C70.5,24.5 76,26.5 74.5,31.5 L70,60 C72,71 69,84 67,96 L67,116 Z" fill="url(#' + id + '_g)" stroke="#485252" stroke-width="0.85" stroke-linejoin="round"/>' +
+      '<path d="M36.5,23 Q39,24.2 41,23 M48,20 Q50.5,21.2 52.5,20 M59.5,24 Q62,25.2 64,24" fill="none" stroke="#85908D" stroke-width="0.65" stroke-linecap="round"/>' +
+      '<path d="M40,63 Q53,68 65,62 M45,78 Q55,81 64,76" fill="none" stroke="#8B9693" stroke-width="0.7" stroke-linecap="round" opacity="0.65"/>' +
+      '<path d="M44,98 L69,98 C70.5,98 70.5,102.5 69,102.5 L44,102.5 C42.5,102.5 42.5,98 44,98 Z" fill="url(#' + id + '_c)" stroke="#485252" stroke-width="0.75"/>' +
+      '<ellipse cx="38.2" cy="13.5" rx="1.8" ry="2.7" fill="#FFFFFF" opacity="0.5"/>';
   }
 
+  // Tailored, angle-locked anatomical grip pose per tool (no generic boxy fist!)
   function handLayers(pose, pfx) {
     const id = pfx + '_' + pose;
-    if (pose === 'open') return { back: '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) + openHandPath(id) + '</svg>', front: '' };
-    if (pose === 'pinch') {
+    if (pose === 'open') {
+      return { back: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) + openHandPath(id) + '</svg>', front: '' };
+    }
+    if (pose === 'scalpel') {
+      // Classic surgeon pencil grip locked at 34 deg along scalpel handle (grip 46,44)
       return {
-        back: '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) +
-          '<path d="M56,126 L53,94 C44,82 37,68 41,54 C46,42 62,38 74,48 C84,58 88,78 90,98 L94,126 Z" fill="url(#' + id + '_glD)" stroke="#56585A" stroke-width="1.3" stroke-linejoin="round"/>' +
-          '<path d="M36,54 C32,58 34,66 43,66 L54,66 C58,66 60,59 55,55 Z" fill="url(#' + id + '_glD)" stroke="#56585A" stroke-width="1.15"/>' +
-          '<path d="M40,65 C37,70 40,77 48,77 L58,76 C62,76 63,69 58,65 Z" fill="url(#' + id + '_glD)" stroke="#56585A" stroke-width="1.1"/>' +
-          '<path d="M46,75 C44,80 47,86 54,86 L62,84 C65,83 65,77 60,74 Z" fill="url(#' + id + '_glD)" stroke="#56585A" stroke-width="1.05"/>' +
-          '<path d="M52,107 L93,103 C95,103 95.5,109 93,109.5 L53,113.5 C50.5,113.8 50,107.2 52,107 Z" fill="url(#' + id + '_cf)" stroke="#56585A" stroke-width="1.1"/></svg>',
-        front: '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
-          '<path d="M35,44 C36,36 46,32 56,36 C61,38 64,43 60,46 C55,48 45,45 39,48 C36,49 34.5,47 35,44 Z" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.25" stroke-linejoin="round"/>' +
-          '<path d="M43,39 Q48,41 53,39" fill="none" stroke="#9C958B" stroke-width="0.75" opacity="0.75"/>' +
-          '<path d="M46,56 C44,49 48,44 55,46 C64,49 71,56 71,66 C71,71 63,72 60,67 C57,61 52,59 46,56 Z" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.25" stroke-linejoin="round"/>' +
-          '<ellipse cx="51" cy="49" rx="2.6" ry="1.8" transform="rotate(-18 51 49)" fill="#FFFFFF" opacity="0.45"/><path d="M56,53 Q61,55 64,59" fill="none" stroke="#9C958B" stroke-width="0.75" opacity="0.65"/></svg>'
+        back: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) +
+          '<g transform="rotate(34 46 44)">' +
+          '<path d="M44,44 C56,42 74,40 94,48 L112,72 L94,86 C76,72 60,64 46,56 Z" fill="url(#' + id + '_d)" stroke="#454E4E" stroke-width="0.8" stroke-linejoin="round"/>' +
+          '<path d="M42,46 C36,48 36,54 44,54 L56,54 C60,54 61,48 56,46 Z" fill="url(#' + id + '_d)" stroke="#454E4E" stroke-width="0.75"/>' +
+          '<path d="M48,54 C44,57 46,62 53,62 L62,61 C65,61 65,55 60,54 Z" fill="url(#' + id + '_d)" stroke="#454E4E" stroke-width="0.7"/>' +
+          '<path d="M88,69 L111,55 C113,54 115,58 113,59.5 L90,73.5 C88,74.8 86,70.5 88,69 Z" fill="url(#' + id + '_c)" stroke="#454E4E" stroke-width="0.75"/>' +
+          '</g></svg>',
+        front: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
+          '<g transform="rotate(34 46 44)">' +
+          // Extended slender index finger resting right along the top spine
+          '<path d="M24,38.5 C24,34 33,31.5 46,32.5 C57,33.5 64,37.5 63,40.5 C61.5,43 52,41.2 42,40.8 C33,40.5 24,42 24,38.5 Z" fill="url(#' + id + 'f_g)" stroke="#454E4E" stroke-width="0.8" stroke-linejoin="round"/>' +
+          '<path d="M34,35.5 Q39,36.8 44,35.5 M47,36.2 Q51,37.5 55,36.5" fill="none" stroke="#85908D" stroke-width="0.6"/>' +
+          // Slender opposing thumb pinching side of ruler handle
+          '<path d="M37,48.5 C36,44.2 41,40.8 49,42 C59,43.5 68,48.5 70,54.5 C71,58.5 65,60 60,57 C54,53.5 45,51.2 37,48.5 Z" fill="url(#' + id + 'f_g)" stroke="#454E4E" stroke-width="0.8" stroke-linejoin="round"/>' +
+          '<ellipse cx="42.5" cy="45.2" rx="2.8" ry="1.6" fill="#FFFFFF" opacity="0.45"/>' +
+          '</g></svg>'
       };
     }
-    if (pose === 'fist') {
+    if (pose === 'knife') {
+      // Sleek sabre/pinch-bolster grip locked exactly at 26 deg around walnut handle (grip 50,48)
       return {
-        back: '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) +
-          '<path d="M54,126 L51,88 C42,78 39,58 46,44 C52,32 69,30 80,44 C90,58 92,82 93,102 L96,126 Z" fill="url(#' + id + '_glD)" stroke="#525456" stroke-width="1.3"/>' +
-          '<path d="M51,106 L95,102 C97,102 97.5,108 95,108.5 L52,112.5 C49.5,112.8 49,106.2 51,106 Z" fill="url(#' + id + '_cf)" stroke="#525456" stroke-width="1.1"/></svg>',
-        front: '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
-          '<rect x="37" y="42" width="23" height="9.2" rx="4.6" transform="rotate(14 48 46)" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.2"/>' +
-          '<rect x="36" y="51" width="25" height="9" rx="4.5" transform="rotate(14 48 55)" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.2"/>' +
-          '<rect x="38" y="60" width="23" height="8.5" rx="4.2" transform="rotate(14 49 64)" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.15"/>' +
-          '<rect x="42" y="68" width="19" height="7.8" rx="3.9" transform="rotate(14 51 72)" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.1"/>' +
-          '<path d="M44,44 C46,35 55,33 63,37 C72,41 74,49 68,53 C63,56 54,50 47,48 C44.5,47.2 43.5,45.8 44,44 Z" fill="url(#' + id + 'f_gl)" stroke="#525456" stroke-width="1.25"/>' +
-          '<path d="M52,39 Q58,41 63,44" fill="none" stroke="#9C958B" stroke-width="0.75" opacity="0.72"/></svg>'
+        back: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) +
+          '<g transform="rotate(26 50 48)">' +
+          '<path d="M40,42 C52,36 70,38 82,48 L98,74 L76,86 C62,72 50,64 42,56 Z" fill="url(#' + id + '_d)" stroke="#454E4E" stroke-width="0.8" stroke-linejoin="round"/>' +
+          '<path d="M72,72 L99,58 C101,57 103,61.5 101,62.8 L74,76.8 C72,77.8 70,73.2 72,72 Z" fill="url(#' + id + '_c)" stroke="#454E4E" stroke-width="0.75"/>' +
+          '</g></svg>',
+        front: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
+          '<g transform="rotate(26 50 48)">' +
+          // 4 slender tapered fingers curled cleanly across handle perpendicular to blade axis
+          '<path d="M36,44.5 C36,41.2 42.5,41.2 42.8,44.5 L43.8,56.5 C44,59.5 37.5,59.8 37.2,56.5 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M43.2,44.8 C43.2,41.4 49.8,41.4 50,44.8 L51,57.2 C51.2,60.2 44.5,60.5 44.2,57.2 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M50.5,45.2 C50.5,42 56.8,42 57,45.2 L57.8,56.8 C58,59.6 51.8,59.8 51.5,56.8 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M57.5,46 C57.5,43 63.2,43 63.5,46 L64,55.5 C64.2,58 58.6,58.2 58.4,55.5 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.7"/>' +
+          // Thumb braced cleanly forward onto spine/bolster for precision control
+          '<path d="M27,40 C27,36 33,34.5 42,36 C51,37.5 58,41 58,44.5 C58,47 50,46.2 42,44.5 C34,43 27,43.2 27,40 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.8"/>' +
+          '<path d="M38,49 L42,49 M45,49.5 L49.5,49.5 M52.5,50 L56.5,50" fill="none" stroke="#85908D" stroke-width="0.55"/>' +
+          '</g></svg>'
       };
     }
+    if (pose === 'katana') {
+      // Refined one-hand tsuka grip locked cleanly at 22 deg (grip 52,50)
+      return {
+        back: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) +
+          '<g transform="rotate(22 52 50)">' +
+          '<path d="M40,42 C54,36 74,38 86,50 L102,76 L80,88 C66,74 52,66 44,58 Z" fill="url(#' + id + '_d)" stroke="#454E4E" stroke-width="0.8" stroke-linejoin="round"/>' +
+          '<path d="M76,74 L103,60 C105,59 107,63.5 105,64.8 L78,78.8 C76,79.8 74,75.2 76,74 Z" fill="url(#' + id + '_c)" stroke="#454E4E" stroke-width="0.75"/>' +
+          '</g></svg>',
+        front: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
+          '<g transform="rotate(22 52 50)">' +
+          '<path d="M37,45.5 C37,42 43.8,42 44,45.5 L45,58.5 C45.2,61.6 38.4,61.8 38.2,58.5 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M44.5,45.5 C44.5,42 51.3,42 51.5,45.5 L52.5,58.8 C52.7,62 45.8,62 45.6,58.8 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M52,45.8 C52,42.3 58.6,42.3 58.8,45.8 L59.6,58.2 C59.8,61.2 53.2,61.2 53,58.2 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M59.2,46.4 C59.2,43.2 65.2,43.2 65.4,46.4 L66,57 C66.2,59.8 60.4,59.8 60.2,57 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.7"/>' +
+          '<path d="M39,43 C38,38.5 44,36.8 53,38.5 C61,40 64,44.5 59.5,46.8 C54,48.5 44,46.5 39,43 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.8"/>' +
+          '<path d="M40,51 L43.5,51 M47,51.2 L51,51.2 M54,51.4 L58,51.4" fill="none" stroke="#85908D" stroke-width="0.55"/>' +
+          '</g></svg>'
+      };
+    }
+    if (pose === 'cleave') {
+      // Heavy balanced pinch-bolster butcher grip locked at 24 deg (grip 52,48)
+      return {
+        back: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id) +
+          '<g transform="rotate(24 52 48)">' +
+          '<path d="M38,40 C54,34 74,36 86,48 L102,76 L78,88 C64,74 48,64 40,56 Z" fill="url(#' + id + '_d)" stroke="#454E4E" stroke-width="0.8" stroke-linejoin="round"/>' +
+          '<path d="M74,73 L102,59 C104,58 106,62.5 104,63.8 L76,77.8 C74,78.8 72,74.2 74,73 Z" fill="url(#' + id + '_c)" stroke="#454E4E" stroke-width="0.75"/>' +
+          '</g></svg>',
+        front: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
+          '<g transform="rotate(24 52 48)">' +
+          '<path d="M38,43.5 C38,40 45,40 45.2,43.5 L46.2,57.5 C46.4,60.6 39.4,60.8 39.2,57.5 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M45.8,43.8 C45.8,40.2 52.8,40.2 53,43.8 L54,57.8 C54.2,61 47.2,61 47,57.8 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M53.5,44.2 C53.5,40.8 60.2,40.8 60.4,44.2 L61.2,57.2 C61.4,60.2 54.6,60.2 54.4,57.2 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.75"/>' +
+          '<path d="M60.8,45 C60.8,41.8 66.8,41.8 67,45 L67.6,56 C67.8,58.6 62,58.6 61.8,56 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.7"/>' +
+          // Solid thumb braced onto bolster cheek
+          '<path d="M29,39.5 C29,35 36,33.5 46,35.5 C56,37.5 62,42 60,45 C57.5,47.5 49,45.5 41,44 C33.5,42.6 29,42.8 29,39.5 Z" fill="url(#' + id + 'f_g)" stroke="#444E4E" stroke-width="0.8"/>' +
+          '<ellipse cx="35.5" cy="39" rx="2.6" ry="1.5" fill="#FFFFFF" opacity="0.45"/>' +
+          '</g></svg>'
+      };
+    }
+    // pose === 'gauze' (graceful flat pressing fingertips)
     return {
       back: '',
-      front: '<svg viewBox="0 0 112 128" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
-        '<path d="M54,126 L48,96 C38,84 26,64 20,46 C18,39 25,36 28,42 L34,58 L29,34 C28,27 36,26 38,33 L44,54 L42,32 C42,25 50,25 51,32 L54,55 L56,37 C57,31 64,33 63,39 L63,62 C70,74 78,86 82,102 L86,126 Z" fill="url(#' + id + 'f_gl)" stroke="#56585A" stroke-width="1.25" stroke-linejoin="round"/>' +
-        '<path d="M36,41 Q44,43 52,41 M45,74 Q58,76 68,71" fill="none" stroke="#9D958B" stroke-width="0.8" stroke-linecap="round" opacity="0.7"/>' +
-        '<path d="M50,108 L85,104 C87,104 87.5,109.5 85,110 L51,114 C48.5,114.2 48,108.2 50,108 Z" fill="url(#' + id + 'f_cf)" stroke="#56585A" stroke-width="1.1"/></svg>'
+      front: '<svg viewBox="0 0 108 118" xmlns="http://www.w3.org/2000/svg">' + gloveDefs(id + 'f') +
+        '<path d="M52,116 L47,89 C38,78 27,60 22,43 C20,37 26,35 29,40 L34,54 L30,33 C29,27 36,26 38,32 L43,51 L41,31 C41,25 48,25 49,31 L52,52 L54,36 C55,31 61,32.5 60,38 L60,59 C67,70 74,81 78,96 L81,116 Z" fill="url(#' + id + 'f_g)" stroke="#485252" stroke-width="0.85" stroke-linejoin="round"/>' +
+        '<path d="M36,39 Q43,41 50,39 M44,69 Q56,71 65,66" fill="none" stroke="#85908D" stroke-width="0.65" stroke-linecap="round" opacity="0.68"/>' +
+        '<path d="M48,100 L80,96 C82,96 82.5,101 80,101.4 L49,105.4 C46.8,105.6 46.2,100.2 48,100 Z" fill="url(#' + id + 'f_c)" stroke="#485252" stroke-width="0.75"/></svg>'
     };
   }
 
   let trayEl, handEl, handBackEl, handToolEl, handFrontEl;
   let lampTimers = [], activeMode = false, equippedTool = 'scalpel';
-  let tipPos = { x: 160, y: 260 };
+  let tipPos = { x: 160, y: 260 }, pendingTip = null, tipRaf = 0;
   let slabSwipe = { active: false, id: null, prevX: 0, prevY: 0 };
+
+  function upgradeLampMarkup() {
+    const lampEl = document.getElementById('orLamp');
+    if (!lampEl || lampEl.dataset.upgraded) return;
+    lampEl.dataset.upgraded = '1';
+    lampEl.innerHTML =
+      '<div class="or-lamp-arm"></div>' +
+      '<div class="or-lamp-hood"><div class="or-lamp-ring">' +
+      '<span class="or-led"></span><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span>' +
+      '</div></div><div class="or-lamp-glow"></div>';
+  }
 
   function renderTray() {
     if (!trayEl) return;
@@ -200,7 +253,7 @@
         e.stopPropagation();
         equipTool(btn.dataset.tool, btn);
         const r = btn.getBoundingClientRect();
-        moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5);
+        moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5, true);
       });
     });
   }
@@ -231,17 +284,26 @@
         b.setAttribute('aria-pressed', String(eq));
       });
     }
-    if (activeMode) moveHandToTip(tipPos.x, tipPos.y);
+    if (activeMode) moveHandToTip(tipPos.x, tipPos.y, true);
   }
 
-  function moveHandToTip(sx, sy) {
+  function flushHandPos() {
+    tipRaf = 0;
+    if (!activeMode || !handEl || !pendingTip) return;
+    const off = computeTipOffset(equippedTool);
+    handEl.classList.add('is-visible');
+    handEl.style.transform = 'translate3d(' + (pendingTip.x - off.x).toFixed(1) + 'px,' + (pendingTip.y - off.y).toFixed(1) + 'px,0)';
+    pendingTip = null;
+  }
+
+  function moveHandToTip(sx, sy, immediate) {
     if (!activeMode || !handEl) return;
     const cx = Math.max(0, Math.min(window.innerWidth, sx));
     const cy = Math.max(0, Math.min(window.innerHeight, sy));
     tipPos.x = cx; tipPos.y = cy;
-    const off = computeTipOffset(equippedTool);
-    handEl.classList.add('is-visible');
-    handEl.style.transform = 'translate3d(' + (cx - off.x).toFixed(1) + 'px,' + (cy - off.y).toFixed(1) + 'px,0)';
+    pendingTip = { x: cx, y: cy };
+    if (immediate) { if (tipRaf) { cancelAnimationFrame(tipRaf); tipRaf = 0; } flushHandPos(); }
+    else if (!tipRaf) tipRaf = requestAnimationFrame(flushHandPos);
   }
 
   function equipTool(id, slotBtn) {
@@ -251,9 +313,9 @@
     if (slotBtn) { slotBtn.classList.remove('is-flash'); void slotBtn.offsetWidth; slotBtn.classList.add('is-flash'); }
     const b = window.__CS_BRIDGE__;
     if (b) {
-      b.playPickup();
+      b.playPickup(id);
       if (!equippedTool) b.notify('Empty hand');
-      else if (equippedTool === 'gauze') b.notify('Gauze — wipe blood');
+      else if (equippedTool === 'gauze') b.notify('Gauze — swipe blood streak to clean');
       else { b.setBlade(equippedTool); b.notify('Equipped: ' + (id === 'cleave' ? 'Cleaver' : id.charAt(0).toUpperCase() + id.slice(1))); }
     }
   }
@@ -278,9 +340,9 @@
     if (!activeMode || document.hidden) return;
     lampTimers.push(setTimeout(() => {
       if (!activeMode || document.hidden) return;
-      const pat = Math.random() < 0.3
-        ? [['lamp-off', 130], ['', 90], ['lamp-dim', 150], ['lamp-off', 460 + Math.random() * 520], ['', 110]]
-        : [['lamp-dim', 75], ['', 65], ['lamp-off', 90], ['lamp-dim', 100], ['', 90]];
+      const pat = Math.random() < 0.28
+        ? [['lamp-off', 110], ['', 100], ['lamp-dim', 160], ['lamp-off', 380 + Math.random() * 420], ['', 140]]
+        : [['lamp-dim', 80], ['', 75], ['lamp-dim', 110], ['', 120]];
       let d = 0;
       pat.forEach(([cls, dur]) => {
         lampTimers.push(setTimeout(() => {
@@ -290,13 +352,12 @@
         }, d));
         d += dur;
       });
-      lampTimers.push(setTimeout(scheduleLampFlicker, d + 280));
-    }, 3200 + Math.random() * 6800));
+      lampTimers.push(setTimeout(scheduleLampFlicker, d + 400));
+    }, 4500 + Math.random() * 7500));
   }
 
   function cancelInteractions() {
     slabSwipe.active = false; slabSwipe.id = null;
-    if (handEl) handEl.classList.remove('is-pressing');
     if (window.__CS_BRIDGE__ && window.__CS_BRIDGE__.cancelPointer) window.__CS_BRIDGE__.cancelPointer();
   }
 
@@ -305,6 +366,7 @@
     activeMode = room === 'hospital';
     document.body.classList.toggle('mode-hospital', activeMode);
     if (activeMode) {
+      upgradeLampMarkup();
       const b = window.__CS_BRIDGE__;
       if (b) {
         const cur = b.getBlade();
@@ -312,7 +374,7 @@
         if (cur === 'claw') b.setBlade('scalpel');
       }
       renderTray(); updateHandVisual();
-      moveHandToTip(window.innerWidth * 0.38, window.innerHeight * 0.44);
+      moveHandToTip(window.innerWidth * 0.36, window.innerHeight * 0.44, true);
       scheduleLampFlicker();
     } else {
       clearLampTimer();
@@ -331,29 +393,30 @@
     handBackEl = document.getElementById('orHandBack');
     handToolEl = document.getElementById('orHandTool');
     handFrontEl = document.getElementById('orHandFront');
+    upgradeLampMarkup();
+
     const slab = document.getElementById('slashCanvas');
     if (slab) {
       slab.addEventListener('pointerdown', (e) => {
         if (!activeMode || (e.button !== undefined && e.button !== 0) || slabSwipe.active) return;
         slabSwipe = { active: true, id: e.pointerId, prevX: e.clientX, prevY: e.clientY };
-        moveHandToTip(e.clientX, e.clientY);
-        if (handEl) handEl.classList.add('is-pressing');
+        moveHandToTip(e.clientX, e.clientY, true);
         if (equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, null, null);
       }, true);
       slab.addEventListener('pointermove', (e) => {
         if (!activeMode || !slabSwipe.active || e.pointerId !== slabSwipe.id) return;
-        moveHandToTip(e.clientX, e.clientY);
+        moveHandToTip(e.clientX, e.clientY, false);
         if (equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, slabSwipe.prevX, slabSwipe.prevY);
         slabSwipe.prevX = e.clientX; slabSwipe.prevY = e.clientY;
       }, true);
       const endSlab = (e) => {
         if (!slabSwipe.active || (e && e.pointerId !== undefined && e.pointerId !== slabSwipe.id)) return;
         slabSwipe.active = false; slabSwipe.id = null;
-        if (handEl) handEl.classList.remove('is-pressing');
       };
       slab.addEventListener('pointerup', endSlab, true);
       slab.addEventListener('pointercancel', endSlab, true);
     }
+
     const presets = document.getElementById('roomModePresets');
     if (presets) {
       presets.querySelectorAll('.seg-btn').forEach((btn) => {
@@ -365,7 +428,8 @@
         });
       });
     }
-    const onResize = () => { if (activeMode) moveHandToTip(tipPos.x, tipPos.y); };
+
+    const onResize = () => { if (activeMode) moveHandToTip(tipPos.x, tipPos.y, true); };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     window.addEventListener('blur', cancelInteractions);

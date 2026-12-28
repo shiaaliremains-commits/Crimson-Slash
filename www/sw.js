@@ -1,4 +1,4 @@
-const CACHE_NAME = 'crimson-slash-v7.3.0';
+const CACHE_NAME = 'crimson-slash-v7.4.0';
 const CORE_ASSETS = ['./','./index.html','./styles.css','./hospital.css','./app.js','./hospital.js','./manifest.json'];
 const STATIC_RE = /\.(html|css|js|json|png|svg|webp|woff2?)$/i;
 
