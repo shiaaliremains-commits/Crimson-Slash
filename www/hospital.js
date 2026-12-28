@@ -10,22 +10,15 @@
     { id: 'hand',    label: 'Hand',    kind: 'empty' }
   ];
 
-  // Real 3D MIT hand PNG models from microsoft/fluentui-emoji (stored offline in www/assets/hands/)
-  const HAND_IMG = {
-    open:  { src: './assets/hands/open.png',  l: 14, t: 12, w: 80, h: 80, rot: -6  },
-    pinch: { src: './assets/hands/pinch.png', l: 30, t: 12, w: 78, h: 78, rot: 22  },
-    fist:  { src: './assets/hands/fist.png',  l: 20, t: 24, w: 72, h: 72, rot: 20  },
-    press: { src: './assets/hands/press.png', l: 16, t: 8,  w: 78, h: 78, rot: -8  }
-  };
-
-  // Exact 1:1 tip alignment + wrist/palm grab hit box
+  // Exact 1:1 tip alignment inside 84x96 line-art handEl.
+  // grab = palm & wrist hit box ONLY (never blocks UI buttons or tray).
   const TOOL_GEOM = {
-    scalpel: { w: 132, h: 30, tipX: 4,  tipY: 16.5, pivotX: 64,  pivotY: 16, gripX: 46, gripY: 44, angle: 34, pose: 'pinch', grab: { l: 42, t: 26, w: 62, h: 66 } },
-    knife:   { w: 138, h: 40, tipX: 4,  tipY: 17,   pivotX: 90,  pivotY: 20, gripX: 50, gripY: 48, angle: 26, pose: 'pinch', grab: { l: 42, t: 28, w: 62, h: 66 } },
-    katana:  { w: 174, h: 40, tipX: 4,  tipY: 14,   pivotX: 132, pivotY: 20, gripX: 52, gripY: 50, angle: 22, pose: 'fist',  grab: { l: 28, t: 32, w: 62, h: 64 } },
-    cleave:  { w: 136, h: 56, tipX: 12, tipY: 42,   pivotX: 96,  pivotY: 20, gripX: 52, gripY: 48, angle: 24, pose: 'fist',  grab: { l: 28, t: 32, w: 62, h: 64 } },
-    gauze:   { w: 66,  h: 44, tipX: 33, tipY: 22,   pivotX: 33,  pivotY: 22, gripX: 44, gripY: 52, angle: -8, pose: 'press', grab: { l: 24, t: 24, w: 66, h: 64 } },
-    hand:    { tipOffX: 40, tipOffY: 18, pose: 'open', grab: { l: 26, t: 36, w: 58, h: 58 } }
+    scalpel: { w: 132, h: 30, tipX: 4,  tipY: 16.5, pivotX: 70,  pivotY: 16, gripX: 47, gripY: 44, angle: 26, pose: 'fist',  grab: { l: 16, t: 40, w: 58, h: 56 } },
+    knife:   { w: 138, h: 40, tipX: 4,  tipY: 17,   pivotX: 96,  pivotY: 20, gripX: 47, gripY: 44, angle: 24, pose: 'fist',  grab: { l: 16, t: 40, w: 58, h: 56 } },
+    katana:  { w: 174, h: 40, tipX: 4,  tipY: 14,   pivotX: 138, pivotY: 20, gripX: 47, gripY: 44, angle: 20, pose: 'fist',  grab: { l: 16, t: 40, w: 58, h: 56 } },
+    cleave:  { w: 136, h: 56, tipX: 12, tipY: 42,   pivotX: 102, pivotY: 20, gripX: 47, gripY: 44, angle: 22, pose: 'fist',  grab: { l: 16, t: 40, w: 58, h: 56 } },
+    gauze:   { w: 66,  h: 44, tipX: 33, tipY: 22,   pivotX: 33,  pivotY: 22, gripX: 45, gripY: 38, angle: -6, pose: 'gauze', grab: { l: 16, t: 42, w: 58, h: 54 } },
+    hand:    { tipOffX: 30.5, tipOffY: 14, pose: 'open', grab: { l: 18, t: 46, w: 52, h: 50 } }
   };
 
   function logWarn(scope, err) {
@@ -41,13 +34,39 @@
     return { x: g.gripX + dx * cos - dy * sin, y: g.gripY + dx * sin + dy * cos };
   }
 
+  function openHandSVG(attr) {
+    return '<svg viewBox="0 0 84 96" xmlns="http://www.w3.org/2000/svg"' + (attr || '') + '>' +
+      '<path d="M30,95 L30,83 C30,76 22,72 15,63 L7,48 C5,42 12,38 17,44 L25,52 ' +
+      'L25,14 A5.5,5.5 0 0,1 36,14 L36,9 A5.5,5.5 0 0,1 47,9 L47,14 A5.5,5.5 0 0,1 58,14 ' +
+      'L58,26 A5.5,5.5 0 0,1 69,26 L69,62 C69,71 61,76 61,83 L61,95" ' +
+      'fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M25,52 C26,58 22,64 19,69 M36,14 L36,48 M47,9 L47,48 M58,14 L58,48" ' +
+      'fill="none" stroke="#5E5E5E" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+
+  function fistLayers(rotDeg) {
+    const tf = ' transform="rotate(' + rotDeg + ' 47 44)"';
+    const back = '<svg viewBox="0 0 84 96" xmlns="http://www.w3.org/2000/svg"><g' + tf + '>' +
+      '<path d="M30,95 L30,83 C30,76 22,72 15,62 C10,55 7,44 10,36 C13,30 19,29 25,31 ' +
+      'L25,28 A5.5,5.5 0 0,1 36,28 A5.5,5.5 0 0,1 47,25 A5.5,5.5 0 0,1 58,28 A5.5,5.5 0 0,1 69,36 ' +
+      'L69,62 C69,71 61,76 61,83 L61,95" fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+    const front = '<svg viewBox="0 0 84 96" xmlns="http://www.w3.org/2000/svg"><g' + tf + '>' +
+      '<path d="M25,32 C17,30 10,33 10,42 C10,50 15,59 20,66 C23,60 25,52 25,44 Z" fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M25,52 L25,29 A5.5,5.5 0 0,1 36,29 L36,52 C36,55 25,55 25,52 Z" fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linejoin="round"/>' +
+      '<path d="M36,52 L36,24 A5.5,5.5 0 0,1 47,24 L47,52 C47,55 36,55 36,52 Z" fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linejoin="round"/>' +
+      '<path d="M47,52 L47,29 A5.5,5.5 0 0,1 58,29 L58,52 C58,55 47,55 47,52 Z" fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linejoin="round"/>' +
+      '<path d="M58,52 L58,36 A5.5,5.5 0 0,1 69,36 L69,52 C69,55 58,55 58,52 Z" fill="#FFFFFF" stroke="#5E5E5E" stroke-width="3.4" stroke-linejoin="round"/>' +
+      '<path d="M22,52 L69,52" fill="none" stroke="#5E5E5E" stroke-width="3.4" stroke-linecap="round"/>' +
+      '<path d="M25,32 C26,44 23,56 19,65" fill="none" stroke="#5E5E5E" stroke-width="3.4" stroke-linecap="round"/></g></svg>';
+    return { back, front };
+  }
+
   function toolSVG(id, pfx) {
     const p = pfx + '_' + id;
     if (id === 'scalpel') {
       return '<svg viewBox="0 0 132 30" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFD9D9"/><stop offset="0.34" stop-color="#F8FAFA"/><stop offset="0.62" stop-color="#AAB6B6"/><stop offset="0.86" stop-color="#6B7575"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
-        '<linearGradient id="' + p + '_hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBEB"/><stop offset="0.24" stop-color="#B8C2C1"/><stop offset="0.6" stop-color="#737D7D"/><stop offset="0.9" stop-color="#4F5858"/><stop offset="1" stop-color="#8A9494"/></linearGradient>' +
-        '</defs>' +
+        '<linearGradient id="' + p + '_hd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EBEB"/><stop offset="0.24" stop-color="#B8C2C1"/><stop offset="0.6" stop-color="#737D7D"/><stop offset="0.9" stop-color="#4F5858"/><stop offset="1" stop-color="#8A9494"/></linearGradient></defs>' +
         '<path d="M4,16.5 C10,12.5 23,11.2 38,11.4 L43,12.2 L43,18.4 C32,21.2 14,21.2 4,16.5 Z" fill="url(#' + p + '_bl)" stroke="#232A2A" stroke-width="0.65" stroke-linejoin="round"/>' +
         '<path d="M6,16.8 C15,19.2 30,19.2 41,17.3 L41,18.2 C30,20.4 14,20.4 6,16.8 Z" fill="#FFFFFF" opacity="0.88"/>' +
         '<rect x="36" y="13.8" width="9" height="2" rx="0.8" fill="#1F2525" opacity="0.82"/>' +
@@ -60,8 +79,7 @@
       return '<svg viewBox="0 0 138 40" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#879292"/><stop offset="0.28" stop-color="#EFF4F4"/><stop offset="0.58" stop-color="#BAC5C4"/><stop offset="0.86" stop-color="#586262"/><stop offset="1" stop-color="#F7FAFA"/></linearGradient>' +
         '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B4229"/><stop offset="0.4" stop-color="#4A2B18"/><stop offset="0.85" stop-color="#28140A"/><stop offset="1" stop-color="#190B05"/></linearGradient>' +
-        '<linearGradient id="' + p + '_br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0D088"/><stop offset="0.5" stop-color="#AE843A"/><stop offset="1" stop-color="#5E4215"/></linearGradient>' +
-        '</defs>' +
+        '<linearGradient id="' + p + '_br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0D088"/><stop offset="0.5" stop-color="#AE843A"/><stop offset="1" stop-color="#5E4215"/></linearGradient></defs>' +
         '<path d="M4,17 C16,13 40,12.2 68,12.6 L68,26.8 C44,28.8 18,26.4 4,17 Z" fill="url(#' + p + '_bl)" stroke="#1E2424" stroke-width="0.7" stroke-linejoin="round"/>' +
         '<path d="M5,17.4 C19,24.8 43,26.8 66,24.6 L66,26 C42,28.2 18,26 5,17.4 Z" fill="#FFFFFF" opacity="0.76"/>' +
         '<path d="M12,18.4 C28,18.8 48,19.4 66,19.4" fill="none" stroke="#626D6D" stroke-width="0.55" opacity="0.48"/>' +
@@ -76,8 +94,7 @@
       return '<svg viewBox="0 0 174 40" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_ji" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A9494"/><stop offset="0.32" stop-color="#F7FAFA"/><stop offset="0.65" stop-color="#C6CFCE"/><stop offset="0.9" stop-color="#727D7D"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
         '<linearGradient id="' + p + '_hb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1D18A"/><stop offset="0.5" stop-color="#B68B3C"/><stop offset="1" stop-color="#5B4116"/></linearGradient>' +
-        '<linearGradient id="' + p + '_ts" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C5044"/><stop offset="0.5" stop-color="#26201B"/><stop offset="1" stop-color="#0E0B09"/></linearGradient>' +
-        '</defs>' +
+        '<linearGradient id="' + p + '_ts" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C5044"/><stop offset="0.5" stop-color="#26201B"/><stop offset="1" stop-color="#0E0B09"/></linearGradient></defs>' +
         '<path d="M4,14 C30,21 68,23.6 106,18.4 L106,23.8 C68,29.2 30,26.6 8.5,18.8 C5.5,17.2 4.2,15.6 4,14 Z" fill="url(#' + p + '_ji)" stroke="#1C2222" stroke-width="0.65" stroke-linejoin="round"/>' +
         '<path d="M9,18.4 Q16,21.2 23,20.4 T38,23.2 T54,24.4 T70,24.2 T86,23.2 T103,21.4" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.8"/>' +
         '<path d="M104,17.8 L111.5,17.2 L111.5,23.8 L104,24.4 Z" fill="url(#' + p + '_hb)" stroke="#2F210A" stroke-width="0.55"/>' +
@@ -89,8 +106,7 @@
     if (id === 'cleave') {
       return '<svg viewBox="0 0 136 56" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_bl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454B4B"/><stop offset="0.34" stop-color="#6C7474"/><stop offset="0.62" stop-color="#B8C1C0"/><stop offset="0.88" stop-color="#E2E8E7"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>' +
-        '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6F432A"/><stop offset="0.45" stop-color="#492A17"/><stop offset="1" stop-color="#201007"/></linearGradient>' +
-        '</defs>' +
+        '<linearGradient id="' + p + '_wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6F432A"/><stop offset="0.45" stop-color="#492A17"/><stop offset="1" stop-color="#201007"/></linearGradient></defs>' +
         '<path d="M12,8 C40,6 66,8 78,11 L78,44 C52,50 24,48.5 12,42 C9.5,30 9.5,19 12,8 Z" fill="url(#' + p + '_bl)" stroke="#1B2020" stroke-width="0.8" stroke-linejoin="round"/>' +
         '<path d="M12,8 C40,6 66,8 78,11 L78,23 C48,22 26,23 10.6,22 C10.8,16 11.3,11.5 12,8 Z" fill="#2A2F2F" opacity="0.42"/>' +
         '<circle cx="19" cy="16" r="3.2" fill="#181C1C" stroke="#758080" stroke-width="0.7"/>' +
@@ -110,15 +126,48 @@
         '<rect x="6.5" y="7.5" width="52" height="28" rx="4" fill="url(#' + p + '_wv)" transform="rotate(1.5 33 22)"/>' +
         '<path d="M10,12 Q33,8 56,12.5" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.72"/></svg>';
     }
-    return '<img src="./assets/hands/open.png" alt="Hand" draggable="false" />';
+    return openHandSVG('');
   }
 
-  let trayEl, handEl, handBackEl, handToolEl, handFrontEl, handGrabEl;
-  let lampTimers = [], activeMode = false, equippedTool = 'scalpel';
+  let trayEl, handEl, handBackEl, handToolEl, handFrontEl, handGrabEl, tipDotEl;
+  let lampTimers = [], activeMode = false, equippedTool = 'scalpel', engageMode = false;
   let tipPos = { x: 160, y: 260 }, pendingTip = null, tipRaf = 0;
   let slabSwipe = { active: false, id: null, prevX: 0, prevY: 0 };
   let handDrag = { active: false, id: null, offX: 0, offY: 0, prevX: 0, prevY: 0, carving: false, wiping: false };
 
+  function ensureTipDot() {
+    if (!tipDotEl) {
+      tipDotEl = document.createElement('div');
+      tipDotEl.className = 'or-tip-dot';
+      tipDotEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tipDotEl);
+    }
+  }
+  function updateEngageUI() {
+    const moveBtn = trayEl && trayEl.querySelector('[data-eng="move"]');
+    const actBtn = trayEl && trayEl.querySelector('[data-eng="act"]');
+    if (moveBtn && actBtn) {
+      moveBtn.classList.toggle('is-move', !engageMode || !equippedTool);
+      actBtn.disabled = !equippedTool;
+      const isGauze = equippedTool === 'gauze';
+      actBtn.textContent = isGauze ? 'WIPE' : 'CUT';
+      actBtn.classList.toggle('is-cut', engageMode && Boolean(equippedTool) && !isGauze);
+      actBtn.classList.toggle('is-wipe', engageMode && isGauze);
+    }
+    if (tipDotEl) {
+      tipDotEl.classList.toggle('is-visible', activeMode && Boolean(equippedTool) && !engageMode);
+      tipDotEl.classList.toggle('is-wipe', equippedTool === 'gauze');
+    }
+  }
+  function setEngage(next) {
+    cancelInteractions();
+    engageMode = Boolean(next && equippedTool);
+    updateEngageUI();
+    if (window.__CS_BRIDGE__) {
+      const msg = !engageMode ? 'Move mode — safe positioning' : (equippedTool === 'gauze' ? 'Wipe mode active' : 'Cut mode active');
+      window.__CS_BRIDGE__.notify(msg);
+    }
+  }
   function upgradeLampMarkup() {
     const lampEl = document.getElementById('orLamp');
     if (!lampEl || lampEl.dataset.upgraded) return;
@@ -137,7 +186,6 @@
     });
     return found;
   }
-
   function renderTray() {
     if (!trayEl) return;
     let html = '<div class="or-tray-head">Tools</div><div class="or-tool-grid">';
@@ -146,7 +194,9 @@
       html += '<button type="button" class="or-tool-slot' + (eq ? ' is-equipped' : '') + '" data-tool="' + t.id + '" aria-label="' + t.label + '" aria-pressed="' + String(eq) + '">' +
         '<span class="or-grab-ring"></span><div class="or-slot-svg">' + toolSVG(t.id, 'tr') + '</div><span class="or-slot-label">' + t.label + '</span></button>';
     }
-    html += '</div><div class="or-tray-hint">Tap or drop<br>hand here</div>';
+    html += '</div><div class="or-engage-seg" role="group" aria-label="Tool action mode">' +
+      '<button type="button" class="or-eng-btn" data-eng="move">MOVE</button>' +
+      '<button type="button" class="or-eng-btn" data-eng="act">CUT</button></div>';
     trayEl.innerHTML = html;
     trayEl.querySelectorAll('.or-tool-slot').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -154,46 +204,42 @@
         const r = btn.getBoundingClientRect(); moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5, true);
       });
     });
+    trayEl.querySelectorAll('.or-eng-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => { e.stopPropagation(); setEngage(btn.dataset.eng === 'act'); });
+    });
+    updateEngageUI();
   }
-
   function updateHandVisual() {
     if (!handEl) return;
     const g = TOOL_GEOM[equippedTool || 'hand'] || TOOL_GEOM.hand;
-    const hm = HAND_IMG[g.pose] || HAND_IMG.open;
     if (equippedTool) {
       handToolEl.style.display = 'block';
-      handToolEl.style.width = g.w + 'px';
-      handToolEl.style.height = g.h + 'px';
-      handToolEl.style.left = (g.gripX - g.pivotX) + 'px';
-      handToolEl.style.top = (g.gripY - g.pivotY) + 'px';
+      handToolEl.style.width = g.w + 'px'; handToolEl.style.height = g.h + 'px';
+      handToolEl.style.left = (g.gripX - g.pivotX) + 'px'; handToolEl.style.top = (g.gripY - g.pivotY) + 'px';
       handToolEl.style.transformOrigin = g.pivotX + 'px ' + g.pivotY + 'px';
       handToolEl.style.transform = 'rotate(' + g.angle + 'deg)';
       handToolEl.innerHTML = toolSVG(equippedTool, 'hd');
-    } else {
-      handToolEl.style.display = 'none';
-      handToolEl.innerHTML = '';
-    }
+    } else { handToolEl.style.display = 'none'; handToolEl.innerHTML = ''; }
     if (handGrabEl && g.grab) {
       handGrabEl.style.left = g.grab.l + 'px'; handGrabEl.style.top = g.grab.t + 'px';
       handGrabEl.style.width = g.grab.w + 'px'; handGrabEl.style.height = g.grab.h + 'px';
     }
-    const imgHtml = '<img class="or-hand-img" src="' + hm.src + '" alt="" draggable="false" style="left:' + hm.l + 'px;top:' + hm.t + 'px;width:' + hm.w + 'px;height:' + hm.h + 'px;transform:rotate(' + hm.rot + 'deg)" />';
-    handBackEl.innerHTML = '';
-    handFrontEl.innerHTML = imgHtml;
-    if (trayEl) {
-      trayEl.querySelectorAll('.or-tool-slot').forEach((b) => {
-        const eq = b.dataset.tool === 'hand' ? !equippedTool : b.dataset.tool === equippedTool;
-        b.classList.toggle('is-equipped', eq); b.setAttribute('aria-pressed', String(eq));
-      });
-    }
+    if (g.pose === 'open') { handBackEl.innerHTML = openHandSVG(''); handFrontEl.innerHTML = ''; }
+    else if (g.pose === 'gauze') { handBackEl.innerHTML = ''; handFrontEl.innerHTML = openHandSVG(' style="transform:scale(0.84) rotate(-6deg);transform-origin:45px 46px"'); }
+    else { const f = fistLayers(g.angle); handBackEl.innerHTML = f.back; handFrontEl.innerHTML = f.front; }
+    if (trayEl) trayEl.querySelectorAll('.or-tool-slot').forEach((b) => {
+      const eq = b.dataset.tool === 'hand' ? !equippedTool : b.dataset.tool === equippedTool;
+      b.classList.toggle('is-equipped', eq); b.setAttribute('aria-pressed', String(eq));
+    });
+    updateEngageUI();
     if (activeMode) moveHandToTip(tipPos.x, tipPos.y, true);
   }
-
   function flushHandPos() {
     tipRaf = 0; if (!activeMode || !handEl || !pendingTip) return;
     const off = computeTipOffset(equippedTool);
     handEl.classList.add('is-visible');
     handEl.style.transform = 'translate3d(' + (pendingTip.x - off.x).toFixed(1) + 'px,' + (pendingTip.y - off.y).toFixed(1) + 'px,0)';
+    if (tipDotEl) tipDotEl.style.transform = 'translate3d(' + (pendingTip.x - 4.5).toFixed(1) + 'px,' + (pendingTip.y - 4.5).toFixed(1) + 'px,0)';
     pendingTip = null;
   }
   function moveHandToTip(sx, sy, immediate) {
@@ -204,14 +250,17 @@
     else if (!tipRaf) tipRaf = requestAnimationFrame(flushHandPos);
   }
   function equipTool(id, slotBtn) {
-    cancelInteractions(); equippedTool = id === 'hand' ? null : id; updateHandVisual();
+    cancelInteractions();
+    equippedTool = id === 'hand' ? null : id;
+    if (!equippedTool) engageMode = false;
+    updateHandVisual();
     if (slotBtn) { slotBtn.classList.remove('is-flash'); void slotBtn.offsetWidth; slotBtn.classList.add('is-flash'); }
     const b = window.__CS_BRIDGE__;
     if (b) {
       b.playPickup(id);
-      if (!equippedTool) b.notify('Empty hand — drag freely');
-      else if (equippedTool === 'gauze') b.notify('Gauze — wipe blood streak');
-      else { b.setBlade(equippedTool); b.notify('Equipped: ' + (id === 'cleave' ? 'Cleaver' : id.charAt(0).toUpperCase() + id.slice(1))); }
+      if (!equippedTool) b.notify('Empty hand');
+      else if (equippedTool === 'gauze') b.notify('Gauze ready — tap WIPE to clean');
+      else { b.setBlade(equippedTool); b.notify((id === 'cleave' ? 'Cleaver' : id.charAt(0).toUpperCase() + id.slice(1)) + (engageMode ? ' · CUT' : ' · MOVE')); }
     }
   }
   function syncBlade(bladeId) {
@@ -239,10 +288,15 @@
   function setRoomMode(room) {
     cancelInteractions(); activeMode = room === 'hospital'; document.body.classList.toggle('mode-hospital', activeMode);
     if (activeMode) {
-      upgradeLampMarkup(); const b = window.__CS_BRIDGE__;
+      ensureTipDot(); upgradeLampMarkup(); engageMode = false;
+      const b = window.__CS_BRIDGE__;
       if (b) { const cur = b.getBlade(); equippedTool = (cur && cur !== 'claw' && TOOL_GEOM[cur]) ? cur : 'scalpel'; if (cur === 'claw') b.setBlade('scalpel'); }
       renderTray(); updateHandVisual(); moveHandToTip(window.innerWidth * 0.36, window.innerHeight * 0.44, true); scheduleLampFlicker();
-    } else { clearLampTimer(); if (handEl) handEl.classList.remove('is-visible'); }
+    } else {
+      clearLampTimer();
+      if (handEl) handEl.classList.remove('is-visible');
+      if (tipDotEl) tipDotEl.classList.remove('is-visible');
+    }
     const presets = document.getElementById('roomModePresets'), readout = document.getElementById('roomModeReadout');
     if (readout) readout.textContent = activeMode ? 'Operating Room' : 'Classic';
     if (presets) presets.querySelectorAll('.seg-btn').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.room === (activeMode ? 'hospital' : 'classic')));
@@ -253,7 +307,7 @@
     trayEl = document.getElementById('orTray'); handEl = document.getElementById('orHand');
     handBackEl = document.getElementById('orHandBack'); handToolEl = document.getElementById('orHandTool');
     handFrontEl = document.getElementById('orHandFront'); handGrabEl = document.getElementById('orHandGrab');
-    upgradeLampMarkup();
+    ensureTipDot(); upgradeLampMarkup();
 
     if (handGrabEl) {
       handGrabEl.addEventListener('pointerdown', (e) => {
@@ -262,13 +316,14 @@
         handDrag = { active: true, id: e.pointerId, offX: tipPos.x - e.clientX, offY: tipPos.y - e.clientY, prevX: tipPos.x, prevY: tipPos.y, carving: false, wiping: false };
         try { handGrabEl.setPointerCapture(e.pointerId); } catch (err) { logWarn('grab-cap', err); }
         const b = window.__CS_BRIDGE__;
-        if (b && equippedTool && equippedTool !== 'gauze' && isOverSlab(tipPos.x, tipPos.y) && b.extDown) handDrag.carving = b.extDown(tipPos.x, tipPos.y);
-        else if (b && equippedTool === 'gauze' && isOverSlab(tipPos.x, tipPos.y)) { handDrag.wiping = true; b.wipeAt(tipPos.x, tipPos.y, null, null); }
+        if (b && engageMode && equippedTool && equippedTool !== 'gauze' && isOverSlab(tipPos.x, tipPos.y) && b.extDown) handDrag.carving = b.extDown(tipPos.x, tipPos.y);
+        else if (b && engageMode && equippedTool === 'gauze' && isOverSlab(tipPos.x, tipPos.y)) { handDrag.wiping = true; b.wipeAt(tipPos.x, tipPos.y, null, null); }
       });
       handGrabEl.addEventListener('pointermove', (e) => {
         if (!handDrag.active || e.pointerId !== handDrag.id) return; e.stopPropagation();
         const nx = Math.max(0, Math.min(window.innerWidth, e.clientX + handDrag.offX)), ny = Math.max(0, Math.min(window.innerHeight, e.clientY + handDrag.offY));
         moveHandToTip(nx, ny, false); highlightTrayAt(e.clientX, e.clientY);
+        if (!engageMode) return;
         const b = window.__CS_BRIDGE__; if (!b) return;
         if (equippedTool && equippedTool !== 'gauze' && b.extDown) {
           if (isOverSlab(nx, ny)) { if (!handDrag.carving) handDrag.carving = b.extDown(nx, ny); else b.extMove(nx, ny); }
@@ -295,12 +350,12 @@
         if (!activeMode || handDrag.active || (e.button !== undefined && e.button !== 0) || slabSwipe.active) return;
         slabSwipe = { active: true, id: e.pointerId, prevX: e.clientX, prevY: e.clientY };
         moveHandToTip(e.clientX, e.clientY, true);
-        if (equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, null, null);
+        if (engageMode && equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, null, null);
       }, true);
       slab.addEventListener('pointermove', (e) => {
         if (!activeMode || !slabSwipe.active || e.pointerId !== slabSwipe.id) return;
         moveHandToTip(e.clientX, e.clientY, false);
-        if (equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, slabSwipe.prevX, slabSwipe.prevY);
+        if (engageMode && equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, slabSwipe.prevX, slabSwipe.prevY);
         slabSwipe.prevX = e.clientX; slabSwipe.prevY = e.clientY;
       }, true);
       const endSlab = (e) => { if (!slabSwipe.active || (e && e.pointerId !== undefined && e.pointerId !== slabSwipe.id)) return; slabSwipe.active = false; slabSwipe.id = null; };
@@ -325,7 +380,12 @@
     if (saved === 'hospital') setRoomMode('hospital');
   }
 
-  window.__OR_HOSPITAL__ = { setRoomMode, syncBlade, cancelInteractions, blocksCarve: () => activeMode && (!equippedTool || equippedTool === 'gauze') };
+  window.__OR_HOSPITAL__ = {
+    setRoomMode,
+    syncBlade,
+    cancelInteractions,
+    blocksCarve: () => activeMode && (!equippedTool || equippedTool === 'gauze' || !engageMode)
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

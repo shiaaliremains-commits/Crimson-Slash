@@ -44,9 +44,9 @@ body.mode-hospital .or-tray{grid-area:tray;display:flex;flex-direction:column;ga
 .or-grab-ring{position:absolute;inset:0;border:2px solid #FF626A;opacity:0;pointer-events:none}
 .or-tool-slot.is-flash .or-grab-ring{animation:grabPulse .28s ease-out forwards}
 @keyframes grabPulse{0%{opacity:.95;transform:scale(.88)}100%{opacity:0;transform:scale(1.1)}}
-body.mode-hospital .or-hand{display:block;position:fixed;left:0;top:0;width:108px;height:118px;z-index:22;pointer-events:none;transform:translate3d(-260px,-260px,0);will-change:transform;opacity:0;transition:opacity .14s ease}
+body.mode-hospital .or-hand{display:block;position:fixed;left:0;top:0;width:84px;height:96px;z-index:22;pointer-events:none;transform:translate3d(-260px,-260px,0);will-change:transform;opacity:0;transition:opacity .14s ease}
 body.mode-hospital .or-hand.is-visible{opacity:1}
-.or-hand-back,.or-hand-front{position:absolute;inset:0;width:108px;height:118px;pointer-events:none}
+.or-hand-back,.or-hand-front{position:absolute;inset:0;width:84px;height:96px;pointer-events:none}
 .or-hand-back{z-index:1}
 .or-hand-tool{position:absolute;z-index:2;pointer-events:none}
 .or-hand-tool svg,.or-hand-back svg,.or-hand-front svg{width:100%;height:100%;display:block;overflow:visible}
@@ -57,5 +57,13 @@ body.mode-hospital .or-hand.is-visible{opacity:1}
 body.mode-hospital .or-hand.is-holding .or-hand-grab{cursor:grabbing}
 .or-tool-slot.is-hover{border-color:#F6E7D4;box-shadow:inset 0 0 8px rgba(255,235,210,.35)}
 
-.or-hand-img{position:absolute;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none}
-.or-slot-svg img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+
+.or-engage-seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border-radius:.3rem;background:#262928;border:1px solid #121414;margin-top:.12rem}
+.or-eng-btn{border:none;border-radius:.2rem;padding:.34rem .08rem;font-size:.5rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:transparent;color:#9BA3A0;cursor:pointer;touch-action:manipulation;transition:background .14s ease,color .14s ease}
+.or-eng-btn.is-move{background:#E2E8E6;color:#141817}
+.or-eng-btn.is-cut{background:linear-gradient(180deg,#C8242F,#8B1018);color:#FAF3F0}
+.or-eng-btn.is-wipe{background:linear-gradient(180deg,#2F888E,#1D595E);color:#F2FAFA}
+.or-eng-btn:disabled{opacity:.32;pointer-events:none}
+.or-tip-dot{position:fixed;left:0;top:0;width:9px;height:9px;border-radius:999px;border:1.5px solid #FFFFFF;background:rgba(200,32,44,.75);box-shadow:0 0 0 1px rgba(0,0,0,.55);z-index:25;pointer-events:none;opacity:0;will-change:transform,opacity;transform:translate3d(-40px,-40px,0);transition:opacity .12s ease}
+.or-tip-dot.is-visible{opacity:1}
+.or-tip-dot.is-wipe{background:rgba(47,136,142,.8)}
