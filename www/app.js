@@ -64,7 +64,7 @@
   }
 
   const STORAGE_KEY = 'crimson_slash_v6';
-  const MAX_HISTORY = 110, MAX_ACTIVE_CUTS = 10, MAX_ACTIVE_DRIPS = 24, CLOSE_DURATION = 0.44;
+  const MAX_HISTORY = 65, MAX_ACTIVE_CUTS = 4, MAX_ACTIVE_DRIPS = 12, CLOSE_DURATION = 0.44;
   const BLADE_CYCLE = ['scalpel', 'knife', 'katana', 'cleave', 'claw'];
 
   const DEFAULT_SETTINGS = {
@@ -210,7 +210,7 @@
     clearTimeout(sessionSaveTimer); sessionSaveTimer = 0;
     dbPut('session', 'latest', { cuts: slashHistory.slice(-MAX_HISTORY).map(serializeCut), slashCount, inkEnergy, displayDarkness, reachedComplete, bottomPool, savedAt: Date.now() });
   }
-  function scheduleSessionSave() { clearTimeout(sessionSaveTimer); sessionSaveTimer = setTimeout(saveSessionNow, 650); }
+  function scheduleSessionSave() { clearTimeout(sessionSaveTimer); sessionSaveTimer = setTimeout(saveSessionNow, 2500); }
   async function restoreSession() {
     const data = await dbGet('session', 'latest');
     if (!data || !Array.isArray(data.cuts) || data.cuts.length === 0 || slashHistory.length > 0) return;
@@ -502,7 +502,7 @@
     const pat = paperCtx.createPattern(grainCanvas, 'repeat'); if (pat) { paperCtx.save(); paperCtx.globalAlpha = st.isDark ? 0.24 : 0.44; paperCtx.globalCompositeOperation = 'multiply'; paperCtx.fillStyle = pat; paperCtx.fillRect(0,0,w,h); paperCtx.restore(); }
     const edge = paperCtx.createRadialGradient(w*0.5, h*0.48, Math.min(w,h)*0.34, w*0.5, h*0.5, Math.max(w,h)*0.76); edge.addColorStop(0, 'rgba(0,0,0,0)'); edge.addColorStop(1, st.isDark ? 'rgba(0,0,0,0.44)' : 'rgba(52,24,14,0.2)'); paperCtx.fillStyle = edge; paperCtx.fillRect(0,0,w,h);
   }
-  function initMotes() { motes = []; for (let i = 0; i < 10; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 }); }
+  function initMotes() { motes = []; for (let i = 0; i < 0; i++) motes.push({ x:Math.random(), y:Math.random(), r:0.6+Math.random()*1.1, vy:-(0.004+Math.random()*0.008), vx:(Math.random()-0.5)*0.004, phase:Math.random()*Math.PI*2, alpha:0.08+Math.random()*0.14 }); }
   function markDirty() { needsDraw = true; if (!isPageHidden && !rafId) rafId = requestAnimationFrame(tick); }
   function markCutsDirty() { cutsDirty = true; markDirty(); }
   function rebuildCutComposite() {
@@ -576,7 +576,7 @@
   }
   function findCrossings(pts, myWidth, bbox) {
     const hits = [];
-    for (let sIdx = slashHistory.length - 1; sIdx >= 0; sIdx--) {
+    for (let sIdx = slashHistory.length - 1; sIdx >= Math.max(0, slashHistory.length - 28); sIdx--) {
       const other = slashHistory[sIdx], ob = other.bbox; if (bbox.maxX < ob.minX || bbox.minX > ob.maxX || bbox.maxY < ob.minY || bbox.minY > ob.maxY) continue;
       const oPts = other.points; let pairHits = 0, lastHitT = -1;
       for (let i = 0; i < pts.length - 1 && pairHits < 2; i++) for (let j = 0; j < oPts.length - 1; j++) {
@@ -636,7 +636,7 @@
       for (let k = 0; k < full.length - 1; k++) {
         const hit = segIntersect(a, b, full[k], full[k + 1]); if (!hit) continue;
         const upper = full.slice(0, k + 1).concat([{ x: hit.x, y: hit.y, r: full[k].r }]);
-        if (upper.length >= 2) { const parent = slashHistory.find((s) => s.id === d.slashId); if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: upper, endR: full[k].r }); renderBatchedTrail(dripCtx, TONES[d.tone] || TONES.arterial, upper, null, full[k].r, 0.36, dripCanvas.width, dripCanvas.height); }
+        if (upper.length >= 2) { const parent = slashHistory.find((s) => s.id === d.slashId); if (parent && parent.completedDrips.length < 6) parent.completedDrips.push({ trail: upper, endR: full[k].r }); renderBatchedTrail(dripCtx, TONES[d.tone] || TONES.arterial, upper, null, full[k].r, 0.36, dripCanvas.width, dripCanvas.height); }
         const padY = Math.max(0.012, (cutObj ? cutObj.baseW : 0.022) * 0.58), below = full.slice(k + 1).filter((pt) => pt.y > hit.y + padY * 0.4);
         if (d.y > hit.y + padY * 0.5) { d.trail = [{ x: hit.x, y: Math.min(0.98, hit.y + padY), r: d.r }].concat(below); d.lastRecX = d.x; d.lastRecY = d.y; d.guideCut = null; d.slashId = -1; }
         else activeDrips.splice(i, 1);
@@ -647,7 +647,7 @@
   }
   function severActiveDripsByCut(cutObj) { for (let i = 0; i < cutObj.points.length - 1; i++) severActiveDripsBySegment(cutObj.points[i], cutObj.points[i + 1], cutObj); }
   function renderOpticalBead(tc, toneObj, bx, by, rPx, wetness) {
-    if (rPx < 0.8) return; tc.save(); tc.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness*0.14).toFixed(3) + ')'; tc.beginPath(); tc.ellipse(bx+rPx*0.14, by+rPx*0.32, rPx*0.98, rPx*0.92, 0, 0, Math.PI*2); tc.fill();
+    if (rPx < 0.8) return; if (rPx < 3.4) { tc.fillStyle = rgb(mixRgb(toneObj.dried, toneObj.mid, wetness), 0.94); tc.beginPath(); tc.arc(bx, by, rPx, 0, Math.PI * 2); tc.fill(); return; } tc.save(); tc.fillStyle = 'rgba(18,2,4,' + (0.34 + wetness*0.14).toFixed(3) + ')'; tc.beginPath(); tc.ellipse(bx+rPx*0.14, by+rPx*0.32, rPx*0.98, rPx*0.92, 0, 0, Math.PI*2); tc.fill();
     const g = tc.createRadialGradient(bx-rPx*0.28, by-rPx*0.3, rPx*0.08, bx, by+rPx*0.12, rPx*1.25);
     g.addColorStop(0, rgb(mixRgb(toneObj.dried, toneObj.bright, wetness), 0.96)); g.addColorStop(0.58, rgb(mixRgb(toneObj.dried, toneObj.mid, Math.max(0.3, wetness)), 0.97)); g.addColorStop(1, rgb(toneObj.deep, 0.98));
     tc.fillStyle = g; tc.beginPath(); tc.ellipse(bx, by+rPx*0.1, rPx*0.95, rPx*1.1, 0, 0, Math.PI*2); tc.fill();
@@ -713,7 +713,7 @@
     tc.fillStyle = rgb(toneObj.glint, 0.85); tc.beginPath(); tc.ellipse(hx-rPx*0.34, hy-rPx*0.18, Math.max(0.65,rPx*0.32), Math.max(0.45,rPx*0.22), -0.55, 0, Math.PI*2); tc.fill(); tc.restore();
   }
   function bakeDrip(drip) {
-    const parent = slashHistory.find((s) => s.id === drip.slashId); if (parent && parent.completedDrips.length < 18) parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
+    const parent = slashHistory.find((s) => s.id === drip.slashId); if (parent && parent.completedDrips.length < 6) parent.completedDrips.push({ trail: drip.trail, endR: drip.r });
     const toneObj = TONES[drip.tone] || TONES.arterial, w = dripCanvas.width, h = dripCanvas.height;
     renderBatchedTrail(dripCtx, toneObj, drip.trail, null, drip.r, 0.32, w, h);
     const last = drip.trail[drip.trail.length - 1]; if (last && last.y < 0.98) renderOpticalBead(dripCtx, toneObj, last.x*w, last.y*h, drip.r*1.1*Math.min(w,h), 0.34);
@@ -927,7 +927,7 @@
         if (!paused || s.progress < 1) {
           canvasWork = true;
           if (s.progress < 1) s.progress = Math.min(1, s.progress + dt / s.duration);
-          else { s.openProgress = Math.min(1, s.openProgress + dt * 4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 0.55); }
+          else { s.openProgress = Math.min(1, s.openProgress + dt * 4.2); if (!paused) s.wetness = Math.max(0.28, s.wetness - dt * 1.15); }
           let anyPending = false;
           if (!paused && s.progress >= 0.7) {
             for (let b = 0; b < s.bleedNodes.length; b++) { const bn = s.bleedNodes[b]; if (bn.growDelay > 0) { bn.growDelay -= dt; anyPending = true; continue; } if (bn.r < bn.maxR) { bn.r = Math.min(bn.maxR, bn.r + bn.maxR * bn.growRate * dt); anyPending = true; } else if (bn.willDrip && !bn.dripped) { bn.dripped = true; spawnDripFromNode(s, bn); } }

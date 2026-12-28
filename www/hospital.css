@@ -56,3 +56,6 @@ body.mode-hospital .or-hand.is-visible{opacity:1}
 .or-hand-grab{position:absolute;z-index:4;pointer-events:auto;touch-action:none;cursor:grab;border-radius:42%}
 body.mode-hospital .or-hand.is-holding .or-hand-grab{cursor:grabbing}
 .or-tool-slot.is-hover{border-color:#F6E7D4;box-shadow:inset 0 0 8px rgba(255,235,210,.35)}
+
+.or-hand-img{position:absolute;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.or-slot-svg img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
