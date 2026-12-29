@@ -10,21 +10,16 @@
     { id: 'hand',    label: 'Hand',    kind: 'empty' }
   ];
 
-  const HAND_SPRITE = {
-    open:  { src: './assets/hands/open.png',  l: 8,  t: 8,  w: 76, h: 80, rot: 4  },
-    point: { src: './assets/hands/point.png', l: 10, t: 4,  w: 76, h: 82, rot: -4, tipX: 46, tipY: 8 },
-    grab:  { src: './assets/hands/grab.png',  l: 12, t: 8,  w: 78, h: 80, rot: 14 },
-    gauze: { src: './assets/hands/open.png',  l: 12, t: 10, w: 72, h: 76, rot: -4 }
-  };
-
-  // Exact 1:1 tip alignment + wrist/palm grab hit box inside 92x96 handEl
+  // Weapon handles ALWAYS sit at z-index 2 (UNDER the hand image at z-index 3) so they appear gripped inside the fist.
+  // Tip of every blade / bottom edge of dangling gauze / fingertip aligns 1:1 with the cut coordinate.
   const TOOL_GEOM = {
-    scalpel: { w: 132, h: 30, tipX: 4,  tipY: 16.5, pivotX: 68,  pivotY: 16, gripX: 39, gripY: 45, angle: 26, pose: 'grab',  grab: { l: 34, t: 30, w: 54, h: 60 } },
-    knife:   { w: 138, h: 40, tipX: 4,  tipY: 17,   pivotX: 94,  pivotY: 20, gripX: 39, gripY: 45, angle: 24, pose: 'grab',  grab: { l: 34, t: 30, w: 54, h: 60 } },
-    katana:  { w: 174, h: 40, tipX: 4,  tipY: 14,   pivotX: 134, pivotY: 20, gripX: 39, gripY: 45, angle: 20, pose: 'grab',  grab: { l: 34, t: 30, w: 54, h: 60 } },
-    cleave:  { w: 136, h: 56, tipX: 12, tipY: 42,   pivotX: 98,  pivotY: 20, gripX: 39, gripY: 45, angle: 22, pose: 'grab',  grab: { l: 34, t: 30, w: 54, h: 60 } },
-    gauze:   { w: 66,  h: 44, tipX: 33, tipY: 22,   pivotX: 33,  pivotY: 22, gripX: 45, gripY: 42, angle: -8, pose: 'gauze', grab: { l: 18, t: 34, w: 58, h: 56 } },
-    hand:    { tipOffX: 34, tipOffY: 14, pose: 'open', grab: { l: 18, t: 36, w: 58, h: 54 } }
+    scalpel: { w: 152, h: 35, tipX: 4.6,  tipY: 19.2, pivotX: 78,  pivotY: 18.5, gripX: 48, gripY: 52, angle: 50, handRot: -23, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
+    knife:   { w: 154, h: 45, tipX: 4.5,  tipY: 19.1, pivotX: 108, pivotY: 22.5, gripX: 48, gripY: 52, angle: 52, handRot: -21, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
+    katana:  { w: 196, h: 45, tipX: 4.5,  tipY: 15.8, pivotX: 152, pivotY: 22.5, gripX: 48, gripY: 52, angle: 55, handRot: -18, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
+    cleave:  { w: 150, h: 62, tipX: 13.2, tipY: 46.5, pivotX: 112, pivotY: 22,   gripX: 48, gripY: 52, angle: 54, handRot: -19, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
+    // Dangling gauze: top corner pinched inside thumb/fingers (38, 38), rest hangs naturally downward to wipe at (40, 96)
+    gauze:   { w: 46,  h: 64, tipX: 23,   tipY: 60,   pivotX: 22,  pivotY: 6,    gripX: 40, gripY: 40, angle: -4, handRot: 0,   pose: 'pinch', grab: { l: 20, t: 14, w: 64, h: 66 } },
+    hand:    { tipOffX: 46, tipOffY: 14, pose: 'point', grab: { l: 22, t: 26, w: 56, h: 72 } }
   };
 
   function logWarn(scope, err) {
@@ -38,6 +33,38 @@
     const cos = Math.cos(rad), sin = Math.sin(rad);
     const dx = g.tipX - g.pivotX, dy = g.tipY - g.pivotY;
     return { x: g.gripX + dx * cos - dy * sin, y: g.gripY + dx * sin + dy * cos };
+  }
+
+  function handImgHTML(pose, rotDeg) {
+    if (pose === 'grip') {
+      // hand_grip_tilted.png (284x375 -> 68x90). Knuckle grip channel sits at (23, 34) inside 68x90, anchored to (48, 52).
+      return '<img class="or-hand-img" src="./assets/hands/hand_grip_tilted.png" alt="" draggable="false" ' +
+        'style="left:25px;top:18px;width:68px;height:90px;transform-origin:23px 34px;transform:rotate(' + rotDeg + 'deg)" />';
+    }
+    if (pose === 'pinch') {
+      // hand_pinch.png holds the top edge of the dangling gauze pad; falls back cleanly to hand_open.png if not copied yet.
+      return '<img class="or-hand-img" src="./assets/hands/hand_pinch.png" alt="" draggable="false" ' +
+        'onerror="this.onerror=null;this.src=\'./assets/hands/hand_open.png\';" ' +
+        'style="left:16px;top:6px;width:68px;height:68px;transform-origin:34px 36px;transform:rotate(-8deg)" />';
+    }
+    // hand_point_right.png (395x557 -> 60x85) for clean aiming/empty hand
+    return '<img class="or-hand-img" src="./assets/hands/hand_point_right.png" alt="" draggable="false" ' +
+      'style="left:18px;top:10px;width:60px;height:85px" />';
+  }
+
+  function danglingGauzeSVG(pfx) {
+    const p = pfx + '_dgz';
+    return '<svg viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg"><defs>' +
+      '<linearGradient id="' + p + '_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FAF7F1"/><stop offset="0.55" stop-color="#EAE2D5"/><stop offset="1" stop-color="#C8BEAD"/></linearGradient>' +
+      '<pattern id="' + p + '_wv" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0,2.2 L4.5,2.2 M2.2,0 L2.2,4.5" stroke="#9C9282" stroke-width="0.45" opacity="0.48"/></pattern></defs>' +
+      // Back folded hanging sheet
+      '<path d="M18,2 C26,1 34,8 40,26 C44,40 42,56 32,60 C22,62 12,56 9,42 C6,28 11,10 18,2 Z" fill="#BEB5A4" opacity="0.72"/>' +
+      // Main pinched sterile cotton gauze draping downward
+      '<path d="M19,2 C27,2 33,14 37,30 C41,44 37,59 25,61 C14,62 6,52 6,38 C6,24 13,10 19,2 Z" fill="url(#' + p + '_g)" stroke="#746B5C" stroke-width="0.85" stroke-linejoin="round"/>' +
+      '<path d="M19,3 C26,3 32,14 36,30 C40,43 36,57 25,59 C15,60 8,51 8,38 C8,25 14,11 19,3 Z" fill="url(#' + p + '_wv)"/>' +
+      // Soft vertical hanging crease shadows
+      '<path d="M20,8 C22,22 20,40 18,56 M24,10 C28,24 29,40 28,55" fill="none" stroke="#9C9282" stroke-width="0.7" opacity="0.45"/>' +
+      '<path d="M16,12 C12,26 11,40 13,52" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.65"/></svg>';
   }
 
   function toolSVG(id, pfx) {
@@ -61,6 +88,7 @@
         '<linearGradient id="' + p + '_br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0D088"/><stop offset="0.5" stop-color="#AE843A"/><stop offset="1" stop-color="#5E4215"/></linearGradient></defs>' +
         '<path d="M4,17 C16,13 40,12.2 68,12.6 L68,26.8 C44,28.8 18,26.4 4,17 Z" fill="url(#' + p + '_bl)" stroke="#1E2424" stroke-width="0.7" stroke-linejoin="round"/>' +
         '<path d="M5,17.4 C19,24.8 43,26.8 66,24.6 L66,26 C42,28.2 18,26 5,17.4 Z" fill="#FFFFFF" opacity="0.76"/>' +
+        '<path d="M12,18.4 C28,18.8 48,19.4 66,19.4" fill="none" stroke="#626D6D" stroke-width="0.55" opacity="0.48"/>' +
         '<path d="M66,12.2 L74,12.2 L74,27.2 L67,27.2 C65.8,24 65.8,16 66,12.2 Z" fill="url(#' + p + '_br)" stroke="#2A1C0A" stroke-width="0.65"/>' +
         '<path d="M74,9.8 L77.5,9.8 L77.5,31.2 C74.8,31.4 73.5,29.8 74,27.2 Z" fill="#2A2622" stroke="#0F0D0B" stroke-width="0.65"/>' +
         '<path d="M77.5,14 C94,12.6 116,13.2 132,14.8 C135.5,16 136,22.2 133,26.2 C128,28.8 112,26.6 92,26.2 C84,26 80,26.8 77.5,26 Z" fill="url(#' + p + '_wd)" stroke="#160B05" stroke-width="0.7"/>' +
@@ -96,7 +124,7 @@
         '<circle cx="122" cy="21.4" r="1.9" fill="#D4B06A" stroke="#1D1206" stroke-width="0.5"/></svg>';
     }
     if (id === 'gauze') {
-      return '<svg viewBox="0 0 66 44" xmlns="http://www.w3.org/2000/svg"><defs>' +
+      return pfx === 'hd' ? danglingGauzeSVG(pfx) : '<svg viewBox="0 0 66 44" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FAF7F1"/><stop offset="0.6" stop-color="#E8E1D4"/><stop offset="1" stop-color="#C9C0B0"/></linearGradient>' +
         '<pattern id="' + p + '_wv" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0,2.2 L4.5,2.2 M2.2,0 L2.2,4.5" stroke="#9C9282" stroke-width="0.45" opacity="0.48"/></pattern></defs>' +
         '<rect x="6" y="7" width="54" height="31" rx="5" fill="#B5AB99" opacity="0.72" transform="rotate(-3 33 22)"/>' +
@@ -104,29 +132,22 @@
         '<rect x="6.5" y="7.5" width="52" height="28" rx="4" fill="url(#' + p + '_wv)" transform="rotate(1.5 33 22)"/>' +
         '<path d="M10,12 Q33,8 56,12.5" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.72"/></svg>';
     }
-    return '<img src="./assets/hands/open.png" alt="Hand" draggable="false" />';
+    return '<img src="./assets/hands/hand_open.png" alt="Hand" draggable="false" />';
   }
 
   let trayEl, handEl, handBackEl, handToolEl, handFrontEl, handGrabEl, tipDotEl;
-  let lampTimers = [], activeMode = false, equippedTool = 'scalpel', engageMode = false, isPointing = false;
+  let lampTimers = [], activeMode = false, equippedTool = 'scalpel', engageMode = false;
   let tipPos = { x: 160, y: 260 }, pendingTip = null, tipRaf = 0;
   let slabSwipe = { active: false, id: null, prevX: 0, prevY: 0 };
   let handDrag = { active: false, id: null, offX: 0, offY: 0, prevX: 0, prevY: 0, carving: false, wiping: false };
 
   function ensureTipDot() {
     if (!tipDotEl) {
-      tipDotEl = document.createElement('div'); tipDotEl.className = 'or-tip-dot';
-      tipDotEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(tipDotEl);
+      tipDotEl = document.createElement('div');
+      tipDotEl.className = 'or-tip-dot';
+      tipDotEl.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tipDotEl);
     }
-  }
-  function spriteHtml(sp) {
-    return '<img class="or-hand-img" src="' + sp.src + '" alt="" draggable="false" style="left:' + sp.l + 'px;top:' + sp.t + 'px;width:' + sp.w + 'px;height:' + sp.h + 'px;transform:rotate(' + sp.rot + 'deg)" />';
-  }
-  function setPointMode(next) {
-    const val = Boolean(next);
-    if (isPointing === val) return;
-    isPointing = val;
-    updateHandVisual();
   }
   function updateEngageUI() {
     const moveBtn = trayEl && trayEl.querySelector('[data-eng="move"]');
@@ -140,7 +161,7 @@
       actBtn.classList.toggle('is-wipe', engageMode && isGauze);
     }
     if (tipDotEl) {
-      tipDotEl.classList.toggle('is-visible', activeMode && Boolean(equippedTool) && !engageMode && !isPointing);
+      tipDotEl.classList.toggle('is-visible', activeMode && Boolean(equippedTool) && !engageMode);
       tipDotEl.classList.toggle('is-wipe', equippedTool === 'gauze');
     }
   }
@@ -149,7 +170,8 @@
     if (window.__CS_BRIDGE__) window.__CS_BRIDGE__.notify(!engageMode ? 'Move mode — safe positioning' : (equippedTool === 'gauze' ? 'Wipe mode active' : 'Cut mode active'));
   }
   function upgradeLampMarkup() {
-    const lampEl = document.getElementById('orLamp'); if (!lampEl || lampEl.dataset.upgraded) return;
+    const lampEl = document.getElementById('orLamp');
+    if (!lampEl || lampEl.dataset.upgraded) return;
     lampEl.dataset.upgraded = '1';
     lampEl.innerHTML = '<div class="or-lamp-arm"></div><div class="or-lamp-hood"><div class="or-lamp-ring"><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span></div></div><div class="or-lamp-glow"></div>';
   }
@@ -179,12 +201,8 @@
     trayEl.innerHTML = html;
     trayEl.querySelectorAll('.or-tool-slot').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const r = btn.getBoundingClientRect();
-        // Briefly show pointing hand aiming at chosen weapon slot, then equip!
-        isPointing = true; updateHandVisual();
-        moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5, true);
-        setTimeout(() => { isPointing = false; equipTool(btn.dataset.tool, btn); }, 110);
+        e.stopPropagation(); equipTool(btn.dataset.tool, btn);
+        const r = btn.getBoundingClientRect(); moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5, true);
       });
     });
     trayEl.querySelectorAll('.or-eng-btn').forEach((btn) => {
@@ -194,14 +212,6 @@
   }
   function updateHandVisual() {
     if (!handEl) return;
-    if (isPointing) {
-      handToolEl.style.display = 'none'; handToolEl.innerHTML = '';
-      handBackEl.innerHTML = ''; handFrontEl.innerHTML = spriteHtml(HAND_SPRITE.point);
-      if (handGrabEl) { handGrabEl.style.left = '20px'; handGrabEl.style.top = '34px'; handGrabEl.style.width = '54px'; handGrabEl.style.height = '54px'; }
-      updateEngageUI();
-      if (activeMode) moveHandToTip(tipPos.x, tipPos.y, true);
-      return;
-    }
     const g = TOOL_GEOM[equippedTool || 'hand'] || TOOL_GEOM.hand;
     if (equippedTool) {
       handToolEl.style.display = 'block';
@@ -215,8 +225,9 @@
       handGrabEl.style.left = g.grab.l + 'px'; handGrabEl.style.top = g.grab.t + 'px';
       handGrabEl.style.width = g.grab.w + 'px'; handGrabEl.style.height = g.grab.h + 'px';
     }
+    // Strict layering: handle/gauze ALWAYS in handToolEl (z-index 2) UNDER the hand image in handFrontEl (z-index 3)
     handBackEl.innerHTML = '';
-    handFrontEl.innerHTML = spriteHtml(HAND_SPRITE[g.pose] || HAND_SPRITE.open);
+    handFrontEl.innerHTML = handImgHTML(g.pose, g.handRot || 0);
     if (trayEl) trayEl.querySelectorAll('.or-tool-slot').forEach((b) => {
       const eq = b.dataset.tool === 'hand' ? !equippedTool : b.dataset.tool === equippedTool;
       b.classList.toggle('is-equipped', eq); b.setAttribute('aria-pressed', String(eq));
@@ -226,7 +237,7 @@
   }
   function flushHandPos() {
     tipRaf = 0; if (!activeMode || !handEl || !pendingTip) return;
-    const off = isPointing ? { x: HAND_SPRITE.point.tipX, y: HAND_SPRITE.point.tipY } : computeTipOffset(equippedTool);
+    const off = computeTipOffset(equippedTool);
     handEl.classList.add('is-visible');
     handEl.style.transform = 'translate3d(' + (pendingTip.x - off.x).toFixed(1) + 'px,' + (pendingTip.y - off.y).toFixed(1) + 'px,0)';
     if (tipDotEl) tipDotEl.style.transform = 'translate3d(' + (pendingTip.x - 4.5).toFixed(1) + 'px,' + (pendingTip.y - 4.5).toFixed(1) + 'px,0)';
@@ -240,8 +251,7 @@
     else if (!tipRaf) tipRaf = requestAnimationFrame(flushHandPos);
   }
   function equipTool(id, slotBtn) {
-    cancelInteractions(); isPointing = false;
-    equippedTool = id === 'hand' ? null : id;
+    cancelInteractions(); equippedTool = id === 'hand' ? null : id;
     if (!equippedTool) engageMode = false;
     updateHandVisual();
     if (slotBtn) { slotBtn.classList.remove('is-flash'); void slotBtn.offsetWidth; slotBtn.classList.add('is-flash'); }
@@ -271,14 +281,14 @@
   function cancelInteractions() {
     if (handDrag.carving && window.__CS_BRIDGE__ && window.__CS_BRIDGE__.extUp) window.__CS_BRIDGE__.extUp();
     handDrag = { active: false, id: null, offX: 0, offY: 0, prevX: 0, prevY: 0, carving: false, wiping: false };
-    slabSwipe.active = false; slabSwipe.id = null; isPointing = false;
+    slabSwipe.active = false; slabSwipe.id = null;
     if (handEl) handEl.classList.remove('is-holding'); highlightTrayAt(-100, -100);
     if (window.__CS_BRIDGE__ && window.__CS_BRIDGE__.cancelPointer) window.__CS_BRIDGE__.cancelPointer();
   }
   function setRoomMode(room) {
     cancelInteractions(); activeMode = room === 'hospital'; document.body.classList.toggle('mode-hospital', activeMode);
     if (activeMode) {
-      ensureTipDot(); upgradeLampMarkup(); engageMode = false; isPointing = false;
+      ensureTipDot(); upgradeLampMarkup(); engageMode = false;
       const b = window.__CS_BRIDGE__;
       if (b) { const cur = b.getBlade(); equippedTool = (cur && cur !== 'claw' && TOOL_GEOM[cur]) ? cur : 'scalpel'; if (cur === 'claw') b.setBlade('scalpel'); }
       renderTray(); updateHandVisual(); moveHandToTip(window.innerWidth * 0.36, window.innerHeight * 0.44, true); scheduleLampFlicker();
@@ -307,16 +317,8 @@
       });
       handGrabEl.addEventListener('pointermove', (e) => {
         if (!handDrag.active || e.pointerId !== handDrag.id) return; e.stopPropagation();
-        const overSlot = highlightTrayAt(e.clientX, e.clientY);
-        if (overSlot) {
-          setPointMode(true);
-          moveHandToTip(e.clientX, e.clientY, false);
-          if (handDrag.carving && window.__CS_BRIDGE__ && window.__CS_BRIDGE__.extUp) { window.__CS_BRIDGE__.extUp(); handDrag.carving = false; }
-          return;
-        }
-        setPointMode(false);
         const nx = Math.max(0, Math.min(window.innerWidth, e.clientX + handDrag.offX)), ny = Math.max(0, Math.min(window.innerHeight, e.clientY + handDrag.offY));
-        moveHandToTip(nx, ny, false);
+        moveHandToTip(nx, ny, false); highlightTrayAt(e.clientX, e.clientY);
         if (!engageMode) return;
         const b = window.__CS_BRIDGE__; if (!b) return;
         if (equippedTool && equippedTool !== 'gauze' && b.extDown) {
@@ -332,7 +334,6 @@
         if (e) e.stopPropagation(); handEl.classList.remove('is-holding');
         if (handDrag.carving && window.__CS_BRIDGE__ && window.__CS_BRIDGE__.extUp) window.__CS_BRIDGE__.extUp();
         const dropBtn = e ? highlightTrayAt(e.clientX, e.clientY) : null; highlightTrayAt(-100, -100);
-        setPointMode(false);
         handDrag.active = false; handDrag.id = null; handDrag.carving = false; handDrag.wiping = false;
         if (dropBtn) equipTool(dropBtn.dataset.tool, dropBtn);
       };
@@ -343,7 +344,6 @@
     if (slab) {
       slab.addEventListener('pointerdown', (e) => {
         if (!activeMode || handDrag.active || (e.button !== undefined && e.button !== 0) || slabSwipe.active) return;
-        setPointMode(false);
         slabSwipe = { active: true, id: e.pointerId, prevX: e.clientX, prevY: e.clientY };
         moveHandToTip(e.clientX, e.clientY, true);
         if (engageMode && equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, null, null);

@@ -1,5 +1,5 @@
 const CACHE_NAME = 'crimson-slash-v7.9.0';
-const CORE_ASSETS = ['./','./index.html','./styles.css','./hospital.css','./app.js','./hospital.js','./manifest.json','./assets/hands/open.png','./assets/hands/point.png','./assets/hands/grab.png'];
+const CORE_ASSETS = ['./','./index.html','./styles.css','./hospital.css','./app.js','./hospital.js','./manifest.json','./assets/hands/grab.png','./assets/hands/hand_grip_tilted.png','./assets/hands/hand_open.png','./assets/hands/hand_point_right.png','./assets/hands/open.png','./assets/hands/point.png'];
 const STATIC_RE = /\.(html|css|js|json|png|svg|webp|woff2?)$/i;
 
 self.addEventListener('install', (e) => {
