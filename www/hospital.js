@@ -10,15 +10,15 @@
     { id: 'hand',    label: 'Hand',    kind: 'empty' }
   ];
 
-  // Weapon handles ALWAYS sit at z-index 2 (UNDER the hand image at z-index 3) so they appear gripped inside the fist.
-  // Tip of every blade / bottom edge of dangling gauze / fingertip aligns 1:1 with the cut coordinate.
+  // Weapon handles sit at z-index 2 (UNDER the hand image at z-index 3) so they appear gripped inside the fist.
+  // Tip coordinates lock 1:1 to exact cut / wipe position.
   const TOOL_GEOM = {
     scalpel: { w: 152, h: 35, tipX: 4.6,  tipY: 19.2, pivotX: 78,  pivotY: 18.5, gripX: 48, gripY: 52, angle: 50, handRot: -23, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
     knife:   { w: 154, h: 45, tipX: 4.5,  tipY: 19.1, pivotX: 108, pivotY: 22.5, gripX: 48, gripY: 52, angle: 52, handRot: -21, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
     katana:  { w: 196, h: 45, tipX: 4.5,  tipY: 15.8, pivotX: 152, pivotY: 22.5, gripX: 48, gripY: 52, angle: 55, handRot: -18, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
     cleave:  { w: 150, h: 62, tipX: 13.2, tipY: 46.5, pivotX: 112, pivotY: 22,   gripX: 48, gripY: 52, angle: 54, handRot: -19, pose: 'grip',  grab: { l: 24, t: 22, w: 62, h: 86 } },
-    // Dangling gauze: top corner pinched inside thumb/fingers (38, 38), rest hangs naturally downward to wipe at (40, 96)
-    gauze:   { w: 46,  h: 64, tipX: 23,   tipY: 60,   pivotX: 22,  pivotY: 6,    gripX: 40, gripY: 40, angle: -4, handRot: 0,   pose: 'pinch', grab: { l: 20, t: 14, w: 64, h: 66 } },
+    // Folded sterile cloth tucked snugly under thumb/fingers (pinch corner at 46,44; wipe bottom center at 40,84)
+    gauze:   { w: 54,  h: 46, tipX: 25,   tipY: 40,   pivotX: 28,  pivotY: 8,    gripX: 46, gripY: 46, angle: -8, handRot: 0,   pose: 'pinch', grab: { l: 20, t: 16, w: 62, h: 64 } },
     hand:    { tipOffX: 46, tipOffY: 14, pose: 'point', grab: { l: 22, t: 26, w: 56, h: 72 } }
   };
 
@@ -37,34 +37,33 @@
 
   function handImgHTML(pose, rotDeg) {
     if (pose === 'grip') {
-      // hand_grip_tilted.png (284x375 -> 68x90). Knuckle grip channel sits at (23, 34) inside 68x90, anchored to (48, 52).
       return '<img class="or-hand-img" src="./assets/hands/hand_grip_tilted.png" alt="" draggable="false" ' +
         'style="left:25px;top:18px;width:68px;height:90px;transform-origin:23px 34px;transform:rotate(' + rotDeg + 'deg)" />';
     }
     if (pose === 'pinch') {
-      // hand_pinch.png holds the top edge of the dangling gauze pad; falls back cleanly to hand_open.png if not copied yet.
+      // Positioned low and flush over the top folded corner of the gauze so the cloth emerges from the hand
       return '<img class="or-hand-img" src="./assets/hands/hand_pinch.png" alt="" draggable="false" ' +
-        'onerror="this.onerror=null;this.src=\'./assets/hands/hand_open.png\';" ' +
-        'style="left:16px;top:6px;width:68px;height:68px;transform-origin:34px 36px;transform:rotate(-8deg)" />';
+        'onerror="this.onerror=null;this.src=\'./assets/hands/hand_open.png\';this.style.top=\'16px\';this.style.left=\'18px\';this.style.width=\'62px\';this.style.height=\'74px\';this.style.transform=\'rotate(-4deg)\';" ' +
+        'style="left:16px;top:10px;width:68px;height:68px;transform-origin:34px 36px;transform:rotate(-6deg)" />';
     }
-    // hand_point_right.png (395x557 -> 60x85) for clean aiming/empty hand
     return '<img class="or-hand-img" src="./assets/hands/hand_point_right.png" alt="" draggable="false" ' +
       'style="left:18px;top:10px;width:60px;height:85px" />';
   }
 
-  function danglingGauzeSVG(pfx) {
-    const p = pfx + '_dgz';
-    return '<svg viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg"><defs>' +
-      '<linearGradient id="' + p + '_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FAF7F1"/><stop offset="0.55" stop-color="#EAE2D5"/><stop offset="1" stop-color="#C8BEAD"/></linearGradient>' +
-      '<pattern id="' + p + '_wv" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0,2.2 L4.5,2.2 M2.2,0 L2.2,4.5" stroke="#9C9282" stroke-width="0.45" opacity="0.48"/></pattern></defs>' +
-      // Back folded hanging sheet
-      '<path d="M18,2 C26,1 34,8 40,26 C44,40 42,56 32,60 C22,62 12,56 9,42 C6,28 11,10 18,2 Z" fill="#BEB5A4" opacity="0.72"/>' +
-      // Main pinched sterile cotton gauze draping downward
-      '<path d="M19,2 C27,2 33,14 37,30 C41,44 37,59 25,61 C14,62 6,52 6,38 C6,24 13,10 19,2 Z" fill="url(#' + p + '_g)" stroke="#746B5C" stroke-width="0.85" stroke-linejoin="round"/>' +
-      '<path d="M19,3 C26,3 32,14 36,30 C40,43 36,57 25,59 C15,60 8,51 8,38 C8,25 14,11 19,3 Z" fill="url(#' + p + '_wv)"/>' +
-      // Soft vertical hanging crease shadows
-      '<path d="M20,8 C22,22 20,40 18,56 M24,10 C28,24 29,40 28,55" fill="none" stroke="#9C9282" stroke-width="0.7" opacity="0.45"/>' +
-      '<path d="M16,12 C12,26 11,40 13,52" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.65"/></svg>';
+  function foldedGauzeSVG(pfx) {
+    const p = pfx + '_fgz';
+    return '<svg viewBox="0 0 54 46" xmlns="http://www.w3.org/2000/svg"><defs>' +
+      '<linearGradient id="' + p + '_g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDFBF7"/><stop offset="0.58" stop-color="#EAE3D6"/><stop offset="1" stop-color="#C6BCAE"/></linearGradient>' +
+      '<pattern id="' + p + '_wv" width="4.2" height="4.2" patternUnits="userSpaceOnUse"><path d="M0,2.1 L4.2,2.1 M2.1,0 L2.1,4.2" stroke="#9B907E" stroke-width="0.48" opacity="0.5"/></pattern></defs>' +
+      // Back folded square flap peeking out behind
+      '<path d="M16,4 L45,10 L49,38 L13,34 Z" fill="#BCB3A2" opacity="0.72"/>' +
+      // Main folded sterile cotton square draped gently from top pinch point (28, 4)
+      '<path d="M21,3 L39,5 C44,15 47,29 45,40 C35,43 17,42 7,37 C5,27 11,13 21,3 Z" fill="url(#' + p + '_g)" stroke="#6F6658" stroke-width="0.9" stroke-linejoin="round"/>' +
+      '<path d="M22,5 L38,7 C42,16 45,28 43,38 C34,41 18,40 9,35 C7,27 13,14 22,5 Z" fill="url(#' + p + '_wv)"/>' +
+      // Natural pinched cloth tension folds fanning down from top grip
+      '<path d="M26,5 L19,36 M30,5 L30,39 M34,6 L40,36" fill="none" stroke="#958A79" stroke-width="0.75" opacity="0.5"/>' +
+      '<path d="M23,8 L14,32" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.65"/>' +
+      '<path d="M16,4 L36,6 L38,14 L18,12 Z" fill="rgba(55,40,30,0.16)"/></svg>';
   }
 
   function toolSVG(id, pfx) {
@@ -124,7 +123,7 @@
         '<circle cx="122" cy="21.4" r="1.9" fill="#D4B06A" stroke="#1D1206" stroke-width="0.5"/></svg>';
     }
     if (id === 'gauze') {
-      return pfx === 'hd' ? danglingGauzeSVG(pfx) : '<svg viewBox="0 0 66 44" xmlns="http://www.w3.org/2000/svg"><defs>' +
+      return pfx === 'hd' ? foldedGauzeSVG(pfx) : '<svg viewBox="0 0 66 44" xmlns="http://www.w3.org/2000/svg"><defs>' +
         '<linearGradient id="' + p + '_g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FAF7F1"/><stop offset="0.6" stop-color="#E8E1D4"/><stop offset="1" stop-color="#C9C0B0"/></linearGradient>' +
         '<pattern id="' + p + '_wv" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><path d="M0,2.2 L4.5,2.2 M2.2,0 L2.2,4.5" stroke="#9C9282" stroke-width="0.45" opacity="0.48"/></pattern></defs>' +
         '<rect x="6" y="7" width="54" height="31" rx="5" fill="#B5AB99" opacity="0.72" transform="rotate(-3 33 22)"/>' +
@@ -136,10 +135,10 @@
   }
 
   let trayEl, handEl, handBackEl, handToolEl, handFrontEl, handGrabEl, tipDotEl;
-  let lampTimers = [], activeMode = false, equippedTool = 'scalpel', engageMode = false;
+  let lampTimers = [], activeMode = false, equippedTool = 'scalpel', focusedTool = null;
   let tipPos = { x: 160, y: 260 }, pendingTip = null, tipRaf = 0;
   let slabSwipe = { active: false, id: null, prevX: 0, prevY: 0 };
-  let handDrag = { active: false, id: null, offX: 0, offY: 0, prevX: 0, prevY: 0, carving: false, wiping: false };
+  let handDrag = { active: false, id: null, offX: 0, offY: 0 };
 
   function ensureTipDot() {
     if (!tipDotEl) {
@@ -149,35 +148,22 @@
       document.body.appendChild(tipDotEl);
     }
   }
-  function updateEngageUI() {
-    const moveBtn = trayEl && trayEl.querySelector('[data-eng="move"]');
-    const actBtn = trayEl && trayEl.querySelector('[data-eng="act"]');
-    if (moveBtn && actBtn) {
-      moveBtn.classList.toggle('is-move', !engageMode || !equippedTool);
-      actBtn.disabled = !equippedTool;
-      const isGauze = equippedTool === 'gauze';
-      actBtn.textContent = isGauze ? 'WIPE' : 'CUT';
-      actBtn.classList.toggle('is-cut', engageMode && Boolean(equippedTool) && !isGauze);
-      actBtn.classList.toggle('is-wipe', engageMode && isGauze);
-    }
-    if (tipDotEl) {
-      tipDotEl.classList.toggle('is-visible', activeMode && Boolean(equippedTool) && !engageMode);
-      tipDotEl.classList.toggle('is-wipe', equippedTool === 'gauze');
-    }
-  }
-  function setEngage(next) {
-    cancelInteractions(); engageMode = Boolean(next && equippedTool); updateEngageUI();
-    if (window.__CS_BRIDGE__) window.__CS_BRIDGE__.notify(!engageMode ? 'Move mode — safe positioning' : (equippedTool === 'gauze' ? 'Wipe mode active' : 'Cut mode active'));
+  function updateTrayStates() {
+    if (!trayEl) return;
+    trayEl.querySelectorAll('.or-tool-slot').forEach((b) => {
+      const tid = b.dataset.tool;
+      const eq = tid === 'hand' ? !equippedTool : tid === equippedTool;
+      const foc = tid === focusedTool && !eq;
+      b.classList.toggle('is-equipped', eq);
+      b.classList.toggle('is-focused', foc);
+      b.setAttribute('aria-pressed', String(eq));
+    });
   }
   function upgradeLampMarkup() {
     const lampEl = document.getElementById('orLamp');
     if (!lampEl || lampEl.dataset.upgraded) return;
     lampEl.dataset.upgraded = '1';
     lampEl.innerHTML = '<div class="or-lamp-arm"></div><div class="or-lamp-hood"><div class="or-lamp-ring"><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span><span class="or-led"></span></div></div><div class="or-lamp-glow"></div>';
-  }
-  function isOverSlab(cx, cy) {
-    const slab = document.getElementById('slashCanvas'); if (!slab) return false;
-    const r = slab.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
   }
   function highlightTrayAt(cx, cy) {
     if (!trayEl) return null; let found = null;
@@ -195,20 +181,27 @@
       html += '<button type="button" class="or-tool-slot' + (eq ? ' is-equipped' : '') + '" data-tool="' + t.id + '" aria-label="' + t.label + '" aria-pressed="' + String(eq) + '">' +
         '<span class="or-grab-ring"></span><div class="or-slot-svg">' + toolSVG(t.id, 'tr') + '</div><span class="or-slot-label">' + t.label + '</span></button>';
     }
-    html += '</div><div class="or-engage-seg" role="group" aria-label="Tool action mode">' +
-      '<button type="button" class="or-eng-btn" data-eng="move">MOVE</button>' +
-      '<button type="button" class="or-eng-btn" data-eng="act">CUT</button></div>';
+    html += '</div><div class="or-tray-hint">Tap to select<br>Tap again to take</div>';
     trayEl.innerHTML = html;
+    // Intentional 2-step equip: 1st tap highlights/positions hand, 2nd tap equips tool
     trayEl.querySelectorAll('.or-tool-slot').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        e.stopPropagation(); equipTool(btn.dataset.tool, btn);
-        const r = btn.getBoundingClientRect(); moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5, true);
+        e.stopPropagation();
+        const tid = btn.dataset.tool;
+        const eq = tid === 'hand' ? !equippedTool : tid === equippedTool;
+        if (eq) { focusedTool = null; updateTrayStates(); return; }
+        if (focusedTool === tid) {
+          focusedTool = null;
+          equipTool(tid, btn);
+        } else {
+          focusedTool = tid;
+          updateTrayStates();
+          const r = btn.getBoundingClientRect();
+          moveHandToTip(r.left + r.width * 0.5, r.top + r.height * 0.5, true);
+          if (window.__CS_BRIDGE__) window.__CS_BRIDGE__.notify('Tap again to equip ' + (tid === 'cleave' ? 'Cleaver' : tid.charAt(0).toUpperCase() + tid.slice(1)));
+        }
       });
     });
-    trayEl.querySelectorAll('.or-eng-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => { e.stopPropagation(); setEngage(btn.dataset.eng === 'act'); });
-    });
-    updateEngageUI();
   }
   function updateHandVisual() {
     if (!handEl) return;
@@ -225,14 +218,9 @@
       handGrabEl.style.left = g.grab.l + 'px'; handGrabEl.style.top = g.grab.t + 'px';
       handGrabEl.style.width = g.grab.w + 'px'; handGrabEl.style.height = g.grab.h + 'px';
     }
-    // Strict layering: handle/gauze ALWAYS in handToolEl (z-index 2) UNDER the hand image in handFrontEl (z-index 3)
     handBackEl.innerHTML = '';
     handFrontEl.innerHTML = handImgHTML(g.pose, g.handRot || 0);
-    if (trayEl) trayEl.querySelectorAll('.or-tool-slot').forEach((b) => {
-      const eq = b.dataset.tool === 'hand' ? !equippedTool : b.dataset.tool === equippedTool;
-      b.classList.toggle('is-equipped', eq); b.setAttribute('aria-pressed', String(eq));
-    });
-    updateEngageUI();
+    updateTrayStates();
     if (activeMode) moveHandToTip(tipPos.x, tipPos.y, true);
   }
   function flushHandPos() {
@@ -251,22 +239,20 @@
     else if (!tipRaf) tipRaf = requestAnimationFrame(flushHandPos);
   }
   function equipTool(id, slotBtn) {
-    cancelInteractions(); equippedTool = id === 'hand' ? null : id;
-    if (!equippedTool) engageMode = false;
-    updateHandVisual();
+    cancelInteractions(); equippedTool = id === 'hand' ? null : id; updateHandVisual();
     if (slotBtn) { slotBtn.classList.remove('is-flash'); void slotBtn.offsetWidth; slotBtn.classList.add('is-flash'); }
     const b = window.__CS_BRIDGE__;
     if (b) {
       b.playPickup(id);
       if (!equippedTool) b.notify('Empty hand');
-      else if (equippedTool === 'gauze') b.notify('Gauze ready — tap WIPE to clean');
-      else { b.setBlade(equippedTool); b.notify((id === 'cleave' ? 'Cleaver' : id.charAt(0).toUpperCase() + id.slice(1)) + (engageMode ? ' · CUT' : ' · MOVE')); }
+      else if (equippedTool === 'gauze') b.notify('Gauze — swipe blood streak to clean');
+      else { b.setBlade(equippedTool); b.notify('Equipped: ' + (id === 'cleave' ? 'Cleaver' : id.charAt(0).toUpperCase() + id.slice(1))); }
     }
   }
   function syncBlade(bladeId) {
     if (!activeMode) return;
-    if (TOOL_GEOM[bladeId] && bladeId !== 'gauze' && bladeId !== 'hand') { if (equippedTool !== bladeId) { equippedTool = bladeId; updateHandVisual(); } }
-    else if (bladeId === 'claw' && trayEl) trayEl.querySelectorAll('.or-tool-slot').forEach((b) => { b.classList.remove('is-equipped'); b.setAttribute('aria-pressed', 'false'); });
+    if (TOOL_GEOM[bladeId] && bladeId !== 'gauze' && bladeId !== 'hand') { if (equippedTool !== bladeId) { equippedTool = bladeId; focusedTool = null; updateHandVisual(); } }
+    else if (bladeId === 'claw') { focusedTool = null; if (trayEl) trayEl.querySelectorAll('.or-tool-slot').forEach((b) => { b.classList.remove('is-equipped'); b.setAttribute('aria-pressed', 'false'); }); }
   }
   function clearLampTimer() { for (let i = 0; i < lampTimers.length; i++) clearTimeout(lampTimers[i]); lampTimers = []; document.body.classList.remove('lamp-dim', 'lamp-off'); }
   function scheduleLampFlicker() {
@@ -279,16 +265,23 @@
     }, 4500 + Math.random() * 7500));
   }
   function cancelInteractions() {
-    if (handDrag.carving && window.__CS_BRIDGE__ && window.__CS_BRIDGE__.extUp) window.__CS_BRIDGE__.extUp();
-    handDrag = { active: false, id: null, offX: 0, offY: 0, prevX: 0, prevY: 0, carving: false, wiping: false };
+    handDrag = { active: false, id: null, offX: 0, offY: 0 };
     slabSwipe.active = false; slabSwipe.id = null;
-    if (handEl) handEl.classList.remove('is-holding'); highlightTrayAt(-100, -100);
+    if (handEl) handEl.classList.remove('is-holding');
+    if (tipDotEl) tipDotEl.classList.remove('is-visible');
+    highlightTrayAt(-100, -100);
     if (window.__CS_BRIDGE__ && window.__CS_BRIDGE__.cancelPointer) window.__CS_BRIDGE__.cancelPointer();
   }
-  function setRoomMode(room) {
-    cancelInteractions(); activeMode = room === 'hospital'; document.body.classList.toggle('mode-hospital', activeMode);
+  function setRoomMode(room, isBoot) {
+    const nextHospital = room === 'hospital';
+    const switching = !isBoot && nextHospital !== activeMode;
+    cancelInteractions();
+    activeMode = nextHospital;
+    focusedTool = null;
+    document.body.classList.toggle('mode-hospital', activeMode);
+    if (switching && window.__CS_BRIDGE__ && window.__CS_BRIDGE__.clearInstant) window.__CS_BRIDGE__.clearInstant();
     if (activeMode) {
-      ensureTipDot(); upgradeLampMarkup(); engageMode = false;
+      ensureTipDot(); upgradeLampMarkup();
       const b = window.__CS_BRIDGE__;
       if (b) { const cur = b.getBlade(); equippedTool = (cur && cur !== 'claw' && TOOL_GEOM[cur]) ? cur : 'scalpel'; if (cur === 'claw') b.setBlade('scalpel'); }
       renderTray(); updateHandVisual(); moveHandToTip(window.innerWidth * 0.36, window.innerHeight * 0.44, true); scheduleLampFlicker();
@@ -305,53 +298,55 @@
     handFrontEl = document.getElementById('orHandFront'); handGrabEl = document.getElementById('orHandGrab');
     ensureTipDot(); upgradeLampMarkup();
 
+    // Dragging from the wrist/palm ALWAYS moves & aims freely with ZERO accidental cuts!
+    // Shows a subtle tip reticle dot while aiming. Dropping over a tray slot focuses it (does not equip until tapped).
     if (handGrabEl) {
       handGrabEl.addEventListener('pointerdown', (e) => {
         if (!activeMode || (e.button !== undefined && e.button !== 0) || handDrag.active) return;
         e.stopPropagation(); handEl.classList.add('is-holding');
-        handDrag = { active: true, id: e.pointerId, offX: tipPos.x - e.clientX, offY: tipPos.y - e.clientY, prevX: tipPos.x, prevY: tipPos.y, carving: false, wiping: false };
+        handDrag = { active: true, id: e.pointerId, offX: tipPos.x - e.clientX, offY: tipPos.y - e.clientY };
         try { handGrabEl.setPointerCapture(e.pointerId); } catch (err) { logWarn('grab-cap', err); }
-        const b = window.__CS_BRIDGE__;
-        if (b && engageMode && equippedTool && equippedTool !== 'gauze' && isOverSlab(tipPos.x, tipPos.y) && b.extDown) handDrag.carving = b.extDown(tipPos.x, tipPos.y);
-        else if (b && engageMode && equippedTool === 'gauze' && isOverSlab(tipPos.x, tipPos.y)) { handDrag.wiping = true; b.wipeAt(tipPos.x, tipPos.y, null, null); }
+        if (tipDotEl && equippedTool) { tipDotEl.classList.add('is-visible'); tipDotEl.classList.toggle('is-wipe', equippedTool === 'gauze'); }
       });
       handGrabEl.addEventListener('pointermove', (e) => {
         if (!handDrag.active || e.pointerId !== handDrag.id) return; e.stopPropagation();
         const nx = Math.max(0, Math.min(window.innerWidth, e.clientX + handDrag.offX)), ny = Math.max(0, Math.min(window.innerHeight, e.clientY + handDrag.offY));
-        moveHandToTip(nx, ny, false); highlightTrayAt(e.clientX, e.clientY);
-        if (!engageMode) return;
-        const b = window.__CS_BRIDGE__; if (!b) return;
-        if (equippedTool && equippedTool !== 'gauze' && b.extDown) {
-          if (isOverSlab(nx, ny)) { if (!handDrag.carving) handDrag.carving = b.extDown(nx, ny); else b.extMove(nx, ny); }
-          else if (handDrag.carving) { b.extUp(); handDrag.carving = false; }
-        } else if (equippedTool === 'gauze') {
-          if (isOverSlab(nx, ny)) { b.wipeAt(nx, ny, handDrag.wiping ? handDrag.prevX : null, handDrag.wiping ? handDrag.prevY : null); handDrag.wiping = true; handDrag.prevX = nx; handDrag.prevY = ny; }
-          else handDrag.wiping = false;
-        }
+        moveHandToTip(nx, ny, false);
+        highlightTrayAt(e.clientX, e.clientY);
       });
       const endGrab = (e) => {
         if (!handDrag.active || (e && e.pointerId !== undefined && e.pointerId !== handDrag.id)) return;
         if (e) e.stopPropagation(); handEl.classList.remove('is-holding');
-        if (handDrag.carving && window.__CS_BRIDGE__ && window.__CS_BRIDGE__.extUp) window.__CS_BRIDGE__.extUp();
-        const dropBtn = e ? highlightTrayAt(e.clientX, e.clientY) : null; highlightTrayAt(-100, -100);
-        handDrag.active = false; handDrag.id = null; handDrag.carving = false; handDrag.wiping = false;
-        if (dropBtn) equipTool(dropBtn.dataset.tool, dropBtn);
+        if (tipDotEl) tipDotEl.classList.remove('is-visible');
+        const dropBtn = e ? highlightTrayAt(e.clientX, e.clientY) : null;
+        highlightTrayAt(-100, -100);
+        handDrag.active = false; handDrag.id = null;
+        if (dropBtn) {
+          const tid = dropBtn.dataset.tool;
+          const eq = tid === 'hand' ? !equippedTool : tid === equippedTool;
+          if (!eq) {
+            focusedTool = tid; updateTrayStates();
+            if (window.__CS_BRIDGE__) window.__CS_BRIDGE__.notify('Tap slot to confirm ' + (tid === 'cleave' ? 'Cleaver' : tid.charAt(0).toUpperCase() + tid.slice(1)));
+          }
+        }
       };
       handGrabEl.addEventListener('pointerup', endGrab); handGrabEl.addEventListener('pointercancel', endGrab);
     }
 
+    // Swiping directly on the slab cuts or wipes immediately from the exact blade tip / gauze edge (1:1)!
     const slab = document.getElementById('slashCanvas');
     if (slab) {
       slab.addEventListener('pointerdown', (e) => {
         if (!activeMode || handDrag.active || (e.button !== undefined && e.button !== 0) || slabSwipe.active) return;
+        focusedTool = null; updateTrayStates();
         slabSwipe = { active: true, id: e.pointerId, prevX: e.clientX, prevY: e.clientY };
         moveHandToTip(e.clientX, e.clientY, true);
-        if (engageMode && equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, null, null);
+        if (equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, null, null);
       }, true);
       slab.addEventListener('pointermove', (e) => {
         if (!activeMode || !slabSwipe.active || e.pointerId !== slabSwipe.id) return;
         moveHandToTip(e.clientX, e.clientY, false);
-        if (engageMode && equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, slabSwipe.prevX, slabSwipe.prevY);
+        if (equippedTool === 'gauze' && window.__CS_BRIDGE__) window.__CS_BRIDGE__.wipeAt(e.clientX, e.clientY, slabSwipe.prevX, slabSwipe.prevY);
         slabSwipe.prevX = e.clientX; slabSwipe.prevY = e.clientY;
       }, true);
       const endSlab = (e) => { if (!slabSwipe.active || (e && e.pointerId !== undefined && e.pointerId !== slabSwipe.id)) return; slabSwipe.active = false; slabSwipe.id = null; };
@@ -363,7 +358,7 @@
       btn.addEventListener('click', () => {
         const room = btn.dataset.room;
         try { localStorage.setItem('cs_room_mode', room); } catch (err) { logWarn('storage', err); }
-        setRoomMode(room);
+        setRoomMode(room, false);
         if (window.__CS_BRIDGE__) window.__CS_BRIDGE__.notify(room === 'hospital' ? 'Operating Room mode' : 'Classic mode');
       });
     });
@@ -373,14 +368,14 @@
     window.addEventListener('blur', cancelInteractions);
     document.addEventListener('visibilitychange', () => { cancelInteractions(); if (document.hidden) clearLampTimer(); else if (activeMode) scheduleLampFlicker(); });
     let saved = 'classic'; try { saved = localStorage.getItem('cs_room_mode') || 'classic'; } catch (err) { logWarn('storage', err); }
-    if (saved === 'hospital') setRoomMode('hospital');
+    if (saved === 'hospital') setRoomMode('hospital', true);
   }
 
   window.__OR_HOSPITAL__ = {
     setRoomMode,
     syncBlade,
     cancelInteractions,
-    blocksCarve: () => activeMode && (!equippedTool || equippedTool === 'gauze' || !engageMode)
+    blocksCarve: () => activeMode && (!equippedTool || equippedTool === 'gauze')
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
