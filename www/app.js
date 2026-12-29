@@ -96,10 +96,10 @@
   };
   const DARK_TARGET = { bgOuter:[16,9,10], bgInner:[28,15,17], ink:[242,230,214], inkMuted:[230,212,190,0.66], surface:[28,15,17,0.8], surfaceStrong:[26,15,17,0.97], border:[242,230,214,0.16] };
   const TONES = {
-    arterial: { fresh:[198,20,30], bright:[236,48,58], mid:[124,8,16],  deep:[24,2,4], dried:[72,7,11],  bruise:[118,24,22], glint:[255,228,220] },
-    venous:   { fresh:[136,12,22], bright:[176,28,42], mid:[78,5,11],   deep:[16,2,4], dried:[46,4,8],   bruise:[80,18,22],  glint:[244,198,198] },
-    clot:     { fresh:[92,10,15],  bright:[126,20,26], mid:[52,4,7],    deep:[10,1,3], dried:[32,3,5],   bruise:[64,14,14],  glint:[226,174,170] },
-    ember:    { fresh:[214,44,24], bright:[244,86,56], mid:[144,18,10], deep:[28,4,3], dried:[86,12,8],  bruise:[132,34,18], glint:[255,236,210] },
+    arterial: { fresh:[204,24,36], bright:[242,58,68], mid:[138,14,22], deep:[62,8,12], dried:[72,7,11],  bruise:[118,24,22], glint:[255,228,220] },
+    venous:   { fresh:[148,16,28], bright:[186,34,48], mid:[88,8,16],   deep:[42,5,9], dried:[46,4,8],   bruise:[80,18,22],  glint:[244,198,198] },
+    clot:     { fresh:[104,14,20], bright:[138,26,34], mid:[60,6,11],   deep:[28,4,6], dried:[32,3,5],   bruise:[64,14,14],  glint:[226,174,170] },
+    ember:    { fresh:[218,48,28], bright:[248,92,62], mid:[152,24,14], deep:[66,11,7], dried:[86,12,8],  bruise:[132,34,18], glint:[255,236,210] },
     sumi:     { fresh:[40,34,32],  bright:[72,62,58],  mid:[20,16,16],  deep:[6,5,5],  dried:[24,20,19], bruise:[62,50,46],  glint:[226,218,212] }
   };
 
@@ -422,7 +422,7 @@
   // GPU-only aura update throttled to ~15fps — ZERO :root style invalidation (fixes progressive Samsung music lag!)
   function updateDiskPulse(now) {
     if (!diskAuraEl) return;
-    if (now - lastPulseAt < 66) return;
+    if (now - lastPulseAt < 100) return;
     lastPulseAt = now;
     if (!settings.diskPulse || !settings.showDisk || !musicState.hasTrack || bgAudio.paused) {
       diskAuraEl.style.opacity = '0'; diskAuraEl.style.transform = 'scale(0.92)'; return;
@@ -488,7 +488,7 @@
   function scheduleResize() { if (resizeRaf) return; resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resizeCanvas(); clampDiskPosition(); }); }
   function resizeCanvas() {
     const rect = canvasFrame.getBoundingClientRect(); if (rect.width < 10 || rect.height < 10) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5); const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.25); const pw = Math.round(rect.width * dpr), ph = Math.round(rect.height * dpr);
     if (canvas.width === pw && canvas.height === ph) return;
     [canvas, paperCanvas, rimCanvas, cleftCanvas, coreCanvas, cutCompCanvas, dripCanvas, closingSnapCanvas].forEach((c) => { c.width = pw; c.height = ph; });
     for (let i = 0; i < slashHistory.length; i++) slashHistory[i]._geom = null;
@@ -653,7 +653,7 @@
     if (cut.tone !== 'sumi' && displayDarkness < 74) {
       tc.globalAlpha = 0.72 * cut.alpha; tc.fillStyle = rgb(surf.dermis); traceGash(tc, geom, 1.07, 0, 0, true); tc.fill();
       // Upper-left overhang cast shadow inside cut lip for 3D depth
-      tc.globalAlpha = 0.42 * cut.alpha; tc.fillStyle = 'rgba(28,8,10,0.85)'; traceGash(tc, geom, 0.98, 0.55*dpr, 0.65*dpr, true); tc.fill();
+      tc.globalAlpha = 0.42 * cut.alpha; tc.fillStyle = 'rgba(56,14,16,0.42)'; traceGash(tc, geom, 0.98, 0.55*dpr, 0.65*dpr, true); tc.fill();
     }
     tc.restore();
   }
@@ -666,8 +666,8 @@
     if (cut.tone !== 'sumi') {
       tc.globalAlpha = 0.94 * cut.alpha; tc.fillStyle = rgb(mixRgb(toneObj.dried, surf.tissue, 0.72)); traceGash(tc, geom, 0.94, 0, 0, true); tc.fill();
       // 5. Subtle striated fascia/tissue fibers inside wider cuts so interior feels solid & real!
-      if (maxHW > 3.2 * dpr && count > 4) {
-        tc.strokeStyle = rgb(mixRgb(surf.dermis, toneObj.mid, 0.55), 0.36); tc.lineWidth = Math.max(0.65*dpr, maxHW*0.09); tc.lineCap = 'round'; tc.beginPath();
+      if (maxHW > 2.2 * dpr && count > 3) {
+        tc.strokeStyle = rgb(mixRgb(surf.dermis, toneObj.fresh, 0.42), 0.52); tc.lineWidth = Math.max(0.65*dpr, maxHW*0.09); tc.lineCap = 'round'; tc.beginPath();
         for (let i = 1; i < count - 1; i += 2) {
           const hw = maxHW * wts[i] * 0.86;
           tc.moveTo(pxPts[i].x + normals[i].x * hw, pxPts[i].y + normals[i].y * hw);
@@ -687,9 +687,9 @@
     const toneObj = TONES[cut.tone] || TONES.arterial, { count, pxPts, normals, wts, maxHW, minDim, p, eased } = geom;
     tc.save();
     // Deep stepped inner shadow cavity & central organic clot slit
-    tc.globalAlpha = 0.94 * cut.alpha; tc.fillStyle = rgb(mixRgb(toneObj.mid, toneObj.deep, 0.75)); traceGash(tc, geom, 0.44, 0, 0, true); tc.fill();
-    tc.globalAlpha = 0.96 * cut.alpha; tc.fillStyle = rgb(toneObj.deep); traceGash(tc, geom, 0.26, 0, 0, false); tc.fill();
-    tc.strokeStyle = 'rgba(5,1,2,0.94)'; tc.lineWidth = Math.max(0.75*dpr, maxHW*0.08); tc.lineCap = 'round'; tc.beginPath();
+    tc.globalAlpha = 0.72 * cut.alpha; tc.fillStyle = rgb(mixRgb(toneObj.mid, toneObj.deep, 0.55)); traceGash(tc, geom, 0.44, 0, 0, true); tc.fill();
+    tc.globalAlpha = 0.68 * cut.alpha; tc.fillStyle = rgb(toneObj.deep); traceGash(tc, geom, 0.22, 0, 0, false); tc.fill();
+    tc.strokeStyle = rgb(toneObj.deep, 0.78); tc.lineWidth = Math.max(0.75*dpr, maxHW*0.08); tc.lineCap = 'round'; tc.beginPath();
     for (let i = 0; i < count; i++) { if (i === 0) tc.moveTo(pxPts[i].x, pxPts[i].y); else tc.lineTo(pxPts[i].x, pxPts[i].y); } tc.stroke();
     for (let c = 0; c < cut.crossings.length; c++) { const cr = cut.crossings[c]; if (eased < cr.t) continue; const rev = clamp((eased - cr.t) * 18 + 0.25, 0, 1); drawCrossingMerge(tc, cr, rgb(toneObj.deep), 0.96*rev, 0.56*rev, w, h, minDim); }
     // Twin curved wet specular highlights
@@ -1210,7 +1210,7 @@
       const d = Math.hypot(raw.x - prev.x, raw.y - prev.y); if (d < 0.006) return;
       const spd = d / Math.max(0.004, (now - pointer.lastTime) / 1000); pointer.totalDist += d; if (spd > pointer.maxSpeed) pointer.maxSpeed = spd; pointer.lastTime = now; pointer.points.push(raw);
       if (pointer.points.length > 72) pointer.points.shift();
-      if (liveCut) { liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift(); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, raw, liveCut); eraseBloodSegment(prev, raw, liveCut.baseW); maybeSpawnLiveDrip(raw); }
+      if (liveCut) { liveCut.points.push(raw); if (liveCut.points.length > 72) liveCut.points.shift(); updateLiveCutGeometry(liveCut); severActiveDripsBySegment(prev, raw, liveCut); eraseBloodSegment(prev, raw, liveCut.baseW); }
       if (now - pointer.lastLiveSound > 65) { pointer.lastLiveSound = now; audio.dragTick(spd); } markDirty();
     });
     const endPtr = (e) => { if (!pointer.active || (e.pointerId !== undefined && e.pointerId !== pointer.id)) return; if (liveCut) finalizeLiveCut(); else finishPointerCut(); markDirty(); };
@@ -1271,7 +1271,7 @@
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js?v=8.0').then((reg) => {
+      navigator.serviceWorker.register('./sw.js?v=8.1').then((reg) => {
         reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showToast('App updated — reopen to refresh'); }); });
         reg.update().catch((e) => CS_LOG.warn('sw-update', e));
       }).catch((e) => CS_LOG.warn('sw-register', e));

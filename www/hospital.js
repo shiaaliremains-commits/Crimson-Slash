@@ -262,7 +262,7 @@
       const pat = Math.random() < 0.28 ? [['lamp-off', 110], ['', 100], ['lamp-dim', 160], ['lamp-off', 380 + Math.random() * 420], ['', 140]] : [['lamp-dim', 80], ['', 75], ['lamp-dim', 110], ['', 120]];
       let d = 0; pat.forEach(([cls, dur]) => { lampTimers.push(setTimeout(() => { if (!activeMode) return; document.body.classList.remove('lamp-dim', 'lamp-off'); if (cls) document.body.classList.add(cls); }, d)); d += dur; });
       lampTimers.push(setTimeout(scheduleLampFlicker, d + 400));
-    }, 4500 + Math.random() * 7500));
+    }, 9000 + Math.random() * 10000));
   }
   function cancelInteractions() {
     handDrag = { active: false, id: null, offX: 0, offY: 0 };

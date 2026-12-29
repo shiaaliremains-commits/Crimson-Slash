@@ -1,4 +1,4 @@
-const CACHE_NAME = 'crimson-slash-v8.0.0';
+const CACHE_NAME = 'crimson-slash-v8.1.0';
 const CORE_ASSETS = ['./','./index.html','./styles.css','./hospital.css','./app.js','./hospital.js','./manifest.json','./assets/hands/grab.png','./assets/hands/hand_grip_tilted.png','./assets/hands/hand_open.png','./assets/hands/hand_point_right.png','./assets/hands/open.png','./assets/hands/point.png'];
 const STATIC_RE = /\.(html|css|js|json|png|svg|webp|woff2?)$/i;
 

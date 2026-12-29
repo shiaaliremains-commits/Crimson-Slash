@@ -154,3 +154,25 @@ if (fs.existsSync(appMain)) {
 } else {
   console.log('android directory not found, skipping patch.');
 }
+
+// CS_LIFECYCLE_PATCH: halt WebView timers cleanly when leaving app (saves Samsung battery & reduces heat)
+(function patchLifecycle() {
+  const javaRoot = path.join(root, 'android', 'app', 'src', 'main', 'java');
+  if (!fs.existsSync(javaRoot)) return;
+  function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.name === 'MainActivity.java') {
+        let src = fs.readFileSync(full, 'utf8');
+        if (src.includes('pauseTimers()')) return;
+        const idx = src.lastIndexOf('}');
+        if (idx < 0) return;
+        const add = '\n    @Override\n    public void onStop() {\n        super.onStop();\n        if (this.bridge != null && this.bridge.getWebView() != null) {\n            this.bridge.getWebView().pauseTimers();\n        }\n    }\n    @Override\n    public void onStart() {\n        super.onStart();\n        if (this.bridge != null && this.bridge.getWebView() != null) {\n            this.bridge.getWebView().resumeTimers();\n        }\n    }\n';
+        fs.writeFileSync(full, src.slice(0, idx) + add + src.slice(idx));
+        console.log('Patched MainActivity.java lifecycle (pauseTimers/resumeTimers)');
+      }
+    }
+  }
+  walk(javaRoot);
+})();
